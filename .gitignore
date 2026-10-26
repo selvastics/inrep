@@ -131,3 +131,6 @@ app-studio.R
 tests/
 
 app-studio-comb.R
+case_studies/hildesheim_study/HilFoWS2627.R
+case_studies/rcq/
+case_studies/student_projects/longitudinal/uma_study_*.R
