@@ -298,57 +298,35 @@ launch_study <- function(
   }
   
   # Scroll the participant's browser window to the top after a page change.
+  # The scroll waits until the new page has arrived; scrolling right away
+  # shows the top of the old page for a moment before the new one replaces it.
   scroll_to_top_enhanced <- function() {
     scroll_js <- "
     (function() {
-      try {
-        // Method 1: Modern scrollTo with options
-        if (window.scrollTo) {
-          window.scrollTo({
-            top: 0,
-            left: 0,
-            behavior: 'instant'
-          });
-        }
-      } catch(e) {
+      var done = false;
+      function toTop() {
+        if (done) return;
+        done = true;
+        $(document).off('shiny:value.inrepScroll');
         try {
-          // Method 2: Simple scrollTo
           window.scrollTo(0, 0);
-        } catch(e2) {
-          // Method 3: Direct element scrolling
-          if (document.documentElement) {
-            document.documentElement.scrollTop = 0;
-            document.documentElement.scrollLeft = 0;
-          }
-          if (document.body) {
-            document.body.scrollTop = 0;
-            document.body.scrollLeft = 0;
-          }
-        }
+        } catch(e) {}
+        if (document.documentElement) document.documentElement.scrollTop = 0;
+        if (document.body) document.body.scrollTop = 0;
       }
-
-      setTimeout(function() {
-        try {
-          window.scrollTo(0, 0);
-        } catch(e) {
-          if (document.documentElement) {
-            document.documentElement.scrollTop = 0;
+      $(document).off('shiny:value.inrepScroll');
+      $(document).on('shiny:value.inrepScroll', function(event) {
+        if (event.name === 'page_content' || event.name === 'study_ui') {
+          // Scroll as soon as the new content is in the DOM, before it is painted
+          if (window.MutationObserver && event.target) {
+            var obs = new MutationObserver(function() { obs.disconnect(); toTop(); });
+            obs.observe(event.target, { childList: true, subtree: true });
           }
-          if (document.body) {
-            document.body.scrollTop = 0;
-          }
+          setTimeout(toTop, 300);
         }
-      }, 10);
-
-      setTimeout(function() {
-        try {
-          window.scrollTo(0, 0);
-        } catch(e) {
-          if (document.documentElement) {
-            document.documentElement.scrollTop = 0;
-          }
-        }
-      }, 100);
+      });
+      // Fallback in case no new page is rendered
+      setTimeout(toTop, 1500);
     })();
     "
 
@@ -2160,11 +2138,7 @@ launch_study <- function(
           $(document).on('shiny:value', function(event) {
             setTimeout(forceScrollToTop, 10);
           });
-          
-          // Execute scroll on any content change
-          $(document).on('shiny:recalculated', function(event) {
-            setTimeout(forceScrollToTop, 10);
-          });
+
         "))
       )
     })
@@ -4477,16 +4451,6 @@ launch_study <- function(
           # Scroll to top of page when navigating to next page (enhanced for mobile/app)
           scroll_to_top_enhanced()
           
-          # Additional browser-specific scroll fix
-          if (requireNamespace("shinyjs", quietly = TRUE)) {
-            shinyjs::runjs("
-              setTimeout(function() {
-                window.scrollTo(0, 0);
-                document.documentElement.scrollTop = 0;
-                document.body.scrollTop = 0;
-              }, 50);
-            ")
-          }
       }
     })
     
@@ -4539,16 +4503,6 @@ launch_study <- function(
           # Scroll to top of page when navigating to previous page (enhanced for mobile/app)
           scroll_to_top_enhanced()
           
-          # Additional browser-specific scroll fix
-          if (requireNamespace("shinyjs", quietly = TRUE)) {
-            shinyjs::runjs("
-              setTimeout(function() {
-                window.scrollTo(0, 0);
-                document.documentElement.scrollTop = 0;
-                document.body.scrollTop = 0;
-              }, 50);
-            ")
-          }
       }
     })
     
