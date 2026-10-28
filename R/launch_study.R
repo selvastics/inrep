@@ -2139,6 +2139,60 @@ launch_study <- function(
             setTimeout(forceScrollToTop, 10);
           });
 
+          // Click guard for Next, Back and Submit. One click is taken; further
+          // clicks are dropped until the next page has arrived (or the server
+          // reports that the page stays, e.g. after a validation error). On a
+          // new page the buttons work only after 0.7 s without clicks, so a
+          // run of fast clicks moves one page, however long it lasts. Each
+          // click also sends the page it was made on, so the server can
+          // ignore a click from a page that has already been left.
+          if (!window.inrepNavGuard) {
+            window.inrepNavGuard = true;
+            var navQuietMs = 700;
+            var navBusy = false, navTimer = null, navSeq = 0, navReadyAt = 0;
+            var navSelector = '#next_page, #prev_page, #submit_study';
+            function navRelease() {
+              navBusy = false;
+              if (navTimer) { clearTimeout(navTimer); navTimer = null; }
+            }
+            document.addEventListener('click', function(e) {
+              var btn = e.target && e.target.closest ? e.target.closest(navSelector) : null;
+              if (!btn) return;
+              var now = Date.now();
+              if (navBusy || now < navReadyAt) {
+                navReadyAt = now + navQuietMs;
+                e.stopImmediatePropagation();
+                e.preventDefault();
+                return;
+              }
+              navBusy = true;
+              btn.inrepNavReached = false;
+              // Fallback in case no answer comes back from the server
+              navTimer = setTimeout(navRelease, 10000);
+              var marker = document.getElementById('inrep-nav-page');
+              var page = marker ? parseInt(marker.getAttribute('data-page'), 10) : null;
+              navSeq += 1;
+              if (window.Shiny && Shiny.setInputValue) {
+                Shiny.setInputValue('inrep_nav_token', {page: page, seq: navSeq}, {priority: 'event'});
+              }
+              // A study script may stop the click before it reaches Shiny
+              // (e.g. its own check of missing answers); then nothing is sent
+              // and the button is free again at once.
+              setTimeout(function() { if (!btn.inrepNavReached) navRelease(); }, 0);
+            }, true);
+            document.addEventListener('click', function(e) {
+              var btn = e.target && e.target.closest ? e.target.closest(navSelector) : null;
+              if (btn) btn.inrepNavReached = true;
+            }, false);
+            $(document).on('shiny:value', function(event) {
+              if (event.name === 'page_content' || event.name === 'study_ui') {
+                navReadyAt = Math.max(navReadyAt, Date.now() + navQuietMs);
+                navRelease();
+              }
+            });
+            Shiny.addCustomMessageHandler('inrep_nav_release', function(message) { navRelease(); });
+          }
+
         "))
       )
     })
@@ -2956,7 +3010,11 @@ launch_study <- function(
           base::switch(stage,
                    "custom_page_flow" = {
                      # Process and render custom page flow
-                     process_page_flow(config, rv, input, output, session, item_bank, ui_labels, logger, auto_close_time, auto_close_time_unit, disable_auto_close)
+                     shiny::tagList(
+                       process_page_flow(config, rv, input, output, session, item_bank, ui_labels, logger, auto_close_time, auto_close_time_unit, disable_auto_close),
+                       # Page number read by the click guard (see study_ui)
+                       shiny::tags$span(id = "inrep-nav-page", `data-page` = rv$current_page, style = "display: none;")
+                     )
                    },
                    "error" = {
                      shiny::div(class = "assessment-card error-card",
@@ -4146,8 +4204,43 @@ launch_study <- function(
       invisible(NULL)
     }
 
+    # Each click on Next, Back or Submit comes with input$inrep_nav_token,
+    # the page it was made on and a click number. A click made on a page that
+    # has already been left is ignored, so fast repeated clicks move one page
+    # only. A navigation event without a new token (a study that sets
+    # next_page itself) is handled as before.
+    nav_click_is_stale <- function(event) {
+      # Also ignored: any navigation event within 0.3 s of the last page change
+      last_change <- session$userData$inrep_nav_changed_at
+      if (!is.null(last_change) && as.numeric(difftime(Sys.time(), last_change, units = "secs")) < 0.3) {
+        logger(sprintf("Ignored %s click right after a page change", event), level = "DEBUG")
+        return(TRUE)
+      }
+      tok <- input$inrep_nav_token
+      if (is.null(tok) || is.null(tok$seq) || identical(tok$seq, session$userData$inrep_nav_seq)) {
+        return(FALSE)
+      }
+      session$userData$inrep_nav_seq <- tok$seq
+      if (is.null(tok$page) || is.na(suppressWarnings(as.integer(tok$page)))) return(FALSE)
+      stale <- as.integer(tok$page) != as.integer(rv$current_page)
+      if (stale) {
+        logger(sprintf("Ignored %s click from page %s (now on page %s)", event, tok$page, rv$current_page), level = "DEBUG")
+      }
+      stale
+    }
+    # Frees the buttons in the browser when a click does not change the page
+    nav_release <- function() {
+      session$sendCustomMessage("inrep_nav_release", list())
+    }
+    nav_changed <- function() {
+      session$userData$inrep_nav_changed_at <- Sys.time()
+    }
+
     # Custom page flow navigation observers
     shiny::observeEvent(input$next_page, {
+      start_page <- rv$current_page
+      on.exit(if (isTRUE(rv$current_page == start_page)) nav_release() else nav_changed(), add = TRUE)
+      if (nav_click_is_stale("next")) return()
       if (rv$stage == "custom_page_flow" && rv$current_page < rv$total_pages) {
         # Validate current page before progression
         validation_passed <- TRUE
@@ -4455,6 +4548,9 @@ launch_study <- function(
     })
     
     shiny::observeEvent(input$prev_page, {
+      start_page <- rv$current_page
+      on.exit(if (isTRUE(rv$current_page == start_page)) nav_release() else nav_changed(), add = TRUE)
+      if (nav_click_is_stale("back")) return()
       if (rv$stage == "custom_page_flow" && rv$current_page > 1) {
         # Clear any validation errors when going back
         output$validation_errors <- shiny::renderUI({ NULL })
@@ -4507,6 +4603,9 @@ launch_study <- function(
     })
     
     shiny::observeEvent(input$submit_study, {
+      start_page <- rv$current_page
+      on.exit(if (isTRUE(rv$current_page == start_page)) nav_release() else nav_changed(), add = TRUE)
+      if (nav_click_is_stale("submit")) return()
       if (rv$stage == "custom_page_flow") {
         # Prevent duplicate submission loops on final pages.
         if (isTRUE(rv$submission_in_progress)) {
