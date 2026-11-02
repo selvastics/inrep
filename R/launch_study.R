@@ -2150,24 +2150,30 @@ launch_study <- function(
           // clicks are dropped until the next page has arrived (or the server
           // reports that the page stays, e.g. after a validation error). On a
           // new page the buttons work only after 0.7 s without clicks, so a
-          // run of fast clicks moves one page, however long it lasts. Each
+          // run of fast clicks moves one page; at the latest 2 s after a page
+          // has arrived the next click is taken again, so a person who keeps
+          // clicking is not locked out. Each
           // click also sends the page it was made on, so the server can
           // ignore a click from a page that has already been left.
           if (!window.inrepNavGuard) {
             window.inrepNavGuard = true;
             var navQuietMs = 700;
-            var navBusy = false, navTimer = null, navSeq = 0, navReadyAt = 0;
+            var navMaxWaitMs = 2000;
+            var navBusy = false, navTimer = null, navSeq = 0, navReadyAt = 0, navArrivedAt = 0;
             var navSelector = '#next_page, #prev_page, #submit_study';
             function navRelease() {
               navBusy = false;
               if (navTimer) { clearTimeout(navTimer); navTimer = null; }
+              // Study scripts can listen to this, e.g. to show a page again
+              // that they hid while waiting for the server
+              document.dispatchEvent(new Event('inrep:navrelease'));
             }
             document.addEventListener('click', function(e) {
               var btn = e.target && e.target.closest ? e.target.closest(navSelector) : null;
               if (!btn) return;
               var now = Date.now();
               if (navBusy || now < navReadyAt) {
-                navReadyAt = now + navQuietMs;
+                navReadyAt = Math.max(navReadyAt, Math.min(now + navQuietMs, navArrivedAt + navMaxWaitMs));
                 e.stopImmediatePropagation();
                 e.preventDefault();
                 return;
@@ -2193,7 +2199,8 @@ launch_study <- function(
             }, false);
             $(document).on('shiny:value', function(event) {
               if (event.name === 'page_content' || event.name === 'study_ui') {
-                navReadyAt = Math.max(navReadyAt, Date.now() + navQuietMs);
+                navArrivedAt = Date.now();
+                navReadyAt = navArrivedAt + navQuietMs;
                 navRelease();
               }
             });

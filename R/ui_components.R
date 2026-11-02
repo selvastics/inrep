@@ -632,7 +632,9 @@ complete_ui <- function(config, item_bank, current_item = 1, responses = NULL, p
 #'
 #' Used by \code{launch_study()} when \code{config$allow_deselect} is
 #' \code{TRUE}. A click on the option that is already selected clears the
-#' question. Keyboard navigation is unchanged. The script installs itself
+#' question. The second click of a double click (within 0.5 s of selecting)
+#' keeps the answer, so a habitual double click does not take it back.
+#' Keyboard navigation is unchanged. The script installs itself
 #' once per page, so studies that bring their own copy do not toggle twice.
 #'
 #' @return A character string with the script.
@@ -668,7 +670,11 @@ inrep_deselect_js <- function() {
       if (!r || !r.matches || !r.matches('input[type=radio]')) return;
       var was = r.getAttribute('data-inrep-was');
       r.removeAttribute('data-inrep-was');
-      if (was !== '1' || !r.closest(groups)) return;
+      if (!r.closest(groups)) return;
+      var now = Date.now();
+      if (was !== '1') { r.setAttribute('data-inrep-selected-at', String(now)); return; }
+      var selectedAt = parseInt(r.getAttribute('data-inrep-selected-at') || '0', 10);
+      if (now - selectedAt < 500) return;
       setTimeout(function() {
         r.checked = false;
         var holder = r.closest('label, .btn');
