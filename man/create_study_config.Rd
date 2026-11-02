@@ -27,6 +27,7 @@ create_study_config(
   response_validation_fun = NULL,
   response_ui_type = "radio",
   response_layout = "vertical",
+  allow_deselect = TRUE,
   session_save = FALSE,
   show_session_time = FALSE,
   theme = "Professional",
@@ -179,6 +180,12 @@ displayed. \code{"vertical"} (default) stacks each option on its own line,
 matching standard Shiny output. \code{"horizontal"} places all options side by
 side; works well for short labels (e.g. 2-4 options) but can be crowded for
 5+ options with long labels.}
+
+\item{allow_deselect}{Logical. If \code{TRUE} (default), clicking an answer
+option that is already selected removes the selection, so participants can
+take an answer back and leave the question unanswered. If \code{FALSE}, an
+answer can be changed to another option but not removed. Applies to all
+single-choice (radio) questions of the study.}
 
 \item{session_save}{Logical. Together with \code{launch_study(session_save = TRUE)},
 the session state is written to \code{study_data/}. inrep cannot currently

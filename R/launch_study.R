@@ -1179,6 +1179,13 @@ launch_study <- function(
       # Debug shortcuts (empty unless debug_mode = TRUE)
       generate_debug_mode_js(debug_mode),
 
+      # Taking an answer back: clicking a selected option of a single-choice
+      # question removes the selection (config$allow_deselect, default TRUE).
+      # Shiny then reports the question as unanswered (NULL).
+      if (isTRUE(config$allow_deselect %||% TRUE)) {
+        shiny::tags$script(shiny::HTML(inrep_deselect_js()))
+      },
+
       # Re-apply centred positioning to page containers as they are added
       shiny::tags$script(shiny::HTML("
         (function() {
