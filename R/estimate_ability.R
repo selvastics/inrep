@@ -6,8 +6,8 @@
 #' calibrated here.
 #'
 #' @param rv A list (or Shiny \code{reactiveValues}) with \code{$responses},
-#'   \code{$administered} (row indices into \code{item_bank}) and
-#'   \code{$current_ability}, or a plain numeric response vector, in which case
+#'   \code{$administered} (row indices into \code{item_bank}, in the order of
+#'   the responses) and \code{$current_ability}, or a plain numeric response vector, in which case
 #'   the responses are taken to belong to items \code{1, 2, ...} of the bank.
 #' @param item_bank Data frame with item parameters. Required columns depend
 #'   on the model: \code{b} (and optionally \code{a}) for 1PL; \code{a}, \code{b}
@@ -23,14 +23,15 @@
 #' @details
 #' The posterior is evaluated on \code{config$theta_grid} with a normal prior
 #' \eqn{N(\mu, \sigma^2)}, \code{c(mu, sigma) = config$theta_prior}. The
-#' estimate is the posterior mean and \code{se} is the posterior standard
+#' grid may be unevenly spaced; each point is then weighted by the distance it
+#' covers. The estimate is the posterior mean and \code{se} is the posterior standard
 #' deviation (Bock & Mislevy, 1982). The same computation is used whatever
 #' \code{config$estimation_method} says; \code{"WLE"} has no effect here.
 #'
 #' Response coding: dichotomous models expect 0/1. The GRM expects categories
 #' \code{1, ..., K + 1} for \code{K} thresholds \code{b1 < ... < bK}
-#' (Samejima, 1969). Responses that are \code{NA} or outside this range are
-#' skipped. The logistic metric is used without the scaling constant 1.7.
+#' (Samejima, 1969). Responses that are \code{NA}, outside this range or
+#' without an item in the bank are skipped. The logistic metric is used without the scaling constant 1.7.
 #'
 #' Missing parameters are filled with fixed defaults (for example \code{a = 1.2}
 #' for 2PL, \code{a = 1.5} for GRM, \code{c = 0.15} for 3PL, \code{b = 0},
@@ -72,11 +73,9 @@ estimate_ability <- function(rv, item_bank, config) {
   if (is.list(rv) && !is.null(rv$responses)) {
     responses <- rv$responses
     administered <- rv$administered
-    current_ability <- rv$current_ability
   } else if (is.atomic(rv) && !is.null(rv)) {
     responses <- rv
     administered <- seq_along(responses)
-    current_ability <- 0
   } else {
     stop("rv must be either a reactive values object with $responses component or a simple vector")
   }
@@ -106,15 +105,21 @@ estimate_ability <- function(rv, item_bank, config) {
   }
   
   n_theta <- length(theta_grid)
-  prior <- dnorm(theta_grid, config$theta_prior[1], config$theta_prior[2])
+  prior <- dnorm(theta_grid, config$theta_prior[1], config$theta_prior[2]) *
+    grid_weights(theta_grid)
   prior <- prior / sum(prior)
   
+  # Responses are matched to items by position in administered. A response
+  # without an item in the bank is skipped.
+  administered <- as.integer(administered %||% seq_along(responses))[seq_along(responses)]
+  administered[!administered %in% seq_len(nrow(item_bank))] <- NA
   par <- item_parameters(item_bank, administered, config$model)
   is_grm <- config$model == "GRM"
   
   log_likelihood <- numeric(n_theta)
   
   for (j in seq_along(responses)) {
+    if (is.na(administered[j])) next
     a <- par$a[j]
     resp <- as.integer(responses[j])
     
@@ -179,7 +184,7 @@ item_parameters <- function(item_bank, items, model) {
   a[is.na(a)] <- switch(model, "1PL" = 1.0, "2PL" = 1.2, "3PL" = 1.0, "GRM" = 1.5, 1.0)
   
   if (model == "GRM") {
-    b_cols <- grep("^b[0-9]+$", names(item_bank), value = TRUE)
+    b_cols <- threshold_columns(item_bank)
     thresholds <- vapply(b_cols, column, numeric(n))
     dim(thresholds) <- c(n, length(b_cols))
     b <- lapply(seq_len(n), function(j) fill_thresholds(thresholds[j, ]))
@@ -194,6 +199,25 @@ item_parameters <- function(item_bank, items, model) {
     c_par[is.na(c_par)] <- 0.15
   }
   list(a = a, b = b, c = c_par)
+}
+
+# Threshold columns b1, b2, ... in numeric order, whatever their order in the bank
+threshold_columns <- function(item_bank) {
+  b_cols <- grep("^b[0-9]+$", names(item_bank), value = TRUE)
+  b_cols[order(as.integer(sub("b", "", b_cols)))]
+}
+
+# Quadrature weights of the theta grid: 1 for an evenly spaced grid, otherwise
+# the distance each point covers, so that densely spaced regions do not count more.
+grid_weights <- function(theta_grid) {
+  n <- length(theta_grid)
+  if (n < 3 || any(!is.finite(theta_grid))) return(rep(1, n))
+  ord <- order(theta_grid)
+  d <- diff(theta_grid[ord])
+  if (max(d) - min(d) <= 1e-6 * max(d)) return(rep(1, n))
+  w <- numeric(n)
+  w[ord] <- (c(0, d) + c(d, 0)) / 2
+  w
 }
 
 # Missing GRM thresholds: evenly spaced defaults, then sorted with a minimum
