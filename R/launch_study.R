@@ -3344,37 +3344,7 @@ launch_study <- function(
                       }
                      progress_pct <- base::round((base::length(rv$administered) / (config$max_items %||% max(1, nrow(item_bank)))) * 100)
                      # Theme primary color for the progress indicator
-                     progress_theme_primary <- if (!is.null(theme_config) && !is.null(theme_config$primary_color)) {
-                       theme_config$primary_color
-                     } else if (is.character(config$theme) && nzchar(config$theme)) {
-                       theme_name <- tolower(config$theme)
-                       switch(theme_name,
-                         "light" = "#007bff",
-                         "midnight" = "#6366f1",
-                         "sunset" = "#ff6f61",
-                         "forest" = "#2e7d32",
-                         "ocean" = "#0288d1",
-                         "berry" = "#c2185b",
-                         "hildesheim" = "#e8041c",
-                         "professional" = "#2c3e50",
-                         "clinical" = "#A23B72",
-                         "research" = "#007bff",
-                         "sepia" = "#8B4513",
-                         "paper" = "#005073",
-                         "monochrome" = "#333333",
-                         "large-text" = "#2E5BBA",
-                         "inrep" = "#000000",
-                         "high-contrast" = "#000000",
-                         "dyslexia-friendly" = "#005F73",
-                         "darkblue" = "#64ffda",
-                         "dark-mode" = "#00D4AA",
-                         "colorblind-safe" = "#0072B2",
-                         "vibrant" = "#e74c3c",
-                         "#007bff"
-                       )
-                     } else {
-                       "#007bff"
-                     }
+                     progress_theme_primary <- .inrep_theme_primary(config$theme, theme_config)
                      progress_ui <- base::switch(config$progress_style %||% "circle",
                        "none" = NULL,
                        "circle" = {
@@ -3614,36 +3584,10 @@ launch_study <- function(
                      }
                      
                      # PDF button in the theme's primary color
-                     theme_primary_color <- "#667eea"  # Default color
-                     if (!base::is.null(theme_config) && !base::is.null(theme_config$primary_color)) {
-                       theme_primary_color <- theme_config$primary_color
-                     } else {
-                       theme_name <- if (is.character(config$theme)) tolower(config$theme) else "professional"
-                       theme_primary_color <- base::switch(theme_name,
-                                                           "light" = "#212529",
-                                                           "midnight" = "#6366f1",
-                                                           "sunset" = "#ff6f61",
-                                                           "forest" = "#2e7d32",
-                                                           "ocean" = "#0288d1",
-                                                           "berry" = "#c2185b",
-                                                           "hildesheim" = "#e8041c",
-                                                           "professional" = "#2c3e50",
-                                                           "clinical" = "#A23B72",
-                                                           "research" = "#007bff",
-                                                           "sepia" = "#8B4513",
-                                                           "paper" = "#005073",
-                                                           "monochrome" = "#333333",
-                                                           "large-text" = "#2E5BBA",
-                                                           "inrep" = "#000000",
-                                                           "high-contrast" = "#000000",
-                                                           "dyslexia-friendly" = "#005F73",
-                                                           "darkblue" = "#64ffda",
-                                                           "dark-mode" = "#00D4AA",
-                                                           "colorblind-safe" = "#0072B2",
-                                                           "vibrant" = "#e74c3c",
-                                                           "#667eea"  # Default fallback
-                       )
-                     }
+                     theme_primary_color <- .inrep_theme_primary(
+                       if (is.character(config$theme)) config$theme else "professional",
+                       theme_config, light = "#212529", default = "#667eea"
+                     )
                      
                      results_content <- base::c(results_content, base::list(
                        shiny::div(
@@ -3778,39 +3722,12 @@ launch_study <- function(
       
       # Get theme colors for plot
       theme_colors <- list(
-        primary = "#007bff",
+        primary = .inrep_theme_primary(
+          if (is.character(config$theme)) config$theme else "light",
+          theme_config, light = "#212529"
+        ),
         secondary = "#6c757d"
       )
-      
-      if (!base::is.null(theme_config) && !base::is.null(theme_config$primary_color)) {
-        theme_colors$primary <- theme_config$primary_color
-      } else {
-        theme_name <- if (is.character(config$theme)) tolower(config$theme) else "light"
-        theme_colors$primary <- base::switch(theme_name,
-                                             "light" = "#212529",
-                                             "midnight" = "#6366f1",
-                                             "sunset" = "#ff6f61",
-                                             "forest" = "#2e7d32",
-                                             "ocean" = "#0288d1",
-                                             "berry" = "#c2185b",
-                                             "hildesheim" = "#e8041c",
-                                             "professional" = "#2c3e50",
-                                             "clinical" = "#A23B72",
-                                             "research" = "#007bff",
-                                             "sepia" = "#8B4513",
-                                             "paper" = "#005073",
-                                             "monochrome" = "#333333",
-                                             "large-text" = "#2E5BBA",
-                                             "inrep" = "#000000",
-                                             "high-contrast" = "#000000",
-                                             "dyslexia-friendly" = "#005F73",
-                                             "darkblue" = "#64ffda",
-                                             "dark-mode" = "#00D4AA",
-                                             "colorblind-safe" = "#0072B2",
-                                             "vibrant" = "#e74c3c",
-                                             "#007bff"  # Default fallback
-        )
-      }
       
       # Align history vectors to same length to avoid rendering errors
       n <- base::min(base::length(rv$theta_history), base::length(rv$se_history))

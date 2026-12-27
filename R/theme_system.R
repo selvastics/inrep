@@ -1244,3 +1244,37 @@ ensure_font_consistency <- function(theme_css) {
   # Combine the CSS
   paste0(theme_css, "\n", font_consistency_css)
 }
+
+# Primary color of a built-in theme for elements that are colored in R (progress
+# indicator, PDF button, ability plot). theme_config$primary_color wins. "light"
+# is the color used for the Light theme, default the one for other themes.
+#' @noRd
+.inrep_theme_primary <- function(theme, theme_config = NULL, light = "#007bff", default = "#007bff") {
+  if (!is.null(theme_config$primary_color)) return(theme_config$primary_color)
+  if (!is.character(theme) || !nzchar(theme)) return(default)
+
+  switch(tolower(theme),
+    "light" = light,
+    "midnight" = "#6366f1",
+    "sunset" = "#ff6f61",
+    "forest" = "#2e7d32",
+    "ocean" = "#0288d1",
+    "berry" = "#c2185b",
+    "hildesheim" = "#e8041c",
+    "professional" = "#2c3e50",
+    "clinical" = "#A23B72",
+    "research" = "#007bff",
+    "sepia" = "#8B4513",
+    "paper" = "#005073",
+    "monochrome" = "#333333",
+    "large-text" = "#2E5BBA",
+    "inrep" = "#000000",
+    "high-contrast" = "#000000",
+    "dyslexia-friendly" = "#005F73",
+    "darkblue" = "#64ffda",
+    "dark-mode" = "#00D4AA",
+    "colorblind-safe" = "#0072B2",
+    "vibrant" = "#e74c3c",
+    default
+  )
+}
