@@ -1399,7 +1399,7 @@ render_custom_page <- function(page, config, rv, ui_labels, input = NULL) {
 # Uploads the participant's results as JSON to the webdav_url of launch_study()
 .inrep_upload_results <- function(rv, config, session = NULL) {
   webdav_url <- rv$webdav_url %||% config$webdav_url
-  if (!isTRUE(config$session_save) || is.null(webdav_url)) return(invisible(FALSE))
+  if (is.null(webdav_url)) return(invisible(FALSE))
   ok <- save_session_to_cloud(
     rv, config, webdav_url,
     rv$webdav_password %||% config$webdav_password,
