@@ -16,7 +16,7 @@
   --accent-color: #8764B8;
 }
 
-/* Microsoft-inspired accessible design */
+/* Page */
 body {
   font-family: var(--font-family);
   color: var(--text-color);
@@ -72,7 +72,7 @@ body {
   box-shadow: 0 0 0 1px var(--primary-color);
 }
 
-/* WCAG 2.1-inspired focus indicators */
+/* Focus outline */
 *:focus {
   outline: 2px solid #000000;
   outline-offset: 2px;

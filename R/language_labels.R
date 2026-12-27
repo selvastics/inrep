@@ -201,7 +201,7 @@ LANGUAGE_DICTIONARY <- list(
     we_may_process_data = "Wir k\u00F6nnen die folgenden Datenkategorien verarbeiten:",
     study_procedures = "Studienverfahren",
     categories_of_data = "Datenkategorien",
-    article_9_gdpr = "Art. 9 Abs. 2 lit. a DSGVO:Ausdr\u00FCckliche Einwilligung f\u00FCr besondere Datenkategorien (falls zutreffend)",
+    article_9_gdpr = "Art. 9 Abs. 2 lit. a DSGVO: Ausdr\u00FCckliche Einwilligung f\u00FCr besondere Datenkategorien (falls zutreffend)",
     article_6_gdpr = "Art. 6 Abs. 1 lit. a DSGVO: Ihre Einwilligung",
     legitimate_interest = "Art. 6 Abs. 1 lit. f DSGVO: Berechtigtes Interesse (wissenschaftliche Forschung)",
     objection = "Widerspruch: Der Verarbeitung auf Grundlage berechtigter Interessen widersprechen",
