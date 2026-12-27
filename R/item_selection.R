@@ -4,8 +4,8 @@
 #' the Fisher information of each available item, computed by
 #' \code{\link{compute_item_info_single}} from the item parameters in
 #' \code{item_bank} at the current ability estimate (see \code{criteria}).
-#' This function is used when \code{config$fast_item_selection} is
-#' \code{FALSE}; otherwise \code{\link{launch_study}} calls
+#' \code{\link{launch_study}} uses this function unless
+#' \code{config$fast_item_selection} is \code{TRUE}; then it calls
 #' \code{\link{fast_select_next_item}}.
 #'
 #' @param rv List (or Shiny \code{reactiveValues}) with the current test state:
@@ -31,8 +31,8 @@
 #'
 #' @return Integer index of the selected item, or \code{NULL} if the session
 #'   time limit (\code{max_session_duration}, in minutes) is exceeded,
-#'   \code{max_items} is reached, no item is left, or the configuration is
-#'   invalid.
+#'   \code{max_items} is reached, no item is left, or the item bank lacks the
+#'   parameters of the model.
 #'
 #' @export
 #'
@@ -86,8 +86,7 @@
 #'   model = "GRM",
 #'   criteria = "MI",
 #'   max_items = 15,
-#'   min_SEM = 0.3,
-#'   fast_item_selection = FALSE
+#'   min_SEM = 0.3
 #' )
 #'
 #' rv <- list(
@@ -153,13 +152,13 @@ select_next_item <- function(rv, item_bank, config) {
     return(NULL)
   }
 
-  if (!is.null(config$fixed_items) && item_number <= length(config$fixed_items)) {
-    if (!is.numeric(config$fixed_items) || any(config$fixed_items < 1) || any(config$fixed_items > nrow(item_bank))) {
-      message("Invalid fixed_items configuration")
-      return(NULL)
+  fixed <- config$fixed_items
+  if (!is.null(fixed) && item_number <= length(fixed)) {
+    if (is.numeric(fixed) && all(fixed >= 1) && all(fixed <= nrow(item_bank))) {
+      message(sprintf("Selecting fixed item %d", fixed[item_number]))
+      return(fixed[item_number])
     }
-    message(sprintf("Selecting fixed item %d", config$fixed_items[item_number]))
-    return(config$fixed_items[item_number])
+    message("fixed_items contains numbers outside the item bank and is ignored")
   }
 
   available <- setdiff(seq_len(nrow(item_bank)), administered)
@@ -305,6 +304,12 @@ select_next_item <- function(rv, item_bank, config) {
     # An error in the hook must not cost the participant the selected item
     tryCatch(
       config$admin_dashboard_hook(list(
+        participant_id = config$study_key %||% "unknown",
+        progress = length(administered) / max_items * 100,
+        theta = rv$current_ability,
+        se = rv$current_se,
+        items_administered = administered,
+        responses = rv$responses,
         item = item,
         info = info,
         available = available,
@@ -320,8 +325,8 @@ select_next_item <- function(rv, item_bank, config) {
 
 #' Fast Item Selection
 #'
-#' Default item selection in \code{\link{launch_study}}
-#' (\code{config$fast_item_selection = TRUE}). In adaptive mode it computes
+#' Item selection in \code{\link{launch_study}} when
+#' \code{config$fast_item_selection = TRUE}. In adaptive mode it computes
 #' Fisher information at the current estimate for a random subset of at most
 #' \code{max_compute} available items and draws at random among those whose
 #' information is at least 90\% of the subset maximum. \code{config$criteria},

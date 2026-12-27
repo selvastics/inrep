@@ -18,7 +18,7 @@
 #' @param criteria Character string specifying item selection criterion. Options:
 #'   \code{"MI"}, \code{"MEI"}, \code{"RANDOM"}, \code{"WEIGHTED"}, \code{"MFI"}.
 #'
-#'   These options only apply when \code{fast_item_selection = FALSE}.
+#'   They have no effect with \code{fast_item_selection = TRUE}.
 #'
 #'   \strong{\code{"MI"} (default):} the item with the highest Fisher information
 #'   at the current EAP estimate \eqn{\hat{\theta}}. Early in a test, when
@@ -115,14 +115,16 @@
 #' @param show_scale_scores Logical. If \code{FALSE}, results pages act as a
 #'   plain thank-you page: the \code{results_processor} still runs on the final
 #'   results page for its side effects (e.g. uploads), but its report is not shown.
-#' @param max_session_duration Maximum session duration in minutes. Only checked in
-#'   \code{\link{select_next_item}}, i.e. in adaptive studies with
-#'   \code{fast_item_selection = FALSE}. The time limit of every study is
-#'   \code{max_session_time} (in seconds) in \code{\link{launch_study}}.
-#' @param fast_item_selection Logical. When \code{TRUE} (default), each selection step
-#'   evaluates Fisher information at the current estimate for a random subset of at
-#'   most 15 available items and draws among those within 90\% of the maximum, for
-#'   every \code{criteria}. Set to \code{FALSE} to select by \code{criteria} as described.
+#' @param max_session_duration Maximum session duration in minutes. Checked by
+#'   \code{\link{select_next_item}}: an adaptive study gives no further item after
+#'   this time and shows the results, unless \code{fast_item_selection = TRUE}.
+#'   The time limit of every study is \code{max_session_time} (in seconds) in
+#'   \code{\link{launch_study}}.
+#' @param fast_item_selection Logical. With \code{FALSE} (default) items are selected
+#'   by \code{criteria}. With \code{TRUE}, each selection step evaluates Fisher
+#'   information at the current estimate for a random subset of at most 15 available
+#'   items and draws among those within 90\% of the maximum, whatever \code{criteria}
+#'   says. This saves time only in very large item banks.
 #' @param feedback_enabled Logical indicating whether to provide immediate feedback
 #'   after each item response.
 #' @param theta_grid Numeric vector, the grid on which inrep evaluates the posterior
@@ -200,7 +202,7 @@
 #'     response, on \code{theta_grid} with the prior \code{theta_prior} and the item
 #'     parameters held fixed,
 #'   \item selects the next item by Fisher information at that estimate (see
-#'     \code{criteria} and \code{fast_item_selection}),
+#'     \code{criteria}),
 #'   \item stops by \code{stopping_rule}, or by default once \code{min_items} are
 #'     answered and either \code{max_items} is reached or the standard error is at most
 #'     \code{min_SEM}.
@@ -253,7 +255,6 @@
 #'   max_items = 25,
 #'   min_SEM = 0.25,
 #'   criteria = "MEI",
-#'   fast_item_selection = FALSE,
 #'   theta_prior = c(0, 1),
 #'   demographics = c("Age", "Gender", "Education", "Native_Language", "Country"),
 #'   input_types = list(
@@ -281,7 +282,6 @@
 #'   max_items = 30,
 #'   min_SEM = 0.3,
 #'   criteria = "WEIGHTED",
-#'   fast_item_selection = FALSE,
 #'   demographics = c("Grade", "School"),
 #'   input_types = list(Grade = "select", School = "text"),
 #'   item_groups = list(
@@ -365,7 +365,7 @@ create_study_config <- function(
     report_formats = c("rds", "csv", "json", "pdf"),
     show_scale_scores = TRUE,
     max_session_duration = 60,
-    fast_item_selection = TRUE,
+    fast_item_selection = FALSE,
     feedback_enabled = FALSE,
     theta_grid = seq(-4, 4, length.out = 100),
     # Study flow pages

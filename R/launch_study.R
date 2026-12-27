@@ -115,9 +115,9 @@
 #' (expected a posteriori estimate on a grid with the normal prior
 #' \code{config$theta_prior}; the reported SE is the posterior standard
 #' deviation), and the next item is chosen by
-#' \code{\link{fast_select_next_item}} (maximum Fisher information, the
-#' default) or \code{\link{select_next_item}} when
-#' \code{config$fast_item_selection = FALSE}. Items before position
+#' \code{\link{select_next_item}} according to \code{config$criteria}, or by
+#' \code{\link{fast_select_next_item}} with
+#' \code{config$fast_item_selection = TRUE}. Items before position
 #' \code{config$adaptive_start} (default: \code{min_items}) are drawn at
 #' random. The test stops when
 #' \code{min_items} have been given and either \code{max_items} is reached or
