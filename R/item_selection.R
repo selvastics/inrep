@@ -18,9 +18,9 @@
 #'     \item{domain_theta_histories}{Named list of per-domain histories
 #'       (optional; see Details)}
 #'   }
-#' @param item_bank Data frame with item parameters: \code{a}, \code{b} (1PL,
-#'   2PL); \code{a}, \code{b}, \code{c} (3PL); \code{a}, \code{b1}, \code{b2},
-#'   ... (GRM). Columns \code{discrimination}, \code{difficulty} and
+#' @param item_bank Data frame with item parameters: \code{b} and optionally
+#'   \code{a} (1PL); \code{a}, \code{b} (2PL); \code{a}, \code{b} and optionally
+#'   \code{c} (3PL); \code{a}, \code{b1}, \code{b2}, ... (GRM). Columns \code{discrimination}, \code{difficulty} and
 #'   \code{content} are accepted as aliases of \code{a}, \code{b} and
 #'   \code{Question}.
 #' @param config Study configuration from \code{\link{create_study_config}}.
@@ -227,7 +227,8 @@ select_next_item <- function(rv, item_bank, config) {
   nms <- names(item_bank)
   if ("discrimination" %in% nms) nms <- c(nms, "a")
   if ("difficulty" %in% nms) nms <- c(nms, "b")
-  required_cols <- if (config$model == "GRM") c("a", "b1") else if (config$model == "3PL") c("a", "b", "c") else c("a", "b")
+  # As in validate_item_bank(): 1PL works without a (a = 1), 3PL without c (c = 0)
+  required_cols <- switch(config$model, "GRM" = c("a", "b1"), "1PL" = "b", c("a", "b"))
   if (!all(required_cols %in% nms)) {
     message(sprintf("Item bank missing required columns for %s model: %s", config$model, paste(required_cols, collapse = ", ")))
     return(NULL)
@@ -301,13 +302,17 @@ select_next_item <- function(rv, item_bank, config) {
 
   message(sprintf("Selected item %d (maximum information among available items: %f)", item, max(info)))
   if (!is.null(config$admin_dashboard_hook) && is.function(config$admin_dashboard_hook)) {
-    config$admin_dashboard_hook(list(
-      item = item,
-      info = info,
-      available = available,
-      rv = rv,
-      config = config
-    ))
+    # An error in the hook must not cost the participant the selected item
+    tryCatch(
+      config$admin_dashboard_hook(list(
+        item = item,
+        info = info,
+        available = available,
+        rv = rv,
+        config = config
+      )),
+      error = function(e) message("admin_dashboard_hook failed: ", conditionMessage(e))
+    )
   }
 
   return(item)
