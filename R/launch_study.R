@@ -2763,7 +2763,12 @@ launch_study <- function(
       }
 
       tryCatch({
-        base::saveRDS(shiny::reactiveValuesToList(rv), session_file)
+        # isolate(): also called at session end, outside a reactive context
+        state <- shiny::isolate(shiny::reactiveValuesToList(rv))
+        secrets <- c("webdav_password", "webdav_share_token")
+        state[secrets] <- NULL
+        state$config[secrets] <- NULL
+        base::saveRDS(state, session_file)
       }, error = function(e) {
         logger(sprintf("Storage pipeline local save failed [%s]: %s", trigger, e$message), level = "WARNING")
       })
@@ -2854,21 +2859,12 @@ launch_study <- function(
         }
       })
 
-      # Save on page changes and responses (a timer-based save made the page
-      # jump to the top)
-      observe_data_preservation <- function() {
-        if (rv$session_active) {
-          run_storage_pipeline(trigger = "event_monitor", force = FALSE, include_cloud = FALSE)
-        }
-      }
-      
-      shiny::observeEvent(rv$current_page, {
-        observe_data_preservation()
-      }, ignoreInit = TRUE)
-
-      shiny::observeEvent(rv$responses, {
-        observe_data_preservation()
-      }, ignoreInit = TRUE)
+      # Save whenever rv changes, i.e. on page changes and responses (a
+      # timer-based save made the page jump to the top)
+      shiny::observe({
+        shiny::reactiveValuesToList(rv)
+        shiny::isolate(run_storage_pipeline(trigger = "reactive_state", force = FALSE, include_cloud = FALSE))
+      })
     }
 
     # Keep-alive monitoring is started once in initialize_robust_session().
@@ -4185,12 +4181,6 @@ launch_study <- function(
         })
       }, ignoreInit = TRUE)
     }
-    
-    shiny::observe({
-      if (config$session_save) {
-        run_storage_pipeline(trigger = "reactive_state", force = FALSE, include_cloud = FALSE)
-      }
-    })
     
     # Run a page's completion_handler (used by both "next" and the final submit,
     # so the last page before the results page gets its handler too).
