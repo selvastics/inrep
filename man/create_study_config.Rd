@@ -84,7 +84,8 @@ Defaults to auto-generated UUID for session tracking.}
 The standard error is the posterior standard deviation of inrep's EAP estimate.
 Typical values: 0.2-0.4.}
 
-\item{min_items}{Integer minimum number of items to administer before stopping rules apply.}
+\item{min_items}{Integer minimum number of items to administer before stopping rules apply.
+With \code{fixed_items}, it is lowered to the number of fixed items if it is larger.}
 
 \item{max_items}{Integer maximum number of items to administer, or \code{NULL} to use 
 full item bank size. Prevents excessive test length.}
@@ -211,7 +212,10 @@ elsewhere in inrep.}
 plain thank-you page: the \code{results_processor} still runs on the final
 results page for its side effects (e.g. uploads), but its report is not shown.}
 
-\item{max_session_duration}{Integer maximum session duration in minutes for timeout.}
+\item{max_session_duration}{Maximum session duration in minutes. Only checked in
+\code{\link{select_next_item}}, i.e. in adaptive studies with
+\code{fast_item_selection = FALSE}. The time limit of every study is
+\code{max_session_time} (in seconds) in \code{\link{launch_study}}.}
 
 \item{fast_item_selection}{Logical. When \code{TRUE} (default), each selection step
 evaluates Fisher information at the current estimate for a random subset of at
@@ -222,7 +226,8 @@ every \code{criteria}. Set to \code{FALSE} to select by \code{criteria} as descr
 after each item response.}
 
 \item{theta_grid}{Numeric vector, the grid on which inrep evaluates the posterior
-for its EAP estimate.}
+for its EAP estimate. It should cover \code{theta_prior} by at least 3 standard
+deviations on both sides.}
 
 \item{show_introduction}{Logical indicating whether to display introduction page
 with study overview and briefing information.}

@@ -53,7 +53,9 @@ An object of class \code{inrep_simulation} (a named list):
     Both arm sub-lists contain: \code{item_seq}, \code{responses},
     \code{theta_traj}, \code{se_traj}, \code{info_traj} (Fisher information
     of each administered item at the true ability), \code{final_theta},
-    \code{final_se}.}
+    \code{final_se}. If the configuration leaves fewer than \code{cat_k}
+    items for selection, the remaining entries are \code{NA}, the final
+    values are those after the last item, and a warning is given.}
   \item{\code{summary}}{Data frame with RMSE and bias of the final EAP
     estimates, mean final posterior SD, mean information per item at the
     true ability, and (if the random arm is run) the percentage gains of the

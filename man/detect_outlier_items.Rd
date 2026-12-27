@@ -7,7 +7,8 @@
 detect_outlier_items(item_bank, discrimination_threshold = 0.2)
 }
 \arguments{
-\item{item_bank}{Data frame with a discrimination column \code{a}.}
+\item{item_bank}{Data frame with a discrimination column \code{a} (or
+\code{discrimination}).}
 
 \item{discrimination_threshold}{Numeric cut-off. Default is 0.2.}
 }

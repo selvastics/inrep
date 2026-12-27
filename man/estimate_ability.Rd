@@ -8,8 +8,8 @@ estimate_ability(rv, item_bank, config)
 }
 \arguments{
 \item{rv}{A list (or Shiny \code{reactiveValues}) with \code{$responses},
-\code{$administered} (row indices into \code{item_bank}) and
-\code{$current_ability}, or a plain numeric response vector, in which case
+\code{$administered} (row indices into \code{item_bank}, in the order of
+the responses) and \code{$current_ability}, or a plain numeric response vector, in which case
 the responses are taken to belong to items \code{1, 2, ...} of the bank.}
 
 \item{item_bank}{Data frame with item parameters. Required columns depend
@@ -34,20 +34,24 @@ calibrated here.
 \details{
 The posterior is evaluated on \code{config$theta_grid} with a normal prior
 \eqn{N(\mu, \sigma^2)}, \code{c(mu, sigma) = config$theta_prior}. The
-estimate is the posterior mean and \code{se} is the posterior standard
+grid may be unevenly spaced; each point is then weighted by the distance it
+covers. The estimate is the posterior mean and \code{se} is the posterior standard
 deviation (Bock & Mislevy, 1982). The same computation is used whatever
 \code{config$estimation_method} says; \code{"WLE"} has no effect here.
 
 Response coding: dichotomous models expect 0/1. The GRM expects categories
 \code{1, ..., K + 1} for \code{K} thresholds \code{b1 < ... < bK}
-(Samejima, 1969). Responses that are \code{NA} or outside this range are
-skipped. The logistic metric is used without the scaling constant 1.7.
+(Samejima, 1969). Responses that are \code{NA}, outside this range or
+without an item in the bank are skipped. The logistic metric is used without the scaling constant 1.7.
 
 Missing parameters are filled with fixed defaults (for example \code{a = 1.2}
 for 2PL, \code{a = 1.5} for GRM, \code{c = 0.15} for 3PL, \code{b = 0},
 evenly spaced GRM thresholds). These values are arbitrary and only keep the
 computation running; a bank with missing parameters should be completed
-before use. For 1PL, a column \code{a} is used if present, so it should be
+before use. In a GRM bank with items of different length, \code{NA} in the
+last threshold columns is not a missing parameter if
+\code{ResponseCategories} lists the item's categories: an item with
+\code{"1,2,3,4"} uses \code{b1} to \code{b3}. For 1PL, a column \code{a} is used if present, so it should be
 constant across items.
 }
 \examples{

@@ -18,18 +18,17 @@ select_next_item(rv, item_bank, config)
     (optional; see Details)}
 }}
 
-\item{item_bank}{Data frame with item parameters: \code{a}, \code{b} (1PL,
-2PL); \code{a}, \code{b}, \code{c} (3PL); \code{a}, \code{b1}, \code{b2},
-... (GRM). Columns \code{discrimination}, \code{difficulty} and
+\item{item_bank}{Data frame with item parameters: \code{b} and optionally
+\code{a} (1PL); \code{a}, \code{b} (2PL); \code{a}, \code{b} and optionally
+\code{c} (3PL); \code{a}, \code{b1}, \code{b2}, ... (GRM). Columns \code{discrimination}, \code{difficulty} and
 \code{content} are accepted as aliases of \code{a}, \code{b} and
 \code{Question}.}
 
 \item{config}{Study configuration from \code{\link{create_study_config}}.
 Fields used: \code{criteria}, \code{model}, \code{adaptive},
 \code{adaptive_start}, \code{fixed_items}, \code{item_groups},
-\code{max_items}, \code{min_items}, \code{max_session_duration},
-\code{theta_prior}, \code{theta_grid}, and optionally
-\code{item_selection_fun} and \code{admin_dashboard_hook}.}
+\code{max_items}, \code{max_session_duration}, \code{theta_prior}, and
+optionally \code{item_selection_fun} and \code{admin_dashboard_hook}.}
 }
 \value{
 Integer index of the selected item, or \code{NULL} if the session

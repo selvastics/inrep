@@ -24,11 +24,16 @@ List with validation results: is_valid (logical) and messages (character vector)
 Checks that the item bank is a non-empty data frame with a \code{Question}
 column and, for adaptive studies, the parameter columns the model needs:
 \code{a}, \code{b1}--\code{b4} for GRM; \code{a}, \code{b} for 2PL and 3PL;
-\code{b} for 1PL. Parameter values are not checked, and for 3PL the
-\code{c} column is not required. For GRM a message is printed when the
-number of thresholds \code{b1, b2, ...} differs from the number of
-categories in \code{ResponseCategories} minus one; the bank is still
-reported as valid in that case.
+\code{b} for 1PL. A GRM bank with fewer threshold columns is valid if
+\code{ResponseCategories} lists one category more than there are thresholds
+(for example \code{b1}--\code{b3} and \code{"1,2,3,4"}). For 3PL the
+\code{c} column is not required.
+
+Questionable parameter values do not make the bank invalid, but a message is
+printed: missing values, discriminations of 0 or below, unordered GRM
+thresholds, a guessing parameter outside 0 to 1, a number of thresholds that
+does not fit \code{ResponseCategories}, and GRM categories that are not
+coded 1, 2, 3, ...
 }
 \examples{
 \dontrun{
