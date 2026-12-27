@@ -1115,191 +1115,79 @@ render_demographics_page <- function(page, config, rv, ui_labels) {
   paste0(as.character(page_id %||% "page"), "::", as.character(item_id %||% "item"))
 }
 
+# Next item for a page with item_indices = "adaptive", or without item_indices
+# in an adaptive study: config$custom_item_selection if given, then
+# select_next_item(). Without adaptive testing, the first item not used yet.
+.inrep_select_page_item <- function(rv, item_bank, config, session) {
+  if (isTRUE(config$adaptive)) {
+    item <- if (is.function(config$custom_item_selection)) {
+      tryCatch(config$custom_item_selection(rv, item_bank, config, session), error = function(e) {
+        message("Custom item selection failed: ", e$message)
+        NULL
+      })
+    } else {
+      select_next_item(rv, item_bank, config)
+    }
+  } else {
+    used <- union(rv$administered, session$userData$administered)
+    item <- utils::head(setdiff(seq_len(nrow(item_bank)), used), 1)
+  }
+  if (length(item) == 0 || !item %in% seq_len(nrow(item_bank))) return(integer(0))
+  as.integer(item)
+}
+
 #' @noRd
 render_items_page <- function(page, config, rv, item_bank, ui_labels, session) {
   # Get current language
   current_lang <- rv$language %||% config$language %||% "de"
   
-  # Get items for this page
-  # Support adaptive item selection when item_indices is NULL or "adaptive"
-  if (!is.null(page$item_indices)) {
-    # Check if item_indices is a function (for dynamic selection)
-    if (is.function(page$item_indices)) {
-      # The function runs once per participant and page. Its result is cached so
-      # that a random draw (for example a booklet in a planned missingness
-      # design) stays the same on re-render and is used when responses are
-      # validated and collected.
-      page_id <- page$id %||% paste0("page_", rv$current_page %||% 1)
-      if (is.null(session$userData$page_selected_items)) {
-        session$userData$page_selected_items <- list()
-      }
-      computed_indices <- session$userData$page_selected_items[[page_id]]
-      if (is.null(computed_indices)) {
-        computed_indices <- page$item_indices(rv, item_bank, config)
-        computed_indices <- as.integer(computed_indices)
-        computed_indices <- computed_indices[!is.na(computed_indices) &
-                                             computed_indices >= 1 &
-                                             computed_indices <= nrow(item_bank)]
-        session$userData$page_selected_items[[page_id]] <- computed_indices
-        session$userData$administered <- union(session$userData$administered %||% integer(0),
-                                               computed_indices)
-      }
-      if (length(computed_indices) > 0) {
-        page_items <- item_bank[computed_indices, , drop = FALSE]
-      } else {
-        # Fallback: no items available
-        page_items <- item_bank[integer(0), , drop = FALSE]
-      }
-    } else if (is.character(page$item_indices) && page$item_indices == "adaptive") {
-      # Special marker for adaptive selection
-      if (isTRUE(config$adaptive) && exists("select_next_item", mode = "function")) {
-        # Use adaptive item selection
-        selected_item <- inrep::select_next_item(rv, item_bank, config)
-        if (!is.null(selected_item) && selected_item > 0 && selected_item <= nrow(item_bank)) {
-          page_items <- item_bank[selected_item, , drop = FALSE]
-          
-          # Cache the selected item in session$userData (non-reactive) so that the
-          # response can be stored under rv$responses[selected_item]
-          page_id <- page$id %||% paste0("page_", rv$current_page %||% 1)
-          if (is.null(session$userData$page_selected_items)) {
-            session$userData$page_selected_items <- list()
-          }
-          session$userData$page_selected_items[[page_id]] <- selected_item
-          .inrep_debug_cat("ADAPTIVE: Cached", page_id, "->", selected_item, "for response collection\n")
-          
-          # Update rv$administered using isolate() to prevent re-render but track selection
-          shiny::isolate({
-            if (is.null(rv$administered)) rv$administered <- integer(0)
-            if (!selected_item %in% rv$administered) {
-              rv$administered <- c(rv$administered, selected_item)
-            }
-          })
-          
-        } else {
-          page_items <- item_bank[integer(0), , drop = FALSE]
-        }
-      } else {
-        # Fallback to sequential if adaptive not available
-        available <- setdiff(seq_len(nrow(item_bank)), rv$administered %||% integer(0))
-        if (length(available) > 0) {
-          selected_item <- min(available)
-          page_items <- item_bank[selected_item, , drop = FALSE]
-          
-          # Cache fallback selection using session$userData (non-reactive)
-          page_id <- page$id %||% paste0("page_", rv$current_page %||% 1)
-          if (is.null(session$userData$page_selected_items)) {
-            session$userData$page_selected_items <- list()
-          }
-          session$userData$page_selected_items[[page_id]] <- selected_item
-          .inrep_debug_cat("ADAPTIVE FALLBACK: Cached", page_id, "->", selected_item, "for response collection\n")
-          
-          # Update rv$administered using isolate() to prevent re-render
-          shiny::isolate({
-            if (is.null(rv$administered)) rv$administered <- integer(0)
-            if (!selected_item %in% rv$administered) {
-              rv$administered <- c(rv$administered, selected_item)
-            }
-          })
-          
-        } else {
-          page_items <- item_bank[integer(0), , drop = FALSE]
-        }
-      }
-    } else {
-      # Static vector of indices
-      page_items <- item_bank[page$item_indices, , drop = FALSE]
-    }
-  } else if (!is.null(page$item_range)) {
-    page_items <- item_bank[page$item_range[1]:page$item_range[2], ]
-  } else if (isTRUE(config$adaptive) && is.null(page$item_indices) && is.null(page$item_range)) {
-    # Adaptive mode and no item_indices specified - use adaptive selection
-    # IMPORTANT: Only select once per page to avoid infinite loops
-    # Use page ID and current_page to create unique cache key
-    current_page_num <- rv$current_page %||% 1
-    page_id <- page$id %||% paste0("page_", current_page_num)
-    
-    # Check if we already selected an item for this specific page (using session$userData - non-reactive)
-    if (is.null(session$userData$page_selected_items)) {
-      session$userData$page_selected_items <- list()
-    }
-    
-    if (!is.null(session$userData$page_selected_items[[page_id]])) {
-      # Already selected for this page - use cached selection
-      selected_item <- session$userData$page_selected_items[[page_id]]
-      if (selected_item > 0 && selected_item <= nrow(item_bank)) {
-        page_items <- item_bank[selected_item, , drop = FALSE]
-      } else {
-        page_items <- item_bank[integer(0), , drop = FALSE]
-      }
-    } else {
-      # First render of this page: select one item. A study-supplied
-      # config$custom_item_selection takes precedence over select_next_item().
-      selected_item <- NULL
+  # Rows of the item bank shown on this page
+  page_id <- page$id %||% paste0("page_", rv$current_page %||% 1)
+  bank_rows <- seq_len(nrow(item_bank))
+  selected <- session$userData$page_selected_items[[page_id]]
+  remember <- TRUE
 
-      custom_selector <- config$custom_item_selection %||% NULL
-      if (is.function(custom_selector)) {
-        # Use config-provided custom item selection function
-        .inrep_debug_cat("ADAPTIVE: Using config$custom_item_selection for page", page_id, "\n")
-        tryCatch({
-          selected_item <- custom_selector(rv, item_bank, config, session)
-          .inrep_debug_cat("ADAPTIVE: custom selection returned item:", selected_item, "\n")
-        }, error = function(e) {
-          message("Custom item selection failed: ", e$message)
-          selected_item <- NULL
-        })
-      } else if (exists("select_next_item", mode = "function")) {
-        # Fallback to standard item selection
-        selected_item <- inrep::select_next_item(rv, item_bank, config)
-      }
-      
-      if (!is.null(selected_item) && selected_item > 0 && selected_item <= nrow(item_bank)) {
-        if (is.null(session$userData$page_selected_items)) {
-          session$userData$page_selected_items <- list()
-        }
-        session$userData$page_selected_items[[page_id]] <- selected_item
-        .inrep_debug_cat("ADAPTIVE: Cached item", selected_item, "for page", page_id, "\n")
-        
-        # Administered items are tracked in session$userData, not rv: writing
-        # rv$administered here re-triggers rendering. custom_item_selection
-        # reads session$userData$administered.
-        if (is.null(session$userData$administered)) {
-          session$userData$administered <- integer(0)
-        }
-        if (!selected_item %in% session$userData$administered) {
-          session$userData$administered <- c(session$userData$administered, selected_item)
-          .inrep_debug_cat("ADAPTIVE: Updated session$userData$administered ->", paste(session$userData$administered, collapse=", "), "\n")
-        }
-        
-        page_items <- item_bank[selected_item, , drop = FALSE]
-      } else {
-        page_items <- item_bank[integer(0), , drop = FALSE]
-      }
+  if (is.function(page$item_indices)) {
+    # Runs once per participant and page, so that a random draw (for example a
+    # booklet in a planned missingness design) stays the same on re-render
+    if (is.null(selected)) {
+      selected <- as.integer(shiny::isolate(page$item_indices(rv, item_bank, config)))
+      selected <- selected[selected %in% bank_rows]
+      session$userData$administered <- union(session$userData$administered %||% integer(0), selected)
     }
+  } else if (identical(page$item_indices, "adaptive") ||
+             (is.null(page$item_indices) && is.null(page$item_range) && isTRUE(config$adaptive))) {
+    # One item per page, chosen the first time the page is shown
+    if (is.null(selected)) {
+      selected <- shiny::isolate(.inrep_select_page_item(rv, item_bank, config, session))
+      session$userData$administered <- union(session$userData$administered %||% integer(0), selected)
+      remember <- length(selected) > 0
+    }
+  } else if (!is.null(page$item_indices)) {
+    # Fixed pages are read from page$item_indices when responses are collected
+    selected <- bank_rows[page$item_indices]
+    remember <- FALSE
+  } else if (!is.null(page$item_range)) {
+    selected <- bank_rows[page$item_range[1]:page$item_range[2]]
   } else {
-    # Use items_per_page to paginate
     items_per_page <- page$items_per_page %||% config$items_per_page %||% 5
     start_idx <- ((rv$item_page %||% 1) - 1) * items_per_page + 1
-    end_idx <- min(start_idx + items_per_page - 1, nrow(item_bank))
-    page_items <- item_bank[start_idx:end_idx, , drop = FALSE]
+    selected <- bank_rows[start_idx:min(start_idx + items_per_page - 1, nrow(item_bank))]
   }
-  
-  page_id <- page$id %||% paste0("page_", rv$current_page %||% 1)
+  actual_row_indices <- selected[!is.na(selected)]
+
+  # launch_study() and validate_page_progression() read the rows from here
+  if (remember) {
+    if (is.null(session$userData$page_selected_items)) session$userData$page_selected_items <- list()
+    session$userData$page_selected_items[[page_id]] <- actual_row_indices
+  }
 
   # Input ids use the item bank row number, not the position on the page
-  actual_row_indices <- if (!is.null(rownames(page_items)) && all(grepl("^[0-9]+$", rownames(page_items)))) {
-    as.integer(rownames(page_items))
-  } else {
-    # Fallback: try to match by id field
-    if (!is.null(page_items$id)) {
-      match(page_items$id, item_bank$id)
-    } else {
-      seq_len(nrow(page_items))
-    }
-  }
-  
+  page_items <- item_bank[actual_row_indices, , drop = FALSE]
+
   # Items in the order shown, for the participant data file (save_data)
   session$userData$items_shown <- union(session$userData$items_shown %||% integer(0),
-                                        actual_row_indices[!is.na(actual_row_indices)])
+                                        actual_row_indices)
 
   item_elements <- lapply(seq_len(nrow(page_items)), function(i) {
     item <- page_items[i, ]
