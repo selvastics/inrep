@@ -13,8 +13,8 @@
 #'
 #' Clamps item counts (\code{max_items} to 1 to 1000, \code{min_items} to at
 #' least 1 and at most \code{max_items}), replaces an unsupported \code{model}
-#' by \code{"2PL"}, resets a negative \code{min_SEM} to 0.3, limits and
-#' sanitises demographic names, sets a default study name, and, if an item
+#' by \code{"2PL"}, resets a negative \code{min_SEM} to 0.3, limits the
+#' number of demographics and makes their names unique, sets a default study name, and, if an item
 #' bank is given, caps \code{max_items} at the bank size and notes missing
 #' parameter columns. Changes are recorded in \code{validation_warnings}.
 #'
@@ -83,7 +83,7 @@ validate_and_fix_config <- function(config, item_bank = NULL) {
       warnings$demographics <- "Too many demographic variables, limiting to 100"
       fixed_config$demographics <- fixed_config$demographics[1:100]
     }
-    fixed_config$demographics <- make.names(fixed_config$demographics, unique = TRUE)
+    fixed_config$demographics <- make.unique(as.character(fixed_config$demographics))
   }
   
   # 5. Handle names

@@ -3120,7 +3120,7 @@ launch_study <- function(
                           } else {
                             base::c("Option 1" = "opt1", "Option 2" = "opt2")
                           },
-                          selected = rv$demo_data[i] %||% base::character(0),
+                          selected = base::unlist(base::strsplit(as.character(rv$demo_data[[i]]), ";", fixed = TRUE)),
                           width = "100%"
                         ),
                                                 "slider" = {
@@ -4660,8 +4660,7 @@ launch_study <- function(
             details = list(
               demographics = sapply(seq_along(config$demographics), function(i) {
                 val <- input[[paste0("demo_", i)]]
-                if (is.null(val) || is.na(val) || val == "") return(NA)
-                return(val)
+                if (.inrep_has_answer(val)) val else NA
               }),
               timestamp = Sys.time()
             )
@@ -4674,31 +4673,28 @@ launch_study <- function(
       rv$demo_data <- base::sapply(base::seq_along(config$demographics), function(i) {
         val <- input[[base::paste0("demo_", i)]]
         dem <- config$demographics[i]
-        input_type <- config$input_types[[dem]]
-        
-        if (input_type == "numeric") {
-          if (base::is.null(val) || base::is.na(val) || val == "") {
-            return(NA)
-          }
-          if (!base::is.numeric(val) || val < 1 || val > 150) {
+        if (!.inrep_has_answer(val)) return(NA)
+
+        if (identical(config$input_types[[dem]], "numeric")) {
+          # Same limits as the number field itself
+          demo_config <- config$demographic_configs[[dem]]
+          if (!base::is.numeric(val) || val < (demo_config$min %||% 1) || val > (demo_config$max %||% 150)) {
             rv$error_message <- ui_labels$age_error
-            logger(base::sprintf("Invalid age input: %s", val))
+            logger(base::sprintf("Invalid input for %s: %s", dem, val))
             return(NA)
-          }
-          return(val)
-        } else {
-          # Check for language-specific placeholder text
-          current_lang <- rv$language %||% config$language %||% "de"
-          labels <- get_language_labels(current_lang)
-          placeholder_text <- labels$please_select
-          if (base::is.null(val) || base::is.na(val) || val == "" || val == placeholder_text) {
-            return(NA)
-          }
-          if (base::is.character(val)) {
-            val <- base::trimws(base::gsub("[<>\"&]", "", val))
           }
           return(val)
         }
+
+        # Check for language-specific placeholder text
+        placeholder_text <- get_language_labels(rv$language %||% config$language %||% "de")$please_select
+        if (identical(val, placeholder_text)) return(NA)
+        if (base::is.character(val)) {
+          val <- base::trimws(base::gsub("[<>\"&]", "", val))
+        }
+        # Several ticks (checkbox) are stored in one value, as in the data file
+        if (length(val) > 1) val <- base::paste(val, collapse = ";")
+        val
       })
       base::names(rv$demo_data) <- config$demographics
       
