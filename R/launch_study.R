@@ -4324,6 +4324,10 @@ launch_study <- function(
           rv$demo_data[[dem]] <- value
           page_data[[dem]] <- value
           logger(sprintf("Saved demographic %s: %s", dem, paste(substr(as.character(value), 1, 20), collapse = ", ")))
+        } else if (.inrep_has_answer(rv$demo_data[[dem]]) && .inrep_own_demographic_input(config$demographic_configs[[dem]])) {
+          # Answered earlier, taken back since (the page showed the old answer)
+          rv$demo_data[[dem]] <- NA
+          page_data[[dem]] <- NA
         }
       }
       record_page_data("demographics", page_data)
@@ -4352,6 +4356,11 @@ launch_study <- function(
           page_data[[response_key]] <- as.numeric(value)
           administered <- union(administered, idx)
           logger(sprintf("Saved item response %d (id: %s): %s", idx, item_id, value))
+        } else if (.inrep_has_answer(rv$responses[idx])) {
+          # Answered earlier, taken back since (allow_deselect)
+          rv$item_responses[c(response_key, item_id)] <- NULL
+          rv$responses[idx] <- NA
+          page_data[[response_key]] <- NA
         }
       }
       if (length(administered) > 0) rv$administered <- administered
@@ -5481,24 +5490,35 @@ launch_study <- function(
   any(!is.na(value) & value != "")
 }
 
-# Item bank rows shown on an item page, as chosen by render_items_page().
+# TRUE if inrep renders the field itself, so that the page shows the stored
+# answer again. Fields with html_content bring their own inputs.
+#' @noRd
+.inrep_own_demographic_input <- function(demo_config) {
+  !is.null(demo_config) &&
+    !.inrep_has_answer(demo_config$html_content) &&
+    !.inrep_has_answer(demo_config$html_content_en)
+}
+
+# Item bank rows shown on an item page. Rows chosen while the page was rendered
+# (adaptive pages, functions such as a booklet draw) come from the page cache.
 #' @noRd
 .inrep_page_item_rows <- function(page, page_id, config, rv, session, n_items) {
   indices <- page$item_indices
-  chosen_at_render <- is.function(indices) || identical(indices, "adaptive") ||
-    (is.null(indices) && is.null(page$item_range) && isTRUE(config$adaptive))
+  rows <- session$userData$page_selected_items[[page_id]]
 
-  rows <- if (chosen_at_render) {
-    # Adaptive pages and functions (such as a booklet draw): page cache, else
-    # the last administered item
-    session$userData$page_selected_items[[page_id]] %||% utils::tail(rv$administered, 1)
-  } else if (!is.null(indices)) {
-    indices
-  } else if (!is.null(page$item_range)) {
-    page$item_range[1]:page$item_range[2]
-  } else {
-    items_per_page <- page$items_per_page %||% config$items_per_page %||% 5
-    seq_len(items_per_page) + ((rv$item_page %||% 1) - 1) * items_per_page
+  if (is.null(rows)) {
+    rows <- if (is.function(indices) || identical(indices, "adaptive")) {
+      utils::tail(rv$administered, 1)
+    } else if (!is.null(indices)) {
+      indices
+    } else if (!is.null(page$item_range)) {
+      page$item_range[1]:page$item_range[2]
+    } else if (isTRUE(config$adaptive)) {
+      utils::tail(rv$administered, 1)
+    } else {
+      items_per_page <- page$items_per_page %||% config$items_per_page %||% 5
+      seq_len(items_per_page) + ((rv$item_page %||% 1) - 1) * items_per_page
+    }
   }
   rows[rows <= n_items]
 }
