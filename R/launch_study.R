@@ -853,6 +853,12 @@ launch_study <- function(
       position: relative;  /* For absolute positioning of radio */
     }
     
+    /* response_layout = horizontal: options side by side */
+    .shiny-input-radiogroup label.radio-inline {
+      display: inline-block;
+      margin: 5px 10px 5px 0 !important;
+    }
+    
     /* Fix all labels to have same alignment */
     .shiny-input-radiogroup label {
       margin-left: 0 !important;
@@ -1004,8 +1010,9 @@ launch_study <- function(
           transform: none !important;
         }
         
-        /* Progress circle */
-        .progress-circle-gradient {
+        /* Progress circle (with #study_ui, so that these rules win over the
+           position reset above) */
+        #study_ui .progress-circle-gradient {
           position: relative !important;
           width: 120px !important;
           height: 120px !important;
@@ -1015,7 +1022,7 @@ launch_study <- function(
           justify-content: center !important;
         }
         
-        .progress-circle-gradient svg {
+        #study_ui .progress-circle-gradient svg {
           position: absolute !important;
           top: 0 !important;
           left: 0 !important;
@@ -1024,7 +1031,7 @@ launch_study <- function(
           display: block !important;
         }
         
-        .progress-circle-gradient span {
+        #study_ui .progress-circle-gradient span {
           position: absolute !important;
           top: 50% !important;
           left: 50% !important;
