@@ -1,5 +1,5 @@
 # =============================================================================
-# Hildesheim Study Data Read-In Script (UPDATED - SLIDER VERSION)
+# Reads the CSV files of the HilFo study
 # =============================================================================
 # 
 # This script reads CSV files from the study_data folder, processes the data,
@@ -59,8 +59,6 @@
 #   - BFO: items 18, 20 (BFO_02, BFO_04)
 #   - PSQ: item 24 (PSQ_29 - "I have enough time for myself")
 #
-# Author: Generated for Hildesheim Study (Slider Version)
-# Date: 2025-11-11
 # =============================================================================
 
 # Load required libraries
@@ -68,7 +66,6 @@
 required_packages <- c("haven", "readr", "dplyr", "writexl", "labelled")
 
 # Check and install missing packages
-# Note: Missing packages are automatically installed if not present
 missing_packages <- required_packages[!required_packages %in% installed.packages()[,"Package"]]
 if(length(missing_packages) > 0) {
   install.packages(missing_packages, dependencies = TRUE)
@@ -259,8 +256,9 @@ alter_labels <- c(
 )
 
 geschlecht_labels <- c(
-  "weiblich/divers / female/diverse" = "1",
-  "männlich / male" = "2"
+  "weiblich / female" = "1",
+  "männlich / male" = "2",
+  "divers / diverse" = "3"
 )
 
 wohnstatus_labels <- c(
