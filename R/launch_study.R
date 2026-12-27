@@ -4329,6 +4329,18 @@ launch_study <- function(
           rv$demo_data[[dem]] <- NA
           page_data[[dem]] <- NA
         }
+
+        # Text next to "Other" (allow_other_text)
+        if (isTRUE(config$demographic_configs[[dem]]$allow_other_text)) {
+          other_name <- paste0(dem, "_other")
+          other_text <- input[[paste0("demo_", other_name)]]
+          if ("other" %in% value && .inrep_has_answer(other_text)) {
+            rv$demo_data[[other_name]] <- other_text
+            page_data[[other_name]] <- other_text
+          } else {
+            rv$demo_data[[other_name]] <- NULL
+          }
+        }
       }
       record_page_data("demographics", page_data)
     }
