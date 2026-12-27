@@ -117,10 +117,11 @@
 #' @param show_scale_scores Logical. If \code{FALSE}, results pages act as a
 #'   plain thank-you page: the \code{results_processor} still runs on the final
 #'   results page for its side effects (e.g. uploads), but its report is not shown.
-#' @param max_session_duration Maximum session duration in minutes. Checked by
-#'   \code{\link{select_next_item}}: an adaptive study gives no further item after
-#'   this time and shows the results, unless \code{fast_item_selection = TRUE}.
-#'   The time limit of every study is \code{max_session_time} (in seconds) in
+#' @param max_session_duration Time limit for the items of an adaptive study in
+#'   minutes, or \code{NULL} (default) for none. After this time
+#'   \code{\link{select_next_item}} gives no further item and the study shows the
+#'   results; it is not checked with \code{fast_item_selection = TRUE}. Every study
+#'   also ends after \code{max_session_time} (in seconds, 2 hours by default) in
 #'   \code{\link{launch_study}}.
 #' @param fast_item_selection Logical. With \code{FALSE} (default) items are selected
 #'   by \code{criteria}. With \code{TRUE}, each selection step evaluates Fisher
@@ -366,7 +367,7 @@ create_study_config <- function(
     item_translations = NULL,
     report_formats = c("rds", "csv", "json", "pdf"),
     show_scale_scores = TRUE,
-    max_session_duration = 60,
+    max_session_duration = NULL,
     fast_item_selection = FALSE,
     feedback_enabled = FALSE,
     theta_grid = seq(-4, 4, length.out = 100),
@@ -505,7 +506,8 @@ create_study_config <- function(
       validation_errors <- c(validation_errors, "report_formats must be a subset of: rds, csv, json, pdf")
     }
     
-    if (!is.numeric(max_session_duration) || max_session_duration <= 0) {
+    if (!is.null(max_session_duration) &&
+        (!is.numeric(max_session_duration) || max_session_duration <= 0)) {
       validation_errors <- c(validation_errors, "max_session_duration must be a positive number")
     }
     

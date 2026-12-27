@@ -30,7 +30,7 @@
 #'   optionally \code{item_selection_fun} and \code{admin_dashboard_hook}.
 #'
 #' @return Integer index of the selected item, or \code{NULL} if the session
-#'   time limit (\code{max_session_duration}, in minutes) is exceeded,
+#'   time limit (\code{max_session_duration}, in minutes, if set) is exceeded,
 #'   \code{max_items} is reached, no item is left, or the item bank lacks the
 #'   parameters of the model.
 #'
