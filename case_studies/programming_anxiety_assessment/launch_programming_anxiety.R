@@ -970,16 +970,16 @@ create_programming_anxiety_report <- function(responses, item_bank, config) {
     if (nchar(bar_plot_data) > 0) {
         # Insert bar plot into the HTML
         html_report <- gsub(
-            '<h2 style="color: #495057; margin-top: 0; font-size: 20px; font-weight: 400; text-align: center; margin-bottom: 20px;">Anxiety Profile by Domain</h2>',
-            paste0('<h2 style="color: #495057; margin-top: 0; font-size: 20px; font-weight: 400; text-align: center; margin-bottom: 20px;">Anxiety Profile by Domain</h2>',
+            '<h2 style="color: #495057; margin-top: 0; font-size: 20px; font-weight: 400; text-align: center; margin-bottom: 20px;">Anxiety Profile by Part</h2>',
+            paste0('<h2 style="color: #495057; margin-top: 0; font-size: 20px; font-weight: 400; text-align: center; margin-bottom: 20px;">Anxiety Profile by Part</h2>',
                    '<img src="data:image/png;base64,', bar_plot_data, '" style="width: 100%; max-width: 700px; display: block; margin: 0 auto; border-radius: 6px; border: 1px solid #dee2e6; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">'),
             html_report
         )
     } else {
         # Insert fallback message for bar plot
         html_report <- gsub(
-            '<h2 style="color: #495057; margin-top: 0; font-size: 20px; font-weight: 400; text-align: center; margin-bottom: 20px;">Anxiety Profile by Domain</h2>',
-            paste0('<h2 style="color: #495057; margin-top: 0; font-size: 20px; font-weight: 400; text-align: center; margin-bottom: 20px;">Anxiety Profile by Domain</h2>',
+            '<h2 style="color: #495057; margin-top: 0; font-size: 20px; font-weight: 400; text-align: center; margin-bottom: 20px;">Anxiety Profile by Part</h2>',
+            paste0('<h2 style="color: #495057; margin-top: 0; font-size: 20px; font-weight: 400; text-align: center; margin-bottom: 20px;">Anxiety Profile by Part</h2>',
                    '<div style="background: white; padding: 30px; text-align: center; border-radius: 6px; border: 1px solid #dee2e6; margin-top: 20px;">',
                    '<p style="font-size: 15px; margin: 0 0 10px 0; color: #495057;">The plot could not be created (ggplot2 and base64enc are needed).</p>',
                    '</div>'),
@@ -990,16 +990,16 @@ create_programming_anxiety_report <- function(responses, item_bank, config) {
     if (nchar(trace_plot_data) > 0) {
         # Insert trace plot into the HTML
         html_report <- gsub(
-            '<h2 style="color: #495057; margin-top: 0; font-size: 20px; font-weight: 400; text-align: center; margin-bottom: 20px;">Adaptive Testing Progression</h2>',
-            paste0('<h2 style="color: #495057; margin-top: 0; font-size: 20px; font-weight: 400; text-align: center; margin-bottom: 20px;">Adaptive Testing Progression</h2>',
+            '<h2 style="color: #495057; margin-top: 0; font-size: 20px; font-weight: 400; text-align: center; margin-bottom: 20px;">Theta as Items Are Added</h2>',
+            paste0('<h2 style="color: #495057; margin-top: 0; font-size: 20px; font-weight: 400; text-align: center; margin-bottom: 20px;">Theta as Items Are Added</h2>',
                    '<img src="data:image/png;base64,', trace_plot_data, '" style="width: 100%; max-width: 900px; display: block; margin: 0 auto; border-radius: 6px; border: 1px solid #dee2e6; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">'),
             html_report
         )
     } else {
         # Insert fallback message for trace plot
         html_report <- gsub(
-            '<h2 style="color: #495057; margin-top: 0; font-size: 20px; font-weight: 400; text-align: center; margin-bottom: 20px;">Adaptive Testing Progression</h2>',
-            paste0('<h2 style="color: #495057; margin-top: 0; font-size: 20px; font-weight: 400; text-align: center; margin-bottom: 20px;">Adaptive Testing Progression</h2>',
+            '<h2 style="color: #495057; margin-top: 0; font-size: 20px; font-weight: 400; text-align: center; margin-bottom: 20px;">Theta as Items Are Added</h2>',
+            paste0('<h2 style="color: #495057; margin-top: 0; font-size: 20px; font-weight: 400; text-align: center; margin-bottom: 20px;">Theta as Items Are Added</h2>',
                    '<div style="background: white; padding: 30px; text-align: center; border-radius: 6px; border: 1px solid #dee2e6; margin-top: 20px;">',
                    '<p style="font-size: 15px; margin: 0 0 10px 0; color: #495057;">The plot could not be created (ggplot2 and base64enc are needed).</p>',
                    '</div>'),
