@@ -2324,6 +2324,14 @@ launch_study <- function(
           csv_data[item_names[rows]] <- as.list(rv$responses)
         }
         
+        # The csv_processor gets the responses in item bank order, like the
+        # results_processor
+        bank_responses <- rv$responses
+        if (is.null(config$custom_page_flow) && length(rv$responses) > 0) {
+          bank_responses <- rep(NA_real_, max(rv$administered))
+          bank_responses[rv$administered] <- rv$responses
+        }
+        
         # Add ability estimates if available (for adaptive tests)
         if (!is.null(rv$current_ability)) {
           csv_data$theta <- rv$current_ability
@@ -2336,7 +2344,7 @@ launch_study <- function(
         # This allows each study to add custom calculated columns
         if (!is.null(config$csv_processor) && is.function(config$csv_processor)) {
           tryCatch({
-            csv_data <- config$csv_processor(csv_data, rv$responses, rv$demo_data, item_bank)
+            csv_data <- config$csv_processor(csv_data, bank_responses, rv$demo_data, item_bank)
             cat("Applied custom CSV processor\n")
           }, error = function(e) {
             cat("Warning: Custom CSV processor failed:", e$message, "\n")
