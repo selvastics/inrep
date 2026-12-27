@@ -3038,7 +3038,15 @@ launch_study <- function(
                      )
                    },
                    "instructions" = {
-                     # Use custom instructions if provided, otherwise use default labels
+                     # Use custom instructions if provided, otherwise use default labels.
+                     # Instructions given as plain text are shown as the purpose.
+                     if (base::is.character(config$instructions)) {
+                       config$instructions <- if (base::is.null(base::names(config$instructions))) {
+                         base::list(purpose = base::paste(config$instructions, collapse = "<br>"))
+                       } else {
+                         base::as.list(config$instructions)
+                       }
+                     }
                      instructions_content <- if (!base::is.null(config$instructions)) {
                        shiny::tagList(
                          if (!base::is.null(config$instructions$welcome)) {
