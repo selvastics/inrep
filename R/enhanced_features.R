@@ -142,10 +142,12 @@ validate_item_bank_compatibility <- function(config, item_bank) {
 
   # Check model compatibility
   if (config$model == "GRM") {
-    required_cols <- c("Question", "a", "b1", "b2", "b3", "b4")
+    # The number of thresholds depends on the response scale (b1 to b4 for
+    # five categories)
+    required_cols <- c("Question", "a", "b1", "b2")
     if (!all(required_cols %in% names(item_bank))) {
       config$validation_warnings$grm_params <- 
-        "GRM requires a, b1, b2, b3, b4 parameters"
+        "GRM requires a and the thresholds b1, b2, ... as parameters"
     }
   } else if (config$model %in% c("2PL", "3PL")) {
     required_cols <- c("Question", "a", "b")
