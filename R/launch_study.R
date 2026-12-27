@@ -930,7 +930,8 @@ launch_study <- function(
         
         /* Override inline absolute/fixed positioning */
         [style*='position: absolute']:not(.irs *), [style*='position: fixed']:not(.irs *),
-        [style*='left:']:not(.irs *), [style*='right:']:not(.irs *), [style*='top:']:not(.irs *) {
+        [style*='left:']:not(.irs *), [style*='right:']:not(.irs *), [style*='top:']:not(.irs *),
+        .page-wrapper:not(.irs *), .assessment-card:not(.irs *), .shiny-html-output:not(.irs *) {
           position: relative !important;
           left: 0 !important;
           right: 0 !important;
@@ -985,17 +986,6 @@ launch_study <- function(
           max-width: 300px !important;
         }
         
-        /* Overridden by the #study_ui rules in the next <head> block */
-        #study_ui {
-          visibility: visible !important;
-          opacity: 1 !important;
-        }
-        
-        /* Spinner animation */
-        @keyframes spin {
-          0% { transform: rotate(0deg) !important; }
-          100% { transform: rotate(360deg) !important; }
-        }
       ")),
       
       # Debug shortcuts (empty unless debug_mode = TRUE)
@@ -1008,101 +998,7 @@ launch_study <- function(
         shiny::tags$script(shiny::HTML(inrep_deselect_js()))
       },
 
-      # Re-apply centred positioning to page containers as they are added
-      shiny::tags$script(shiny::HTML("
-        (function() {
-          function forceCenter(element) {
-            if (element && element.style) {
-              element.style.position = 'relative';
-              element.style.left = '0';
-              element.style.right = '0';
-              element.style.top = '0';
-              element.style.margin = '0 auto';
-              element.style.transform = 'none';
-              element.style.width = '100%';
-              element.style.maxWidth = '1200px';
-            }
-          }
-          
-          var observer = new MutationObserver(function(mutations) {
-            mutations.forEach(function(mutation) {
-              if (mutation.type === 'childList') {
-                mutation.addedNodes.forEach(function(node) {
-                  if (node.nodeType === 1) { // Element node
-                    var isMainContainer = (
-                      (node.classList && (
-                        node.classList.contains('page-wrapper') ||
-                        node.classList.contains('assessment-card') ||
-                        node.classList.contains('shiny-html-output') ||
-                        node.classList.contains('shiny-bound-output')
-                      )) ||
-                      node.id === 'study_ui' ||
-                      node.id === 'stable-page-container' ||
-                      node.id === 'main-study-container'
-                    );
-                    
-                    if (isMainContainer) {
-                      forceCenter(node);
-                    }
-                    
-                    // Also check child elements
-                    var children = node.querySelectorAll('.page-wrapper, .assessment-card, .shiny-html-output');
-                    for (var i = 0; i < children.length; i++) {
-                      forceCenter(children[i]);
-                    }
-                  }
-                });
-              }
-            });
-          });
-          
-          // MAINTENANCE NOTE (2026-05-03): Transition stability depends on
-          // attaching this observer only when document.body exists.
-          // If you change observer startup, keep this guard or startup may fail
-          // with 'observe ... parameter 1 is not of type Node', which can break
-          // first-render timing and reintroduce page-transition flicker.
-          // Start observing only when a valid target node exists
-          function startCenterObserver() {
-            var target = document.body;
-            if (target && target.nodeType === 1) {
-              observer.observe(target, {
-                childList: true,
-                subtree: true,
-                attributes: true,
-                attributeFilter: ['style', 'class']
-              });
-            }
-          }
-          if (document.body && document.body.nodeType === 1) {
-            startCenterObserver();
-          } else {
-            document.addEventListener('DOMContentLoaded', startCenterObserver, { once: true });
-          }
-          
-          // Re-applied every 100 ms for the lifetime of the page
-          setInterval(function() {
-            var elements = document.querySelectorAll('.page-wrapper, .assessment-card, #study_ui, #stable-page-container');
-            for (var i = 0; i < elements.length; i++) {
-              forceCenter(elements[i]);
-            }
-          }, 100);
-          
-           document.addEventListener('DOMContentLoaded', function() {
-             setTimeout(function() {
-               var elements = document.querySelectorAll('.page-wrapper, .assessment-card, #study_ui, #stable-page-container');
-               for (var i = 0; i < elements.length; i++) {
-                 forceCenter(elements[i]);
-               }
-             }, 1);
-           });
-        })();
-      "))
-    ),
-
-          shiny::tags$head(
-      # Keep #study_ui hidden until it has been positioned (class "positioned")
       shiny::tags$style(shiny::HTML("
-        /* Prevents content from flashing in the top-left corner */
         * {
           box-sizing: border-box;
         }
@@ -1132,16 +1028,6 @@ launch_study <- function(
           max-width: 1200px !important;
         }
         
-        /* Hide ALL content initially to prevent corner flash */
-        #study_ui {
-          visibility: hidden !important;
-        }
-        
-        #study_ui.positioned {
-          visibility: visible !important;
-        }
-        
-        /* Force immediate centering */
         .container-fluid {
           display: block !important;
           width: 100% !important;
@@ -1151,15 +1037,7 @@ launch_study <- function(
         }
       ")),
       
-
-      
-      # Add spinner animation
       shiny::tags$style(shiny::HTML("
-        @keyframes spin {
-          0% { transform: rotate(0deg); }
-          100% { transform: rotate(360deg); }
-        }
-        
         @keyframes fadeInIndicator {
           from { opacity: 0; transform: translateX(20px); }
           to { opacity: 1; transform: translateX(0); }
@@ -1205,195 +1083,29 @@ launch_study <- function(
         })();
       ")),
 
-      # JavaScript to ensure proper positioning
-      shiny::tags$script(shiny::HTML("
-        // Smooth page transition handler
-        (function() {
-          let isTransitioning = false;
-          
-          // Add stable styles immediately to prevent corner flash
-          var style = document.createElement('style');
-          style.innerHTML = '.page-wrapper, .assessment-card {' +
-            'position: relative !important;' +
-            'left: 0 !important;' +
-            'right: 0 !important;' +
-            'top: 0 !important;' +
-            'margin: 0 auto !important;' +
-            'transform: none !important;' +
-            'opacity: 1 !important;' +
-            'width: 100% !important;' +
-            'max-width: 1200px !important;' +
-            'visibility: visible !important;' +
-            '}' +
-            '#study_ui > *, .shiny-html-output > *, .page-wrapper > * {' +
-            'position: relative !important;' +
-            'left: 0 !important;' +
-            'right: 0 !important;' +
-            'top: 0 !important;' +
-            'margin-left: auto !important;' +
-            'margin-right: auto !important;' +
-            'transform: none !important;' +
-            '}' +
-            '.page-wrapper { visibility: hidden !important; }' +
-            '.page-wrapper.positioned { visibility: visible !important; }';
-          document.head.appendChild(style);
-          
-          // Immediately apply positioning classes
-          function positionContent() {
-            $('.page-wrapper, #study_ui > div').each(function() {
-              $(this).css({
-                'position': 'relative',
-                'left': '0',
-                'right': '0',
-                'top': '0',
-                'margin': '0 auto',
-                'transform': 'none',
-                'width': '100%',
-                'max-width': '1200px'
-              }).addClass('positioned');
-            });
-          }
-          
-          // Apply immediately and repeatedly to catch all cases
-          positionContent();
-          setTimeout(positionContent, 1);
-          setTimeout(positionContent, 10);
-          setTimeout(positionContent, 50);
-          
-          // Also position the main study UI immediately
-          setTimeout(function() {
-            var studyUi = document.getElementById('study_ui');
-            if (studyUi) {
-              studyUi.classList.add('positioned');
-              studyUi.style.visibility = 'visible';
-            }
-          }, 1);
-          
-          // Simple transition function with debouncing
-          function smoothTransition() {
-            if (isTransitioning) return;
-            isTransitioning = true;
-            
-            // Ensure stable positioning without flicker
-            $('.page-wrapper, .assessment-card').css({
-              'position': 'relative',
-              'left': '0',
-              'right': '0',
-              'margin': '0 auto',
-              'transform': 'none',
-              'opacity': '1'
-            });
-            
-            setTimeout(() => {
-              isTransitioning = false;
-            }, 100);
-          }
-          
-          // Apply on page load
-          smoothTransition();
-        })();
+      shiny::tags$style(shiny::HTML("
+        .page-wrapper, .assessment-card {
+          position: relative !important;
+          left: 0 !important;
+          right: 0 !important;
+          top: 0 !important;
+          margin: 0 auto !important;
+          transform: none !important;
+          opacity: 1 !important;
+          width: 100% !important;
+          max-width: 1200px !important;
+          visibility: visible !important;
+        }
         
-        // Handle Shiny updates with minimal interference
-        $(document).ready(function() {
-          let updateTimeout;
-          
-                                // Immediate positioning on any content change
-            $(document).on('shiny:value', function(event) {
-              // Immediately position any new content
-              $('.page-wrapper, .assessment-card').css({
-                'position': 'relative',
-                'left': '0',
-                'right': '0',
-                'top': '0',
-                'margin': '0 auto',
-                'transform': 'none',
-                'opacity': '1',
-                'width': '100%',
-                'max-width': '1200px'
-              });
-              
-              // Add positioned class immediately
-              $('.page-wrapper').addClass('positioned');
-            });
-            
-            // MAINTENANCE NOTE (2026-05-03): This study_ui-specific handler and
-            // the generic shiny:value handler above work together.
-            // Keep ordering and visibility writes consistent, otherwise old/new
-            // page DOM can race and briefly flash in the corner during swaps.
-            // Handle stage transitions with immediate positioning
-            $(document).on('shiny:value', function(event) {
-              if (event.name === 'study_ui') {
-                // Immediately position new content to prevent corner flash
-                $('.page-wrapper').css({
-                  'visibility': 'hidden'
-                });
-                
-                setTimeout(function() {
-                  $('.page-wrapper').css({
-                    'position': 'relative',
-                    'left': '0',
-                    'right': '0', 
-                    'top': '0',
-                    'margin': '0 auto',
-                    'transform': 'none',
-                    'width': '100%',
-                    'max-width': '1200px',
-                    'visibility': 'visible'
-                  }).addClass('positioned');
-                }, 1);
-              }
-            });
-          
-                      // Watch for any new content and position it immediately
-            var observer = new MutationObserver(function(mutations) {
-              mutations.forEach(function(mutation) {
-                if (mutation.type === 'childList') {
-                  mutation.addedNodes.forEach(function(node) {
-                    if (node.nodeType === 1) { // Element node
-                      var $node = $(node);
-                      if ($node.hasClass('page-wrapper') || $node.find('.page-wrapper').length > 0) {
-                        // Immediately position new page content
-                        $node.find('.page-wrapper, .assessment-card').addBack('.page-wrapper, .assessment-card').css({
-                          'position': 'relative',
-                          'left': '0',
-                          'right': '0',
-                          'top': '0',
-                          'margin': '0 auto',
-                          'transform': 'none',
-                          'width': '100%',
-                          'max-width': '1200px',
-                          'visibility': 'visible'
-                        }).addClass('positioned');
-                      }
-                    }
-                  });
-                }
-              });
-            });
-          
-          // Start observing immediately
-          if (document.getElementById('main-study-container')) {
-            observer.observe(document.getElementById('main-study-container'), {
-              childList: true,
-              subtree: true
-            });
-          } else {
-            // Observe the body if main container not found
-            observer.observe(document.body, {
-              childList: true,
-              subtree: true
-            });
-          }
-          
-          // Additional immediate positioning on page load
-          window.addEventListener('load', function() {
-            var studyUi = document.getElementById('study_ui');
-            if (studyUi) {
-              studyUi.classList.add('positioned');
-              studyUi.style.visibility = 'visible';
-            }
-          });
-        });
+        #study_ui > *, .shiny-html-output > *, .page-wrapper > * {
+          position: relative !important;
+          left: 0 !important;
+          right: 0 !important;
+          top: 0 !important;
+          margin-left: auto !important;
+          margin-right: auto !important;
+          transform: none !important;
+        }
       ")),
         shiny::tags$style(shiny::HTML("
           /* Simple full-width fix */
@@ -1434,14 +1146,6 @@ launch_study <- function(
         }
         
         .page-wrapper {
-          width: 100%;
-          max-width: 1200px;
-          margin: 0 auto;
-          position: relative;
-        }
-        
-        /* PREVENT CORNER FLASH - Content positioned immediately */
-        .page-wrapper {
           width: 100% !important;
           max-width: 1200px !important;
           margin: 0 auto !important;
@@ -1451,11 +1155,6 @@ launch_study <- function(
           top: 0 !important;
           opacity: 1 !important;
           transform: none !important;
-          visibility: hidden; /* Hidden until properly positioned */
-        }
-        
-        .page-wrapper.positioned {
-          visibility: visible !important;
         }
         
         /* Ensure all child elements are also properly positioned */
@@ -1493,27 +1192,6 @@ launch_study <- function(
           top: 0 !important;
           margin: 0 auto !important;
           transform: none !important;
-        }
-        
-        /* Hide all content initially until positioned */
-        #study_ui > div:not(.positioned) {
-          visibility: hidden !important;
-        }
-        
-        #study_ui > div.positioned {
-          visibility: visible !important;
-        }
-        
-        /* Simple fade transition for stage changes */
-        .stage-transition {
-          opacity: 0.95;
-          transition: opacity 0.1s ease-out;
-        }
-        
-        /* Remove problematic animations */
-        @keyframes smoothFadeIn {
-          from { opacity: 1; }
-          to { opacity: 1; }
         }
         
         /* Assessment card - stable and immediate */
@@ -1633,40 +1311,6 @@ launch_study <- function(
           opacity: 1;
         }
         
-        /* Custom loading indicator */
-        .loading-overlay {
-          position: fixed;
-          top: 0;
-          left: 0;
-          right: 0;
-          bottom: 0;
-          background: rgba(255, 255, 255, 0.8);
-          z-index: 9999;
-          display: none;
-          align-items: center;
-          justify-content: center;
-        }
-        
-        .loading-overlay.active {
-          display: flex;
-        }
-        
-        .loading-spinner {
-          width: 40px;
-          height: 40px;
-          border: 3px solid #f3f3f3;
-          border-top: 3px solid #e8041c;
-          border-radius: 50%;
-          animation: spin 0.8s linear infinite;
-        }
-        
-        @keyframes spin {
-          /* Removed rotation to prevent positioning issues */
-          0% { opacity: 0.3; }
-          50% { opacity: 1; }
-          100% { opacity: 0.3; }
-        }
-        
         /* Show Shiny's natural busy indicator more prominently */
         .shiny-busy {
           position: fixed;
@@ -1685,13 +1329,6 @@ launch_study <- function(
         /* Stable form inputs */
         input, select, textarea {
           transition: none !important;
-        }
-        
-        /* Controlled reset - allow specific animations */
-        .no-animation {
-          animation: none !important;
-          transition: none !important;
-          transform: none !important;
         }
         
         /* Ensure stable rendering */
