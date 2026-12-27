@@ -4467,9 +4467,9 @@ launch_study <- function(
         if (!.inrep_has_answer(val)) return(NA)
 
         if (identical(config$input_types[[dem]], "numeric")) {
-          # Same limits as the number field itself
+          # 1 to 150, or wider when the field has wider limits of its own
           demo_config <- config$demographic_configs[[dem]]
-          if (!base::is.numeric(val) || val < (demo_config$min %||% 1) || val > (demo_config$max %||% 150)) {
+          if (!base::is.numeric(val) || val < base::min(1, demo_config$min) || val > base::max(150, demo_config$max)) {
             rv$error_message <- ui_labels$age_error
             logger(base::sprintf("Invalid input for %s: %s", dem, val))
             return(NA)
