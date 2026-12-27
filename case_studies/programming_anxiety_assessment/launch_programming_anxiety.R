@@ -1014,6 +1014,11 @@ create_programming_anxiety_report <- function(responses, item_bank, config) {
 }
 
 # Item selection ----
+# %||% is part of base R from version 4.4
+if (getRversion() < "4.4.0") {
+    `%||%` <- function(x, y) if (is.null(x)) y else x
+}
+
 # Passed as item_selection_fun and called by select_next_item() for the pages
 # with item_indices = NULL. Maximum Fisher information under the 2PL, which
 # ignores that the items have five categories.
