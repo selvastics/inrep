@@ -22,7 +22,9 @@ launch_study(config, inrep::bfi_items)
 # max_items or a standard error below min_SEM.
 study_config <- create_study_config(
   name = "Big Five Personality Assessment",
-  instructions = "Please respond to the following statements based on how accurately they describe you.",
+  instructions = list(
+    purpose = "Please respond to the following statements based on how accurately they describe you."
+  ),
   max_items = 25,
   min_items = 10,
   min_SEM = 0.3,
@@ -35,7 +37,7 @@ launch_study(
   config = study_config
 )
 
-# Example 3: EAP estimation and session saving ----
+# Example 3: EAP estimation, one data file per participant ----
 config <- create_study_config(
   name = "Adaptive Assessment",
   model = "GRM",
@@ -45,11 +47,10 @@ config <- create_study_config(
   theme = "Midnight",
   estimation_method = "EAP",
   adaptive = TRUE,
-  progress_style = "bar",
-  session_save = TRUE
+  progress_style = "bar"
 )
 
-launch_study(config, inrep::bfi_items)
+launch_study(config, inrep::bfi_items, save_data = TRUE)   # see read_study_data()
 
 # Example 4: your own item bank ----
 # Structure for the GRM: a, b1 to b4 for five categories. The values are

@@ -107,8 +107,8 @@ for (i in 1:nrow(math_items)) {
   math_items$b4[i] <- thresholds[4]
 }
 
-# Save to data directory
-save(math_items, file = "../../data/math_items.rda")
+# Saved in the working directory, so the data set of the package stays as it is
+save(math_items, file = "math_items.rda")
 
 cat("Math items dataset created.\n")
 cat("Items:", nrow(math_items), "\n")
@@ -123,6 +123,6 @@ cat("  model = 'GRM',\n")
 cat("  max_items = 20,\n")
 cat("  min_items = 10,\n")
 cat("  criteria = 'MI',\n")
-cat("  theme = 'Educational'\n")
+cat("  theme = 'Professional'\n")
 cat(")\n")
 cat("launch_study(config, math_items)\n")

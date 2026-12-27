@@ -250,6 +250,6 @@ config_hc <- create_study_config(
 launch_study(config_hc, bfi_items)
 
 # Note on missing item parameters ----
-# validate_item_bank() accepts NA in a, b1, b2, ... and estimate_ability()
-# then substitutes fixed default values without a warning. Scores based on
+# validate_item_bank() accepts NA in a, b1, b2, ... with a message, and
+# estimate_ability() then substitutes fixed default values. Scores based on
 # such items are not meaningful; calibrate all items before an adaptive study.

@@ -70,7 +70,7 @@ cognitive_items <- data.frame(
   Answer = c(
     "Puppy", "Carrot", "Some roses are red", "32", "The dog ran quickly",
     "Plentiful", ">", "8", "Destroy", "Omega",
-    "5", "60", "36", "40", "15", "40", "13", "2.5", "100", "78.5",
+    "5", "60", "36", "40", "15", "40", "13", "2.5", "100", "31.4",
     "Circle", "8", "Corner piece", "Rotated shape", "Triangle",
     "16", "12", "6", "60", "Right angle",
     "I", "Monday", "7", "E", "6", "4", "Blue", "5", "2", "5",
@@ -90,5 +90,5 @@ cognitive_items <- data.frame(
   stringsAsFactors = FALSE
 )
 
-# Save to data directory
-save(cognitive_items, file = "../../data/cognitive_items.rda")
+# Saved in the working directory, so the data set of the package stays as it is
+save(cognitive_items, file = "cognitive_items.rda")
