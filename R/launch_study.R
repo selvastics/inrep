@@ -2472,6 +2472,7 @@ launch_study <- function(
         }
         
         if (new_page <= rv$total_pages) {
+          shiny::isolate(if (goes_to_results(rv$current_page, new_page)) build_results())
           rv$current_page <- new_page
           logger(sprintf("AUTO-SKIP: Jumped to page %d", new_page))
         }
@@ -4194,6 +4195,74 @@ launch_study <- function(
       invisible(NULL)
     }
 
+    # Builds rv$cat_result for the results pages of a custom page flow. Used by
+    # the final submit and when skipped pages lead to the results.
+    build_results <- function() {
+      copy_missing_demographics()
+      if (!is.null(config$demographics) && length(config$demographics) > 0) {
+        # Warn about any still-missing demographics (respecting exclude_from_recording)
+        excluded_fields <- config$exclude_from_recording %||% character(0)
+        for (dem_name in config$demographics) {
+          if (dem_name %in% excluded_fields) next
+          v <- rv$demo_data[[dem_name]]
+          if (is.null(v) || (length(v) == 1 && (is.na(v) || trimws(as.character(v)) == ""))) {
+            logger(sprintf("WARNING: Demographic field '%s' is still empty at results stage. Check that 'demo_%s' input exists in your custom pages.", dem_name, dem_name), level = "WARNING")
+          }
+        }
+      }
+
+      # rv$responses is indexed by item bank row; NA marks items without a
+      # response, so NAs are kept to preserve the indexing.
+      all_responses <- rv$responses
+
+      logger(sprintf("Study completed with %d total responses (including NAs)", length(all_responses)))
+      logger(sprintf("Non-NA responses: %d", sum(!is.na(all_responses))))
+      logger(sprintf("Response indices with data: %s", paste(which(!is.na(all_responses)), collapse=", ")))
+      
+      # With config$fixed_items there is one response per fixed item, in that
+      # order. If other items were answered as well, all responses are kept.
+      # administered holds the bank position of each response.
+      administered <- seq_along(all_responses)
+      fixed <- as.integer(config$fixed_items)
+      if (length(fixed) > 0 && length(all_responses) != length(fixed) &&
+          all(which(!is.na(all_responses)) %in% fixed)) {
+        all_responses <- all_responses[fixed]
+        administered <- fixed
+      }
+      
+      # administered is every bank position (or every fixed item), not only
+      # the items shown; responses is aligned with it and holds NA for items
+      # not shown or not answered.
+      rv$cat_result <- list(
+        theta = rv$current_ability,
+        se = rv$current_se,
+        administered = administered,
+        responses = all_responses,
+        response_times = rv$response_times,
+        demo_data = rv$demo_data
+      )
+      
+      # Update session dataset with final results
+      tryCatch({
+        results_data <- list(
+          theta = rv$current_ability,
+          se = rv$current_se,
+          administered = administered
+        )
+        if (exists("update_session_dataset", mode = "function")) {
+          update_session_dataset("results", results_data, stage = "results", current_page = length(config$custom_page_flow), session = session)
+          logger("Updated session dataset with final results", level = "INFO")
+        }
+      }, error = function(e) {
+        logger(sprintf("Failed to update session dataset with final results: %s", e$message), level = "WARNING")
+      })
+      invisible(NULL)
+    }
+    goes_to_results <- function(from, to) {
+      page_type <- function(i) config$custom_page_flow[[i]]$type
+      to <= rv$total_pages && identical(page_type(to), "results") && !identical(page_type(from), "results")
+    }
+
     # Custom page flow navigation observers
     shiny::observeEvent(input$next_page, {
       start_page <- rv$current_page
@@ -4237,6 +4306,7 @@ launch_study <- function(
           }
           
           logger(sprintf("Moving to page %d of %d", rv$current_page, rv$total_pages))
+          if (goes_to_results(old_page, rv$current_page)) build_results()
           
           # Apply language preference when moving FROM page 1 (language selection page)
           # ONLY if user clicked a language button in THIS session (not from old sessions)
@@ -4349,25 +4419,6 @@ launch_study <- function(
         # Final page before the results: run its completion_handler as "next" does
         if (!identical(current_page$type, "results")) run_page_completion_handler(current_page)
 
-        # rv$responses is indexed by item bank row; NA marks items without a
-        # response, so NAs are kept to preserve the indexing.
-        all_responses <- rv$responses
-
-        logger(sprintf("Study completed with %d total responses (including NAs)", length(all_responses)))
-        logger(sprintf("Non-NA responses: %d", sum(!is.na(all_responses))))
-        logger(sprintf("Response indices with data: %s", paste(which(!is.na(all_responses)), collapse=", ")))
-        
-        # With config$fixed_items there is one response per fixed item, in that
-        # order. If other items were answered as well, all responses are kept.
-        # administered holds the bank position of each response.
-        administered <- seq_along(all_responses)
-        fixed <- as.integer(config$fixed_items)
-        if (length(fixed) > 0 && length(all_responses) != length(fixed) &&
-            all(which(!is.na(all_responses)) %in% fixed)) {
-          all_responses <- all_responses[fixed]
-          administered <- fixed
-        }
-        
         # If we're already on a results page, the button is the final "finish"
         # action and does not reset navigation.
         if (!is.null(current_page$type) && identical(current_page$type, "results")) {
@@ -4384,48 +4435,8 @@ launch_study <- function(
           return()
         }
 
-        # Build rv$cat_result for the results pages (also when a
-        # results_processor is given)
-        copy_missing_demographics()
-        if (!is.null(config$demographics) && length(config$demographics) > 0) {
-          # Warn about any still-missing demographics (respecting exclude_from_recording)
-          excluded_fields <- config$exclude_from_recording %||% character(0)
-          for (dem_name in config$demographics) {
-            if (dem_name %in% excluded_fields) next
-            v <- rv$demo_data[[dem_name]]
-            if (is.null(v) || (length(v) == 1 && (is.na(v) || trimws(as.character(v)) == ""))) {
-              logger(sprintf("WARNING: Demographic field '%s' is still empty at results stage. Check that 'demo_%s' input exists in your custom pages.", dem_name, dem_name), level = "WARNING")
-            }
-          }
-        }
+        build_results()
 
-        # administered is every bank position (or every fixed item), not only
-        # the items shown; responses is aligned with it and holds NA for items
-        # not shown or not answered.
-        rv$cat_result <- list(
-          theta = rv$current_ability,
-          se = rv$current_se,
-          administered = administered,
-          responses = all_responses,
-          response_times = rv$response_times,
-          demo_data = rv$demo_data
-        )
-        
-        # Update session dataset with final results
-        tryCatch({
-          results_data <- list(
-            theta = rv$current_ability,
-            se = rv$current_se,
-            administered = administered
-          )
-          if (exists("update_session_dataset", mode = "function")) {
-            update_session_dataset("results", results_data, stage = "results", current_page = length(config$custom_page_flow), session = session)
-            logger("Updated session dataset with final results", level = "INFO")
-          }
-        }, error = function(e) {
-          logger(sprintf("Failed to update session dataset with final results: %s", e$message), level = "WARNING")
-        })
-        
         # Route into the FIRST results page (supports multiple results pages)
         rv$current_page <- first_results_idx
         rv$stage <- "custom_page_flow"  # Stay in custom flow to show results pages
