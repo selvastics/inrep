@@ -1605,18 +1605,19 @@ render_results_page <- function(page, config, rv, item_bank, ui_labels, auto_clo
     return(shiny::div(class = "assessment-card results-container", shiny::HTML(html_ob)))
   }
 
-  # Cache results content per results page to avoid duplicate execution on re-render
+  # Cache results content per results page to avoid duplicate execution on
+  # re-render. Read in isolate(), so that filling the cache below does not
+  # render the page a second time.
   cache_key <- page$id %||% paste0("results_page_", current_page_idx %||% "unknown")
-  if (is.null(rv$results_page_content_cache) || !is.list(rv$results_page_content_cache)) {
-    rv$results_page_content_cache <- list()
-  }
+  cached_content <- shiny::isolate(as.list(rv$results_page_content_cache)[[cache_key]])
+  side_effects_done <- shiny::isolate(isTRUE(rv$final_results_side_effects_done))
 
   allow_side_effects <- isTRUE(is_final_results_page) && !is.null(session)
 
   # Use cached content if already computed for this page.
   # For the final results page, also guard against repeating side effects.
-  if (!is.null(rv$results_page_content_cache[[cache_key]]) && (!allow_side_effects || isTRUE(rv$final_results_side_effects_done))) {
-    results_content <- rv$results_page_content_cache[[cache_key]]
+  if (!is.null(cached_content) && (!allow_side_effects || side_effects_done)) {
+    results_content <- cached_content
   } else if (is.function(results_processor)) {
     # Use a real session only on the final results page.
     # For intermediate results pages, use a lightweight session object to avoid persistence/upload side effects.
@@ -1659,7 +1660,11 @@ render_results_page <- function(page, config, rv, item_bank, ui_labels, auto_clo
         )
       })
     }
-    rv$results_page_content_cache[[cache_key]] <- results_content
+    shiny::isolate({
+      cache <- as.list(rv$results_page_content_cache)
+      cache[[cache_key]] <- results_content
+      rv$results_page_content_cache <- cache
+    })
     if (allow_side_effects) {
       rv$final_results_side_effects_done <- TRUE
     }
