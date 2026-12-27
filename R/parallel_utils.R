@@ -47,10 +47,13 @@ item_information <- function(theta, par, j, model) {
     dP_star <- cbind(0, a * P_star * (1 - P_star), 0)
     P_star <- cbind(1, P_star, 0)
     # Category probabilities P_k = P*_k - P*_{k+1} and their derivatives
-    P_cat <- pmax(P_star[, 1:n_cat, drop = FALSE] - P_star[, 2:(n_cat + 1), drop = FALSE], 1e-10)
+    P_cat <- P_star[, 1:n_cat, drop = FALSE] - P_star[, 2:(n_cat + 1), drop = FALSE]
     dP_cat <- dP_star[, 1:n_cat, drop = FALSE] - dP_star[, 2:(n_cat + 1), drop = FALSE]
+    # With unordered thresholds a category has a negative "probability". It
+    # contributes nothing, as in the likelihood of estimate_ability().
+    dP_cat[P_cat < 0] <- 0
     # Information: I(theta) = sum( [dP_k]^2 / P_k )
-    info <- rowSums(dP_cat^2 / P_cat)
+    info <- rowSums(dP_cat^2 / pmax(P_cat, 1e-10))
   } else {
     c_par <- par$c[j]
     p <- c_par + (1 - c_par) / (1 + exp(-a * (theta - par$b[j])))
