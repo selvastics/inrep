@@ -138,7 +138,9 @@ webdav_upload <- function(content, filename, url, password = NULL,
           # Stops Nextcloud from answering with a browser login prompt
           httr::add_headers(`X-Requested-With` = "XMLHttpRequest"),
           if (use_auth) httr::authenticate(target$user, password, type = "basic"),
-          httr::timeout(timeout)
+          httr::timeout(timeout),
+          # A host that is down is given up early: the app stands still meanwhile
+          httr::config(connecttimeout = min(10, timeout))
         ),
         error = function(e) e
       )
@@ -152,6 +154,14 @@ webdav_upload <- function(content, filename, url, password = NULL,
       }
       status <- httr::status_code(response)
       reason <- .webdav_reason(response)
+      login_page <- status == 200 && !identical(response$url, target$url) &&
+        grepl("text/html", httr::http_type(response), fixed = TRUE)
+      if (login_page) {
+        # Redirected to a web page, so the file was not stored
+        log[nrow(log) + 1, ] <- list(target$url, user_kind, status, "redirected to a web page")
+        say(target$url, " (", user_kind, "): redirected to a web page (login needed?)")
+        break
+      }
       log[nrow(log) + 1, ] <- list(target$url, user_kind, status, reason)
       if (status >= 200 && status < 300) {
         say("uploaded ", filename, " to ", target$url, " (", user_kind, ")")
@@ -168,12 +178,23 @@ webdav_upload <- function(content, filename, url, password = NULL,
 }
 
 # Request body: data frames become UTF-8 CSV, text becomes UTF-8 lines.
-.webdav_body <- function(content) {
+# `na` is the text for missing values in the CSV.
+.webdav_body <- function(content, na = "") {
   if (is.raw(content)) return(content)
   if (is.data.frame(content)) {
     tmp <- tempfile(fileext = ".csv")
     on.exit(unlink(tmp), add = TRUE)
-    utils::write.csv(content, tmp, row.names = FALSE, na = "", fileEncoding = "UTF-8")
+    # UTF-8 bytes marked as native text are written as they are, so umlauts
+    # survive in a C locale too (common on servers)
+    utf8 <- function(x) {
+      x <- enc2utf8(as.character(x))
+      Encoding(x) <- "unknown"
+      x
+    }
+    text <- vapply(content, function(x) is.character(x) || is.factor(x), logical(1))
+    content[text] <- lapply(content[text], utf8)
+    names(content) <- utf8(names(content))
+    utils::write.csv(content, tmp, row.names = FALSE, na = na)
     return(readBin(tmp, "raw", file.info(tmp)$size))
   }
   if (is.character(content)) {
