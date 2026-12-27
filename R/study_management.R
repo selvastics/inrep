@@ -1480,7 +1480,8 @@ render_custom_page <- function(page, config, rv, ui_labels, input = NULL) {
 }
 
 # Countdown shown on a results page before the window closes. launch_study()
-# runs the countdown; with browser_timer the page also counts by itself.
+# runs the countdown; with browser_timer the page counts by itself, as long as
+# it is shown (a participant can go back from the results).
 .inrep_auto_close_ui <- function(seconds, title, browser_timer = TRUE) {
   shiny::div(
     id = "auto-close-timer",
@@ -1490,18 +1491,16 @@ render_custom_page <- function(page, config, rv, ui_labels, input = NULL) {
     shiny::div(
       id = "countdown-display",
       style = "font-size: 24px; font-weight: bold; color: #dc3545; margin-bottom: 10px;",
-      shiny::textOutput("countdown_timer", inline = TRUE)
+      if (browser_timer) seconds else shiny::textOutput("countdown_timer", inline = TRUE)
     ),
-    if (browser_timer) shiny::tagList(
-      shiny::tags$script(HTML(sprintf("
+    if (browser_timer) shiny::tags$script(HTML(sprintf("
         (function() {
           var timeLeft = %d;
           var countdownElement = document.getElementById('countdown-display');
           
           function updateCountdown() {
-            if (countdownElement) {
-              countdownElement.textContent = timeLeft;
-            }
+            if (!countdownElement || !document.body.contains(countdownElement)) return;
+            countdownElement.textContent = timeLeft;
             
             if (timeLeft <= 0) {
               // window.close() silently no-ops (does NOT throw) on a tab the
@@ -1528,12 +1527,7 @@ render_custom_page <- function(page, config, rv, ui_labels, input = NULL) {
           // Start countdown
           setTimeout(updateCountdown, 1000);
         })();
-      ", seconds))),
-      # Add meta refresh as additional fallback for mobile
-      shiny::tags$meta(HTML(sprintf("
-        <meta http-equiv='refresh' content='%d;url=about:blank'>
-      ", seconds + 1)))
-    )
+      ", seconds)))
   )
 }
 
