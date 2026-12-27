@@ -853,6 +853,12 @@ launch_study <- function(
       position: relative;  /* For absolute positioning of radio */
     }
     
+    /* Shiny's empty label of a group without its own label */
+    .shiny-input-radiogroup label.shiny-label-null,
+    .shiny-input-checkboxgroup label.shiny-label-null {
+      display: none;
+    }
+    
     /* response_layout = horizontal: options side by side */
     .shiny-input-radiogroup label.radio-inline {
       display: inline-block;
