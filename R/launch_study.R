@@ -4589,13 +4589,15 @@ launch_study <- function(
         logger(sprintf("Non-NA responses: %d", sum(!is.na(all_responses))))
         logger(sprintf("Response indices with data: %s", paste(which(!is.na(all_responses)), collapse=", ")))
         
-        # With config$fixed_items, the vector is cut or padded to one slot per
-        # fixed item. Note: this keeps bank positions 1..n_fixed, which are
-        # the fixed items only if fixed_items is 1:n_fixed.
-        n_fixed <- length(config$fixed_items %||% integer(0))
-        if (n_fixed > 0 && length(all_responses) != n_fixed) {
-          logger(sprintf("Expected %d responses but got %d; padding/truncating to %d.", n_fixed, length(all_responses), n_fixed), level = "WARNING")
-          all_responses <- c(all_responses, rep(NA, max(0, n_fixed - length(all_responses))))[seq_len(n_fixed)]
+        # With config$fixed_items there is one response per fixed item, in that
+        # order. If other items were answered as well, all responses are kept.
+        # administered holds the bank position of each response.
+        administered <- seq_along(all_responses)
+        fixed <- as.integer(config$fixed_items)
+        if (length(fixed) > 0 && length(all_responses) != length(fixed) &&
+            all(which(!is.na(all_responses)) %in% fixed)) {
+          all_responses <- all_responses[fixed]
+          administered <- fixed
         }
         
         # If we're already on a results page, the button is the final "finish"
@@ -4629,13 +4631,13 @@ launch_study <- function(
           }
         }
 
-        # administered is every bank position (1..n), not only the items
-        # shown; responses is aligned with it and holds NA for items not
-        # shown or not answered.
+        # administered is every bank position (or every fixed item), not only
+        # the items shown; responses is aligned with it and holds NA for items
+        # not shown or not answered.
         rv$cat_result <- list(
           theta = rv$current_ability,
           se = rv$current_se,
-          administered = 1:length(all_responses),
+          administered = administered,
           responses = all_responses,
           response_times = rv$response_times,
           demo_data = rv$demo_data
@@ -4646,7 +4648,7 @@ launch_study <- function(
           results_data <- list(
             theta = rv$current_ability,
             se = rv$current_se,
-            administered = 1:length(all_responses)
+            administered = administered
           )
           if (exists("update_session_dataset", mode = "function")) {
             update_session_dataset("results", results_data, stage = "results", current_page = length(config$custom_page_flow), session = session)
