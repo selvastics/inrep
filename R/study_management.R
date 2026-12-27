@@ -875,7 +875,7 @@ process_page_flow <- function(config, rv, input, output, session, item_bank, ui_
     return(NULL)
   }
   
-  .inrep_check_results_revisit(current_page$type, rv, session)
+  .inrep_check_results_revisit(current_page$type, config, rv, session)
 
   # Render page based on type
   page_ui <- switch(current_page$type,
@@ -1453,23 +1453,40 @@ render_custom_page <- function(page, config, rv, ui_labels, input = NULL) {
   invisible(NULL)
 }
 
+# The inputs a participant fills in, without buttons and inrep's own messages
+.inrep_answer_inputs <- function(input) {
+  values <- shiny::reactiveValuesToList(input)
+  own <- grepl("^(inrep_|log_|download_|pdf_html)|_touched$", names(values))
+  button <- vapply(values, inherits, logical(1), "shinyActionButtonValue")
+  values <- values[!own & !button]
+  values[order(names(values))]
+}
+
 # A participant can go back from the results, change answers and submit again.
 # process_page_flow() calls this on every page. The answers are noted when the
 # results are left; if they differ on return, the results are computed and
-# stored again instead of showing the first version.
-.inrep_check_results_revisit <- function(page_type, rv, session) {
+# stored again instead of showing the first version. Values that a
+# completion_handler writes by itself, such as a time, do not count as changed
+# answers.
+.inrep_check_results_revisit <- function(page_type, config, rv, session) {
   if (is.null(session)) return(invisible(NULL))
   shiny::isolate({
-    answers <- list(rv$cat_result$responses, rv$demo_data)
+    demo <- as.list(rv$demo_data)
+    listed <- names(demo) %in% config$demographics
+    answers <- list(own = list(rv$cat_result$responses, demo[listed]), other = demo[!listed])
     left_with <- session$userData$results_left_with
     if (!identical(page_type, "results")) {
       if (isTRUE(session$userData$results_shown) && is.null(left_with)) {
-        session$userData$results_left_with <- answers
+        session$userData$results_left_with <- c(answers, list(inputs = .inrep_answer_inputs(session$input)))
       }
     } else {
       session$userData$results_shown <- TRUE
       session$userData$results_left_with <- NULL
-      if (!is.null(left_with) && !identical(left_with, answers)) {
+      changed <- !is.null(left_with) && (
+        !identical(left_with$own, answers$own) ||
+          (!identical(left_with$other, answers$other) &&
+             !identical(left_with$inputs, .inrep_answer_inputs(session$input))))
+      if (changed) {
         rv$results_page_content_cache <- NULL
         rv$final_results_side_effects_done <- FALSE
         rv$no_results_side_effects_done <- FALSE
