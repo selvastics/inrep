@@ -20,6 +20,6 @@ A Shiny UI object.
 Builds the filter page of one specific study (psychology students,
 Bachelor or Master). The German text is hard-coded and the page reads
 \code{input$demo_Studiengang} (\code{"1"} = Bachelor, anything else =
-Master). \code{render_custom_page()} uses it for any custom page whose
+Master). \code{render_custom_page()} uses it for a custom page without content whose
 \code{id} is \code{"page3"} or whose \code{title} is \code{"Filter"}.
 }

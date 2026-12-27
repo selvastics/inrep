@@ -1311,13 +1311,11 @@ convert_markdown_to_html <- function(text) {
 
 #' @noRd
 render_custom_page <- function(page, config, rv, ui_labels, input = NULL) {
-  # A page with id "page3" or title "Filter" is rendered by create_filter_page(),
-  # which holds content written for one specific study (see its documentation).
-  if (identical(page$id, "page3") || identical(page$title, "Filter")) {
-    if (!is.null(input)) {
-      current_lang <- rv$language %||% config$language %||% "de"
-      return(create_filter_page(input, config, current_lang))
-    }
+  # An empty page with id "page3" or title "Filter" gets the filter page of the
+  # Hildesheim study
+  if (is.null(page$content) && is.null(page$render_function) && !is.null(input) &&
+      (identical(page$id, "page3") || identical(page$title, "Filter"))) {
+    return(create_filter_page(input, config, rv$language %||% config$language %||% "de"))
   }
   
   if (!is.null(page$render_function) && is.function(page$render_function)) {
@@ -2912,7 +2910,7 @@ validate_page_progression <- function(current_page, input, config) {
 #' Builds the filter page of one specific study (psychology students,
 #' Bachelor or Master). The German text is hard-coded and the page reads
 #' \code{input$demo_Studiengang} (\code{"1"} = Bachelor, anything else =
-#' Master). \code{render_custom_page()} uses it for any custom page whose
+#' Master). \code{render_custom_page()} uses it for a custom page without content whose
 #' \code{id} is \code{"page3"} or whose \code{title} is \code{"Filter"}.
 #'
 #' @param input Shiny \code{input} object.
