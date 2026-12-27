@@ -14,10 +14,6 @@
   if (.inrep_is_debug()) cat(...)
 }
 
-.inrep_debug_message <- function(...) {
-  if (.inrep_is_debug()) message(...)
-}
-
 # Demographic questions ----
 
 #' Create Default Demographic Configurations

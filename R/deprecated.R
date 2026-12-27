@@ -44,7 +44,8 @@ NULL
 
 .inrep_no_effect <- function(fun, arguments, hint = NULL) {
   if (length(arguments) > 0) {
-    .inrep_say_once("No effect in ", fun, "(): ", paste(arguments, collapse = ", "), ". ", hint)
+    .inrep_say_once("No effect in ", fun, "(): ", paste(arguments, collapse = ", "), ".",
+                    if (!is.null(hint)) " ", hint)
   }
 }
 

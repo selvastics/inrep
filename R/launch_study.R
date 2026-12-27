@@ -349,20 +349,16 @@ launch_study <- function(
   # Configuration checks and corrections (R/enhanced_features.R). Errors
   # here are logged and the study starts with the configuration as given.
   tryCatch({
-    if (exists("validate_and_fix_config")) {
-      config <- validate_and_fix_config(config, item_bank)
-      
-      # Show warnings if any
-      if (!is.null(config$validation_warnings)) {
-        for (warning_name in names(config$validation_warnings)) {
-          logger(paste("Config warning:", config$validation_warnings[[warning_name]]))
-        }
+    config <- validate_and_fix_config(config, item_bank)
+
+    # Show warnings if any
+    if (!is.null(config$validation_warnings)) {
+      for (warning_name in names(config$validation_warnings)) {
+        logger(paste("Config warning:", config$validation_warnings[[warning_name]]))
       }
     }
     
-    if (exists("handle_extreme_parameters")) {
-      config <- handle_extreme_parameters(config)
-    }
+    config <- handle_extreme_parameters(config)
 
   }, error = function(e) {
     logger(paste("Configuration check failed:", e$message))
@@ -473,87 +469,10 @@ launch_study <- function(
     logger("Admin dashboard hook registered", level = "INFO")
   }
   
-  # Per-participant initialization happens in the server function.
-  .needs_session_init <- session_save
-  session_config <- NULL
-  error_config <- NULL
+  # Session log and time limit. This runs once per launch_study() call, not once
+  # per participant (R/robust_session.R).
+  initialize_robust_session(max_session_time = max_session_time)
 
-  # Read once by the first server session (see "Per-session state" below).
-  .force_new_session <- TRUE
-
-  # Note: this runs once per launch_study() call, not once per participant,
-  # so the state it creates (R/robust_session.R) is shared by all sessions.
-  logger("Initializing session management", level = "INFO")
-  session_config <- tryCatch({
-    if (exists("initialize_robust_session") && is.function(initialize_robust_session)) {
-      initialize_robust_session(
-        max_session_time = max_session_time,
-        data_preservation_interval = data_preservation_interval,
-        keep_alive_interval = keep_alive_interval,
-        enable_logging = TRUE
-      )
-    } else {
-      # Fallback to basic session management
-      list(
-        session_id = paste0("SESS_", format(Sys.time(), "%Y%m%d_%H%M%S")),
-        start_time = Sys.time(),
-        max_time = max_session_time,
-        log_file = NULL
-      )
-    }
-      }, error = function(e) {
-        logger(sprintf("Failed to initialize session management: %s", e$message), level = "WARNING")
-        list(
-          session_id = paste0("SESS_", format(Sys.time(), "%Y%m%d_%H%M%S")),
-          start_time = Sys.time(),
-          max_time = max_session_time,
-          log_file = NULL
-        )
-      })
-      
-      error_config <- tryCatch({
-        if (exists("initialize_robust_error_handling") && is.function(initialize_robust_error_handling)) {
-          initialize_robust_error_handling(
-            max_recovery_attempts = 3,
-            enable_auto_recovery = enable_error_recovery
-          )
-        } else {
-          list(
-            max_recovery_attempts = 3,
-            enable_auto_recovery = enable_error_recovery
-          )
-        }
-      }, error = function(e) {
-        logger(sprintf("Failed to initialize error handling: %s", e$message), level = "WARNING")
-        list(
-          max_recovery_attempts = 3,
-          enable_auto_recovery = enable_error_recovery
-        )
-      })
-      
-      if (session_save && exists("log_session_event") && is.function(log_session_event)) {
-        tryCatch({
-          log_session_event(
-            event_type = "session_initialized",
-            message = "Session initialized successfully",
-            details = list(
-              session_id = session_config$session_id,
-              max_time = max_session_time,
-              data_preservation_interval = data_preservation_interval,
-              keep_alive_interval = keep_alive_interval,
-              study_name = config$name,
-              participant_id = if (!is.null(study_key)) study_key else "unknown",
-              timestamp = Sys.time()
-            )
-          )
-        }, error = function(e) {
-          logger(sprintf("Session event logging failed: %s", e$message), level = "WARNING")
-        })
-      }
-      
-      logger(sprintf("Session initialized: %s (max time: %.0f seconds)", 
-                     session_config$session_id, session_config$max_time), level = "INFO")
-  
   # Normalize common alternative column names before validation
   if ("content" %in% names(item_bank) && !"Question" %in% names(item_bank)) item_bank$Question <- item_bank$content
   if ("item_id" %in% names(item_bank) && !"Question" %in% names(item_bank)) item_bank$Question <- as.character(item_bank$item_id)
@@ -1992,17 +1911,6 @@ launch_study <- function(
     # Own copy per participant: a language change must not reach the others
     config <- config
 
-    # Per-session state ----
-    # The flag lives in launch_study()'s environment, so this block runs only
-    # for the first session; it also switches on the per-session
-    # initialization below for all later sessions.
-    if (exists(".force_new_session") && .force_new_session) {
-      session$userData$logging_data <- NULL
-      session$userData$session_dataset <- NULL
-      .needs_session_init <<- TRUE
-      .force_new_session <<- FALSE
-    }
-
     current_language <- shiny::reactiveVal(default_language)
     reactive_ui_labels <- shiny::reactiveVal(ui_labels)
     
@@ -2105,39 +2013,21 @@ launch_study <- function(
     # Per-session initialization, run after the first render
     if (has_later) {
       later::later(function() {
-        if (exists(".needs_session_init") && .needs_session_init) {
-          timestamp <- format(Sys.time(), "%Y%m%d_%H%M%S_%OS3")
-          process_id <- Sys.getpid()
-          random_suffix <- paste(sample(c(letters, LETTERS, 0:9), 12, replace = TRUE), collapse = "")
-          machine_id <- Sys.info()["nodename"]
-          combined_string <- paste(timestamp, process_id, random_suffix, machine_id, sep = "_")
-          hash_suffix <- substring(paste0(as.hexmode(sample(256, 4, replace = TRUE) - 1L), collapse = ""), 1, 8)
-          unique_session_id <- paste0("SESS_", timestamp, "_", process_id, "_", hash_suffix)
-          
-          session_config <- list(
-            session_id = unique_session_id,
-            start_time = Sys.time(),
-            max_time = max_session_time %||% 7200,
-            log_file = NULL
-          )
-          
-          # Session-specific key, stored per session so that the shared
-          # study_key stays unchanged.
-          if (!is.null(study_key)) {
-            session_specific_key <- paste0(study_key, "_", substr(unique_session_id, nchar(unique_session_id) - 7, nchar(unique_session_id)))
-            session$userData$session_study_key <- session_specific_key
-            logger(sprintf("Session-specific study key: %s", session_specific_key), level = "INFO")
-          }
+        participant_session_id <- generate_session_id()
 
-          session$userData$logging_data <- new.env(parent = emptyenv())
-          session$userData$logging_data$session_id <- unique_session_id
-          session$userData$logging_data$session_start <- Sys.time()
-          session$userData$logging_data$current_page_start <- Sys.time()
-          
-          logger(sprintf("Session initialized: %s (max time: %.0f seconds)", 
-                        session_config$session_id, session_config$max_time), level = "INFO")
+        # Session-specific key, stored per session so that the shared
+        # study_key stays unchanged.
+        if (!is.null(study_key)) {
+          session_specific_key <- paste0(study_key, "_", sub(".*_", "", participant_session_id))
+          session$userData$session_study_key <- session_specific_key
+          logger(sprintf("Session-specific study key: %s", session_specific_key), level = "INFO")
         }
-        
+
+        session$userData$logging_data <- new.env(parent = emptyenv())
+        session$userData$logging_data$session_id <- participant_session_id
+        session$userData$logging_data$session_start <- Sys.time()
+        session$userData$logging_data$current_page_start <- Sys.time()
+
         logger("Session initialization complete", level = "DEBUG")
 
         later::run_now(timeoutSecs = 0, all = TRUE)
@@ -2222,71 +2112,15 @@ launch_study <- function(
       }
     }, ignoreInit = TRUE)
     
-    # "Download PDF Report": the report's HTML and CSS are sent to the server
-    # (input$pdf_html_content), but no PDF is generated from them; the
-    # observer below only opens the browser's print dialog.
+    # "Download PDF Report" opens the browser's print dialog, from which the
+    # participant can save a PDF
     shiny::observeEvent(input$download_pdf_trigger, {
-      if (isTRUE(getOption("inrep.debug", FALSE))) cat("PDF download triggered\n")
-      
-      shiny::showNotification("Capturing report for PDF...", type = "message", duration = 3)
-
-      tryCatch({
-        if (requireNamespace("shinyjs", quietly = TRUE)) {
-          shinyjs::runjs("
-            var reportContent = document.getElementById('report-content');
-            if (!reportContent) {
-              // Fallback: try to find main content area
-              reportContent = document.querySelector('.assessment-card') || document.querySelector('.page-content');
-            }
-            
-            if (reportContent) {
-              var htmlContent = reportContent.outerHTML;
-              var styles = Array.from(document.styleSheets)
-                .map(sheet => {
-                  try {
-                    return Array.from(sheet.cssRules).map(rule => rule.cssText).join('\\n');
-                  } catch(e) {
-                    return '';
-                  }
-                }).join('\\n');
-              
-              // Send to Shiny server
-              Shiny.setInputValue('pdf_html_content', {
-                html: htmlContent,
-                styles: styles,
-                timestamp: Date.now()
-              }, {priority: 'event'});
-            } else {
-              alert('Could not find report content for PDF generation');
-            }
-          ")
-        } else {
-          cat("shinyjs not available for PDF generation\n")
-          shiny::showNotification("PDF generation requires shinyjs package", type = "error")
-        }
-        
-      }, error = function(e) {
-        cat("Error initiating PDF capture:", e$message, "\n")
-        shiny::showNotification(paste("Error:", e$message), type = "error")
-      })
-    })
-    
-    # Open the browser's print dialog, from which the participant can save a PDF
-    shiny::observeEvent(input$pdf_html_content, {
-      if (isTRUE(getOption("inrep.debug", FALSE))) cat("PDF download: Using browser print dialog\n")
-
-      tryCatch({
-        if (requireNamespace("shinyjs", quietly = TRUE)) {
-          shinyjs::runjs("window.print();")
-          shiny::showNotification("Use your browser's print dialog to save as PDF (Ctrl+P or Cmd+P)", type = "message", duration = 5)
-        } else {
-          shiny::showNotification("PDF generation not available. Please print manually.", type = "error")
-        }
-        
-      }, error = function(e) {
-        cat("Error generating PDF:", e$message, "\n")
-        shiny::showNotification(paste("Error generating PDF:", e$message), type = "error", duration = 5)
-      })
+      if (requireNamespace("shinyjs", quietly = TRUE)) {
+        shinyjs::runjs("window.print();")
+        shiny::showNotification("Use your browser's print dialog to save as PDF (Ctrl+P or Cmd+P)", type = "message", duration = 5)
+      } else {
+        shiny::showNotification("PDF generation requires shinyjs package", type = "error")
+      }
     })
     
     # CSV export of the participant's data, triggered from page JavaScript
@@ -2416,13 +2250,11 @@ launch_study <- function(
   rv$webdav_user <- webdav_user
 
   tryCatch({
-    if (exists("register_session_objects") && is.function(register_session_objects)) {
-      register_session_objects(
-        rv = rv,
-        config = config,
-        item_bank = item_bank
-      )
-    }
+    register_session_objects(
+      rv = rv,
+      config = config,
+      item_bank = item_bank
+    )
   }, error = function(e) {})
   
   new_participant_id <- function() {
@@ -2431,7 +2263,6 @@ launch_study <- function(
   }
   unique_session_id <- new_participant_id()
 
-  rv$session_isolation_enforced <- TRUE
   rv$session_start_time <- Sys.time()
   rv$unique_session_id <- unique_session_id
 
@@ -2492,25 +2323,10 @@ launch_study <- function(
   session_file <- base::file.path(data_dir, "session.rds")
   
   if (base::file.exists(session_file)) {
-    file_time <- file.mtime(session_file)
-    time_diff <- as.numeric(difftime(Sys.time(), file_time, units = "mins"))
-
-    if (time_diff < 5) {
-      logger(sprintf("Session file is %.1f minutes old and is removed; another participant may still be writing to it", time_diff), level = "WARNING")
-
-      tryCatch({
-        file.remove(session_file)
-        logger("Removed existing session file", level = "WARNING")
-      }, error = function(e) {
-        logger(sprintf("Failed to remove existing session file: %s", e$message), level = "ERROR")
-      })
+    if (isTRUE(file.remove(session_file))) {
+      logger("Removed existing session file", level = "INFO")
     } else {
-      tryCatch({
-        file.remove(session_file)
-        logger("Removed old session file", level = "INFO")
-      }, error = function(e) {
-        logger(sprintf("Failed to remove old session file: %s", e$message), level = "WARNING")
-      })
+      logger("Failed to remove existing session file", level = "WARNING")
     }
   }
   
@@ -2519,27 +2335,13 @@ launch_study <- function(
   rv$config <- config  # Store config in rv for access by validation functions
   rv$language <- config$language %||% "de"  # Initialize language in rv
   
-      # Initialize session dataset system (if functions are available)
-    if (exists("initialize_session_dataset", mode = "function")) {
-      tryCatch({
-        session_dataset <- initialize_session_dataset(config, item_bank, effective_study_key, session = session)
-        rv$session_dataset <- session_dataset
-        logger("Session dataset initialized", level = "INFO")
-        
-        # Initialize page start time for logging
-        if (config$log_data %||% FALSE && exists("update_page_start_time", mode = "function")) {
-          tryCatch({
-            update_page_start_time("page_1", session = session)
-          }, error = function(e) {
-            logger(sprintf("Failed to initialize page start time: %s", e$message), level = "WARNING")
-          })
-        }
-      }, error = function(e) {
-        logger(sprintf("Failed to initialize session dataset: %s", e$message), level = "WARNING")
-      })
-    } else {
-      logger("Session dataset functions not available - using basic data storage", level = "INFO")
-    }
+  tryCatch({
+    rv$session_dataset <- initialize_session_dataset(config, item_bank, effective_study_key, session = session)
+    logger("Session dataset initialized", level = "INFO")
+  }, error = function(e) {
+    logger(sprintf("Failed to initialize session dataset: %s", e$message), level = "WARNING")
+  })
+  if (config$log_data %||% FALSE) update_page_start_time("page_1", session = session)
   rv$stage <- if (!is.null(config$custom_page_flow)) {
     "custom_page_flow"
   } else if (!is.null(config$custom_study_flow) && config$enable_custom_navigation) {
@@ -2575,8 +2377,6 @@ launch_study <- function(
   rv$item_info_cache <- base::list()
   rv$session_active <- TRUE
   rv$submission_in_progress <- FALSE
-  rv$submission_lock_time <- NULL
-  rv$last_submission_time <- NULL
   rv$initialized <- TRUE
 
   # First item of the built-in assessment, and start of its response timer.
@@ -2603,18 +2403,6 @@ launch_study <- function(
   # Without introduction and demographics the first item is shown right away
   shiny::isolate(if (rv$stage == "assessment") start_assessment())
 
-  # Session restoration. Note: an existing session_file was deleted above,
-  # so in practice nothing is restored here.
-  if (config$session_save && base::file.exists(session_file)) {
-    base::tryCatch({
-      saved_state <- base::readRDS(session_file)
-      for (name in base::names(saved_state)) rv[[name]] <- saved_state[[name]]
-      logger(base::sprintf("Restored session from %s", session_file))
-    }, error = function(e) {
-      logger(base::sprintf("Failed to restore session: %s", e$message))
-    })
-  }
-
   # Storage for all session persistence paths. Local saving requires
   # session_save (argument and config); the WebDAV upload at the end of the
   # built-in assessment only requires webdav_url.
@@ -2628,14 +2416,12 @@ launch_study <- function(
     preserved <- FALSE
 
     if (save_local) {
-      if (exists("preserve_session_data") && is.function(preserve_session_data)) {
-        preserved <- isTRUE(tryCatch({
-          preserve_session_data(force = force)
-        }, error = function(e) {
-          logger(sprintf("Storage pipeline preserve failed [%s]: %s", trigger, e$message), level = "ERROR")
-          FALSE
-        }))
-      }
+      preserved <- isTRUE(tryCatch({
+        preserve_session_data(force = force)
+      }, error = function(e) {
+        logger(sprintf("Storage pipeline preserve failed [%s]: %s", trigger, e$message), level = "ERROR")
+        FALSE
+      }))
 
       tryCatch({
         # isolate(): also called at session end, outside a reactive context
@@ -2682,55 +2468,6 @@ launch_study <- function(
   logger("Participant state initialized", level = "DEBUG")
 
     if (session_save) {
-      # Timeout check with data preservation. This observer has no timer:
-      # it re-runs only when rv$session_start changes (start, restart). The
-      # per-minute check above is what enforces max_session_time.
-      shiny::observe({
-          if (base::difftime(base::Sys.time(), rv$session_start, units = "secs") > max_session_time) {
-            rv$session_active <- FALSE
-            rv$stage = "timeout"
-            logger("Session timed out due to maximum session time", level = "WARNING")
-            
-            run_storage_pipeline(trigger = "session_timeout", force = TRUE, include_cloud = FALSE)
-
-            tryCatch({
-              if (requireNamespace("shinyjs", quietly = TRUE)) {
-                # window.close() silently no-ops (no exception) on a tab opened
-                # via normal navigation, so detect failure via window.closed
-                # rather than relying on a catch that never triggers.
-                shinyjs::runjs("
-                  (function() {
-                    try { window.close(); } catch(e) {}
-                    setTimeout(function() {
-                      if (window.closed) return;
-                      try {
-                        window.location.href = 'about:blank';
-                      } catch(e2) {}
-                    }, 300);
-                  })();
-                ")
-              }
-            }, error = function(e) {
-              logger(sprintf("Browser close failed: %s", e$message), level = "WARNING")
-            })
-            
-            logger("Ending participant session due to timeout", level = "INFO")
-            tryCatch({
-              later::later(function() .inrep_end_session(session), delay = 2)
-            }, error = function(e) {
-              logger(sprintf("App stop failed: %s", e$message), level = "ERROR")
-            })
-          }
-        
-        if (exists("update_activity") && is.function(update_activity)) {
-          tryCatch({
-            update_activity()
-          }, error = function(e) {
-            logger(sprintf("Activity update failed: %s", e$message), level = "WARNING")
-          })
-        }
-      })
-
       # Save whenever rv changes, i.e. on page changes and responses (a
       # timer-based save made the page jump to the top)
       shiny::observe({
@@ -2739,55 +2476,20 @@ launch_study <- function(
       })
     }
 
-    # Keep-alive monitoring is started once in initialize_robust_session().
-
     # Session status indicator, shown only with config$show_session_time = TRUE
-    if (session_save && isTRUE(config$show_session_time)) {
-      output$session_status_ui <- shiny::renderUI({
-        if (exists("get_session_status") && is.function(get_session_status)) {
-          tryCatch({
-            session_status <- get_session_status()
-            if (session_status$active) {
-              remaining_minutes <- round(session_status$remaining_time / 60, 1)
-              shiny::div(
-                class = "session-status-indicator",
-                style = "position: fixed; top: 10px; right: 10px; z-index: 1000; background: rgba(0,0,0,0.8); color: white; padding: 8px 12px; border-radius: 6px; font-size: 12px; opacity: 0; animation: fadeInIndicator 0.5s ease-out 0.5s forwards;",
-                shiny::div("Session Active", style = "font-weight: bold;"),
-                shiny::div(sprintf("Time remaining: %s min", remaining_minutes))
-              )
-            } else {
-              shiny::div(
-                class = "session-status-indicator",
-                style = "position: fixed; top: 10px; right: 10px; z-index: 1000; background: rgba(255,0,0,0.8); color: white; padding: 8px 12px; border-radius: 6px; font-size: 12px; opacity: 0; animation: fadeInIndicator 0.5s ease-out 0.5s forwards;",
-                shiny::div("Session Expired", style = "font-weight: bold;"),
-                shiny::div("Please refresh or restart")
-              )
-            }
-          }, error = function(e) {
-            # Fallback to basic status
-            shiny::div(
-              class = "session-status-indicator",
-              style = "position: fixed; top: 10px; right: 10px; z-index: 1000; background: rgba(0,0,0,0.8); color: white; padding: 8px 12px; border-radius: 6px; font-size: 12px; opacity: 0; animation: fadeInIndicator 0.5s ease-out 0.5s forwards;",
-              shiny::div("Session Active", style = "font-weight: bold;"),
-              shiny::div("Session saving enabled")
-            )
-          })
-        } else {
-          # Without get_session_status()
-          shiny::div(
-            class = "session-status-indicator",
-            style = "position: fixed; top: 10px; right: 10px; z-index: 1000; background: rgba(0,0,0,0.8); color: white; padding: 8px 12px; border-radius: 6px; font-size: 12px; opacity: 0; animation: fadeInIndicator 0.5s ease-out 0.5s forwards;",
-            shiny::div("Session Active", style = "font-weight: bold;"),
-            shiny::div("Session saving enabled")
-          )
-        }
-      })
-    } else {
-      # Hide session status UI by default
-      output$session_status_ui <- shiny::renderUI({
-        NULL
-      })
-    }
+    output$session_status_ui <- shiny::renderUI({
+      if (!session_save || !isTRUE(config$show_session_time)) return(NULL)
+      status <- get_session_status()
+      expired <- !isTRUE(status$active)
+      shiny::div(
+        class = "session-status-indicator",
+        style = sprintf("position: fixed; top: 10px; right: 10px; z-index: 1000; background: %s; color: white; padding: 8px 12px; border-radius: 6px; font-size: 12px; opacity: 0; animation: fadeInIndicator 0.5s ease-out 0.5s forwards;",
+                        if (expired) "rgba(255,0,0,0.8)" else "rgba(0,0,0,0.8)"),
+        shiny::div(if (expired) "Session Expired" else "Session Active", style = "font-weight: bold;"),
+        shiny::div(if (expired) "Please refresh or restart" else
+          sprintf("Time remaining: %s min", round(status$remaining_time / 60, 1)))
+      )
+    })
     
     # Save local data when the participant's session ends (session_save only)
     session$onSessionEnded(function() {
@@ -2795,13 +2497,7 @@ launch_study <- function(
         logger("Session ending - saving final data", level = "INFO")
         run_storage_pipeline(trigger = "session_end", force = TRUE, include_cloud = FALSE)
 
-        if (exists("cleanup_session") && is.function(cleanup_session)) {
-          tryCatch({
-            cleanup_session(save_final_data = TRUE)
-          }, error = function(e) {
-            logger(sprintf("Session cleanup failed: %s", e$message), level = "WARNING")
-          })
-        }
+        cleanup_session(save_final_data = TRUE)
       }
 
       # Single-user local runs (options(inrep.stop_app_on_finish = TRUE)) should
@@ -2814,12 +2510,8 @@ launch_study <- function(
     
     # Record activity after each flush to the browser
     session$onFlush(function() {
-      if (session_save && exists("update_activity") && is.function(update_activity)) {
-        tryCatch({
-          update_activity()
-        }, error = function(e) {
-          logger(sprintf("Activity update failed: %s", e$message), level = "WARNING")
-        })
+      if (session_save) {
+        update_activity()
       }
     })
 
@@ -2899,21 +2591,6 @@ launch_study <- function(
                        process_page_flow(config, rv, input, output, session, item_bank, ui_labels, logger, auto_close_time, auto_close_time_unit, disable_auto_close),
                        # Page number read by the click guard (see study_ui)
                        shiny::tags$span(id = "inrep-nav-page", `data-page` = rv$current_page, style = "display: none;")
-                     )
-                   },
-                   "error" = {
-                     shiny::div(class = "assessment-card error-card",
-                                shiny::h3(ui_labels$system_error, class = "card-header error-header"),
-                                shiny::div(class = "error-message",
-                                                                                        shiny::p(rv$error_message %||% ui_labels$error_message),
-                                                                                        shiny::p(ui_labels$error_save_progress),
-                                             shiny::p(ui_labels$error_contact_support)
-                                ),
-                                shiny::div(class = "nav-buttons",
-                                                                                        shiny::actionButton("retry_continue", ui_labels$error_continue_button, class = "btn-klee",
-                                                                                                           onclick = "this.disabled = true; setTimeout(() => this.disabled = false, 1500);"),
-                                                                                        shiny::actionButton("restart_test", ui_labels$error_restart_button, class = "btn-klee")
-                                )
                      )
                    },
                    "demographics" = {
@@ -3334,7 +3011,6 @@ launch_study <- function(
                          shiny::div(class = "test-question", item$Question),
                          shiny::div(class = "radio-group-container", response_ui),
                          if (!base::is.null(rv$error_message)) shiny::div(class = "error-message", rv$error_message),
-                         shiny::uiOutput("error_boundary"),
                          if (!base::is.null(rv$feedback_message)) shiny::div(class = "feedback-message", rv$feedback_message),
                          shiny::div(class = "nav-buttons",
                            # The button is disabled for 2 s after a click
@@ -3367,15 +3043,10 @@ launch_study <- function(
                          idx <- rv$cat_result$administered[base::seq_len(n_given)]
                          resp_full[idx] <- base::as.numeric(rv$cat_result$responses[base::seq_len(n_given)])
                        }
-                       rp <- config$results_processor
-                       rp_formals <- base::names(base::formals(rp))
-                       rp_args <- base::list(responses = resp_full, item_bank = item_bank)
-                       if ("demographics" %in% rp_formals) rp_args$demographics <- rv$demo_data
-                       if ("session"      %in% rp_formals) rp_args$session      <- session
-                       if ("rv"           %in% rp_formals) rp_args$rv           <- rv
-                       if ("input"        %in% rp_formals) rp_args$input        <- input
-                       if ("config"       %in% rp_formals) rp_args$config       <- config
-                       report <- base::tryCatch(base::do.call(rp, rp_args), error = function(e) {
+                       report <- base::tryCatch({
+                         .inrep_call_results_processor(config$results_processor, resp_full, rv, item_bank,
+                                                       config, session = session, input = input)
+                       }, error = function(e) {
                          logger(base::sprintf("results_processor failed: %s", e$message), level = "ERROR")
                          shiny::p(base::paste("The report could not be created:", e$message))
                        })
@@ -3839,44 +3510,7 @@ launch_study <- function(
         } else if (save_format == "rds") {
           base::saveRDS(report_data, file)
         } else if (save_format == "csv") {
-          # Use session dataset if available, otherwise fall back to original method
-          tryCatch({
-            if (exists("get_session_dataset", mode = "function")) {
-              session_data <- get_session_dataset(session = session)
-              if (!is.null(session_data)) {
-                # Use session dataset for export
-                utils::write.csv(session_data, file, row.names = FALSE)
-                logger("Exported session dataset to CSV", level = "INFO")
-              } else {
-                # Fall back to original method
-              flat_data <- base::data.frame(
-                Timestamp = report_data$timestamp,
-                Theta = if (config$adaptive) report_data$theta else NA,
-                SE = if (config$adaptive) report_data$se else NA,
-                base::t(report_data$demographics),
-                Items = base::paste(report_data$administered, collapse = ";"),
-                Responses = base::paste(report_data$responses, collapse = ";"),
-                Response_Times = base::paste(report_data$response_times, collapse = ";"),
-                Recommendations = base::paste(report_data$recommendations, collapse = ";")
-              )
-              utils::write.csv(flat_data, file, row.names = FALSE)
-              }
-            }
-          }, error = function(e) {
-            logger(sprintf("Failed to export session dataset, using fallback: %s", e$message), level = "WARNING")
-            # Fall back to original method
-            flat_data <- base::data.frame(
-              Timestamp = report_data$timestamp,
-              Theta = if (config$adaptive) report_data$theta else NA,
-              SE = if (config$adaptive) report_data$se else NA,
-              base::t(report_data$demographics),
-              Items = base::paste(report_data$administered, collapse = ";"),
-              Responses = base::paste(report_data$responses, collapse = ";"),
-              Response_Times = base::paste(report_data$response_times, collapse = ";"),
-              Recommendations = base::paste(report_data$recommendations, collapse = ";")
-            )
-            utils::write.csv(flat_data, file, row.names = FALSE)
-          })
+          utils::write.csv(get_session_dataset(session = session), file, row.names = FALSE)
         } else if (save_format == "json") {
           jsonlite::write_json(report_data, file, pretty = TRUE, auto_unbox = TRUE)
         }
@@ -3889,94 +3523,27 @@ launch_study <- function(
         base::paste0("session_data_", config$study_key %||% "study", "_", base::format(base::Sys.time(), "%Y%m%d_%H%M%S"), ".csv")
       },
       content = function(file) {
-        tryCatch({
-          if (exists("get_session_dataset", mode = "function")) {
-            session_data <- get_session_dataset(session = session)
-            if (!is.null(session_data)) {
-              utils::write.csv(session_data, file, row.names = FALSE)
-              logger("Session dataset downloaded successfully", level = "INFO")
-            } else {
-              # Fallback to basic data
-            basic_data <- data.frame(
-              study_key = config$study_key %||% "study",
-              timestamp = Sys.time(),
-              demographics = paste(rv$demo_data, collapse = ";"),
-              theta = if (config$adaptive) rv$cat_result$theta else NA,
-              se = if (config$adaptive) rv$cat_result$se else NA,
-              items_administered = length(rv$cat_result$administered %||% 0),
-              responses = paste(rv$cat_result$responses, collapse = ";")
-            )
-            utils::write.csv(basic_data, file, row.names = FALSE)
-            logger("Downloaded basic dataset (session dataset not available)", level = "WARNING")
-            }
-          }
-        }, error = function(e) {
-          logger(sprintf("Failed to download session dataset: %s", e$message), level = "ERROR")
-          # Create minimal fallback
-          fallback_data <- data.frame(
-            error = "Dataset download failed",
-            timestamp = Sys.time(),
-            message = e$message
-          )
-          utils::write.csv(fallback_data, file, row.names = FALSE)
-        })
+        utils::write.csv(get_session_dataset(session = session), file, row.names = FALSE)
       }
     )
     
     # Paradata logging (config$log_data = TRUE), fed by the script in the page head
     if (config$log_data %||% FALSE) {
-      # Track input changes
-      shiny::observeEvent(input$log_input_change, {
-        tryCatch({
-          log_data <- input$log_input_change
-          current_page_id <- paste0("page_", rv$current_page)
-          if (exists("log_action", mode = "function")) {
-            log_action("input_change", log_data, current_page_id, session = session)
-          }
-        }, error = function(e) {
-          logger(sprintf("Failed to log input change: %s", e$message), level = "WARNING")
-        })
-      }, ignoreInit = TRUE)
-      
-      # Track button clicks
-      shiny::observeEvent(input$log_button_click, {
-        tryCatch({
-          log_data <- input$log_button_click
-          current_page_id <- paste0("page_", rv$current_page)
-          if (exists("log_action", mode = "function")) {
-            log_action("button_click", log_data, current_page_id, session = session)
-          }
-        }, error = function(e) {
-          logger(sprintf("Failed to log button click: %s", e$message), level = "WARNING")
-        })
-      }, ignoreInit = TRUE)
-      
-      # Track visibility changes (tab switching)
-      shiny::observeEvent(input$log_visibility_change, {
-        tryCatch({
-          log_data <- input$log_visibility_change
-          current_page_id <- paste0("page_", rv$current_page)
-          action_type <- if (log_data$hidden) "tab_switch_away" else "tab_switch_back"
-          if (exists("log_action", mode = "function")) {
-            log_action(action_type, log_data, current_page_id, session = session)
-          }
-        }, error = function(e) {
-          logger(sprintf("Failed to log visibility change: %s", e$message), level = "WARNING")
-        })
-      }, ignoreInit = TRUE)
-      
-      # Track mouse activity
-      shiny::observeEvent(input$log_mouse_activity, {
-        tryCatch({
-          log_data <- input$log_mouse_activity
-          current_page_id <- paste0("page_", rv$current_page)
-          if (exists("log_action", mode = "function")) {
-            log_action("mouse_activity", log_data, current_page_id, session = session)
-          }
-        }, error = function(e) {
-          logger(sprintf("Failed to log mouse activity: %s", e$message), level = "WARNING")
-        })
-      }, ignoreInit = TRUE)
+      log_paradata <- function(input_id, action) {
+        shiny::observeEvent(input[[input_id]], {
+          data <- input[[input_id]]
+          tryCatch(
+            log_action(if (is.function(action)) action(data) else action, data,
+                       paste0("page_", rv$current_page), session = session),
+            error = function(e) logger(sprintf("Failed to log %s: %s", input_id, e$message), level = "WARNING")
+          )
+        }, ignoreInit = TRUE)
+      }
+      log_paradata("log_input_change", "input_change")
+      log_paradata("log_button_click", "button_click")
+      log_paradata("log_visibility_change",
+                   function(data) if (data$hidden) "tab_switch_away" else "tab_switch_back")
+      log_paradata("log_mouse_activity", "mouse_activity")
     }
     
     # Run a page's completion_handler (used by both "next" and the final submit,
@@ -4257,10 +3824,8 @@ launch_study <- function(
           se = rv$current_se,
           administered = administered
         )
-        if (exists("update_session_dataset", mode = "function")) {
-          update_session_dataset("results", results_data, stage = "results", current_page = length(config$custom_page_flow), session = session)
-          logger("Updated session dataset with final results", level = "INFO")
-        }
+        update_session_dataset("results", results_data, stage = "results", current_page = length(config$custom_page_flow), session = session)
+        logger("Updated session dataset with final results", level = "INFO")
       }, error = function(e) {
         logger(sprintf("Failed to update session dataset with final results: %s", e$message), level = "WARNING")
       })
@@ -4269,6 +3834,19 @@ launch_study <- function(
     goes_to_results <- function(from, to) {
       page_type <- function(i) config$custom_page_flow[[i]]$type
       to <= rv$total_pages && identical(page_type(to), "results") && !identical(page_type(from), "results")
+    }
+
+    # Time spent on the page that is left, and start time of the next one
+    log_page_left <- function() {
+      tryCatch({
+        time_spent <- as.numeric(difftime(Sys.time(), session$userData$logging_data$current_page_start, units = "secs"))
+        log_page_time(paste0("page_", rv$current_page), time_spent, session = session)
+      }, error = function(e) {
+        logger(sprintf("Failed to log page time: %s", e$message), level = "WARNING")
+      })
+    }
+    log_page_entered <- function() {
+      update_page_start_time(paste0("page_", rv$current_page), session = session)
     }
 
     # Custom page flow navigation observers
@@ -4290,16 +3868,7 @@ launch_study <- function(
         run_page_completion_handler(current_page)
         copy_missing_demographics()
 
-                  # Log page time before moving
-          if (exists("log_page_time") && exists("update_page_start_time")) {
-            tryCatch({
-              current_page_id <- paste0("page_", rv$current_page)
-              time_spent <- as.numeric(difftime(Sys.time(), session$userData$logging_data$current_page_start, units = "secs"))
-              log_page_time(current_page_id, time_spent, session = session)
-            }, error = function(e) {
-              logger(sprintf("Failed to log page time: %s", e$message), level = "WARNING")
-            })
-          }
+        log_page_left()
           
                   # Move to next page immediately - CSS handles the transition
           old_page <- rv$current_page
@@ -4329,15 +3898,7 @@ launch_study <- function(
             }
           }
           
-          # Log page switch and update start time
-          if (exists("update_page_start_time")) {
-            tryCatch({
-              new_page_id <- paste0("page_", rv$current_page)
-              update_page_start_time(new_page_id, session = session)
-            }, error = function(e) {
-              logger(sprintf("Failed to update page start time: %s", e$message), level = "WARNING")
-            })
-          }
+          log_page_entered()
           
           # Scroll to top of page when navigating to next page (enhanced for mobile/app)
           scroll_to_top_enhanced()
@@ -4356,16 +3917,7 @@ launch_study <- function(
         # Clear any validation errors when going back
         output$validation_errors <- shiny::renderUI({ NULL })
         
-        # Log page time before moving back
-        if (exists("log_page_time") && exists("update_page_start_time")) {
-          tryCatch({
-            current_page_id <- paste0("page_", rv$current_page)
-            time_spent <- as.numeric(difftime(Sys.time(), session$userData$logging_data$current_page_start, units = "secs"))
-            log_page_time(current_page_id, time_spent, session = session)
-          }, error = function(e) {
-            logger(sprintf("Failed to log page time: %s", e$message), level = "WARNING")
-          })
-        }
+        log_page_left()
         
                   # Move to previous page immediately - CSS handles the transition
           old_page <- rv$current_page
@@ -4387,15 +3939,7 @@ launch_study <- function(
             cat("Moved back to page 1 - language switching handled by page itself\n")
           }
           
-          # Log page switch and update start time
-          if (exists("update_page_start_time")) {
-            tryCatch({
-              new_page_id <- paste0("page_", rv$current_page)
-              update_page_start_time(new_page_id, session = session)
-            }, error = function(e) {
-              logger(sprintf("Failed to update page start time: %s", e$message), level = "WARNING")
-            })
-          }
+          log_page_entered()
           
           # Scroll to top of page when navigating to previous page (enhanced for mobile/app)
           scroll_to_top_enhanced()
@@ -4464,22 +4008,18 @@ launch_study <- function(
     
     shiny::observeEvent(input$start_test, {
       # Log demographic submission
-      if (session_save && exists("log_session_event") && is.function(log_session_event)) {
-        tryCatch({
-          log_session_event(
-            event_type = "demographics_submitted",
-            message = "Demographics submitted by participant",
-            details = list(
-              demographics = sapply(seq_along(config$demographics), function(i) {
-                val <- input[[paste0("demo_", i)]]
-                if (.inrep_has_answer(val)) val else NA
-              }),
-              timestamp = Sys.time()
-            )
+      if (session_save) {
+        log_session_event(
+          event_type = "demographics_submitted",
+          message = "Demographics submitted by participant",
+          details = list(
+            demographics = sapply(seq_along(config$demographics), function(i) {
+              val <- input[[paste0("demo_", i)]]
+              if (.inrep_has_answer(val)) val else NA
+            }),
+            timestamp = Sys.time()
           )
-        }, error = function(e) {
-          logger(sprintf("Failed to log demographics: %s", e$message), level = "WARNING")
-        })
+        )
       }
       
       rv$demo_data <- base::sapply(base::seq_along(config$demographics), function(i) {
@@ -4513,11 +4053,9 @@ launch_study <- function(
       # Update session dataset with demographic data
       tryCatch({
         # Convert to list format for session dataset
-        if (exists("update_session_dataset", mode = "function")) {
-          demo_list <- as.list(rv$demo_data)
-          update_session_dataset("demographics", demo_list, stage = rv$stage, current_page = rv$current_page, session = session)
-          logger("Updated session dataset with demographic data", level = "DEBUG")
-        }
+        demo_list <- as.list(rv$demo_data)
+        update_session_dataset("demographics", demo_list, stage = rv$stage, current_page = rv$current_page, session = session)
+        logger("Updated session dataset with demographic data", level = "DEBUG")
       }, error = function(e) {
         logger(sprintf("Failed to update session dataset with demographics: %s", e$message), level = "WARNING")
       })
@@ -4559,20 +4097,16 @@ launch_study <- function(
 
     shiny::observeEvent(input$begin_test, {
       # Log test start
-      if (session_save && exists("log_session_event") && is.function(log_session_event)) {
-        tryCatch({
-          log_session_event(
-            event_type = "test_started",
-            message = "Assessment test started",
-            details = list(
-              start_time = Sys.time(),
-              demographics = rv$demo_data,
-              timestamp = Sys.time()
-            )
+      if (session_save) {
+        log_session_event(
+          event_type = "test_started",
+          message = "Assessment test started",
+          details = list(
+            start_time = Sys.time(),
+            demographics = rv$demo_data,
+            timestamp = Sys.time()
           )
-        }, error = function(e) {
-          logger(sprintf("Failed to log test start: %s", e$message), level = "WARNING")
-        })
+        )
       }
       
       # After introduction, go to demographics if provided, otherwise start assessment
@@ -4598,7 +4132,6 @@ launch_study <- function(
       }
 
       rv$submission_in_progress <- TRUE
-      rv$submission_lock_time <- Sys.time()
 
       # Set to TRUE once the response is stored. If an error occurs before
       # that, the handler stops below and the same item stays on screen.
@@ -4680,25 +4213,21 @@ launch_study <- function(
           }
         }
 
-        if (session_save && exists("log_session_event") && is.function(log_session_event)) {
-          tryCatch({
-            log_session_event(
-              event_type = "response_submitted",
-              message = "Response submitted by participant",
-              details = list(
-                item_index = item_index,
-                response = input$item_response,
-                response_score = response_score,
-                response_time = response_time,
-                current_ability = if (config$adaptive) rv$current_ability else NULL,
-                current_se = if (config$adaptive) rv$current_se else NULL,
-                items_administered = length(rv$administered),
-                timestamp = Sys.time()
-              )
+        if (session_save) {
+          log_session_event(
+            event_type = "response_submitted",
+            message = "Response submitted by participant",
+            details = list(
+              item_index = item_index,
+              response = input$item_response,
+              response_score = response_score,
+              response_time = response_time,
+              current_ability = if (config$adaptive) rv$current_ability else NULL,
+              current_se = if (config$adaptive) rv$current_se else NULL,
+              items_administered = length(rv$administered),
+              timestamp = Sys.time()
             )
-          }, error = function(e) {
-            logger(sprintf("Failed to log response (non-critical): %s", e$message), level = "WARNING")
-          })
+          )
         }
         
         logger(sprintf("Response successfully processed for item %d", item_index), level = "INFO")
@@ -4721,13 +4250,9 @@ launch_study <- function(
       }, error = function(e) {
         logger(sprintf("Error in response processing: %s", e$message), level = "ERROR")
 
-        if (session_save && exists("emergency_data_preservation") && is.function(emergency_data_preservation)) {
-          tryCatch({
-            emergency_data_preservation()
-            logger("Emergency data preservation completed", level = "INFO")
-          }, error = function(preserve_error) {
-            logger(sprintf("Emergency data preservation failed: %s", preserve_error$message), level = "ERROR")
-          })
+        if (session_save) {
+          emergency_data_preservation()
+          logger("Emergency data preservation completed", level = "INFO")
         }
 
         if (!response_recorded) {
@@ -4743,7 +4268,6 @@ launch_study <- function(
       }
 
       rv$submission_in_progress <- FALSE
-      rv$last_submission_time <- Sys.time()
 
       if (config$adaptive) {
         base::tryCatch({
@@ -4805,23 +4329,19 @@ launch_study <- function(
           logger("Test completed, proceeding to results")
         
         # Log test completion
-        if (session_save && exists("log_session_event") && is.function(log_session_event)) {
-          tryCatch({
-            log_session_event(
-              event_type = "test_completed",
-              message = "Assessment test completed",
-              details = list(
-                final_theta = if (config$adaptive) rv$current_ability else NULL,
-                final_se = if (config$adaptive) rv$current_se else NULL,
-                total_items = length(rv$administered),
-                total_time = as.numeric(difftime(Sys.time(), rv$session_start, units = "secs")),
-                completion_reason = "stopping_criteria_met",
-                timestamp = Sys.time()
-              )
+        if (session_save) {
+          log_session_event(
+            event_type = "test_completed",
+            message = "Assessment test completed",
+            details = list(
+              final_theta = if (config$adaptive) rv$current_ability else NULL,
+              final_se = if (config$adaptive) rv$current_se else NULL,
+              total_items = length(rv$administered),
+              total_time = as.numeric(difftime(Sys.time(), rv$session_start, units = "secs")),
+              completion_reason = "stopping_criteria_met",
+              timestamp = Sys.time()
             )
-          }, error = function(e) {
-            logger(sprintf("Failed to log test completion: %s", e$message), level = "WARNING")
-          })
+          )
         }
         
         run_storage_pipeline(trigger = "assessment_complete_stopping", force = TRUE, include_cloud = TRUE)
@@ -4863,10 +4383,8 @@ launch_study <- function(
               se = rv$current_se,
               administered = rv$administered
             )
-            if (exists("update_session_dataset", mode = "function")) {
-              update_session_dataset("results", results_data, stage = "results", current_page = rv$current_page, session = session)
-              logger("Updated session dataset with assessment results", level = "INFO")
-            }
+            update_session_dataset("results", results_data, stage = "results", current_page = rv$current_page, session = session)
+            logger("Updated session dataset with assessment results", level = "INFO")
           }, error = function(e) {
             logger(sprintf("Failed to update session dataset with assessment results: %s", e$message), level = "WARNING")
           })
@@ -4875,23 +4393,19 @@ launch_study <- function(
           scroll_to_top_enhanced()
           
           # Log test completion
-          if (session_save && exists("log_session_event") && is.function(log_session_event)) {
-            tryCatch({
-              log_session_event(
-                event_type = "test_completed",
-                message = "Assessment test completed (no more items)",
-                details = list(
-                  final_theta = if (config$adaptive) rv$current_ability else NULL,
-                  final_se = if (config$adaptive) rv$current_se else NULL,
-                  total_items = length(rv$administered),
-                  total_time = as.numeric(difftime(Sys.time(), rv$session_start, units = "secs")),
-                  completion_reason = "no_more_items",
-                  timestamp = Sys.time()
-                )
+          if (session_save) {
+            log_session_event(
+              event_type = "test_completed",
+              message = "Assessment test completed (no more items)",
+              details = list(
+                final_theta = if (config$adaptive) rv$current_ability else NULL,
+                final_se = if (config$adaptive) rv$current_se else NULL,
+                total_items = length(rv$administered),
+                total_time = as.numeric(difftime(Sys.time(), rv$session_start, units = "secs")),
+                completion_reason = "no_more_items",
+                timestamp = Sys.time()
               )
-            }, error = function(e) {
-              logger(sprintf("Failed to log test completion: %s", e$message), level = "WARNING")
-            })
+            )
           }
           
           run_storage_pipeline(trigger = "assessment_complete_no_items", force = TRUE, include_cloud = TRUE)
@@ -4944,122 +4458,9 @@ launch_study <- function(
       }
     })
 
-    # Error box with recovery buttons. Note: it is only shown when
-    # rv$stage == "error", but it is placed in the assessment page and no
-    # code sets rv$stage to "error", so it is currently never displayed.
-    output$error_boundary <- shiny::renderUI({
-      if (!is.null(rv$error_message) && rv$stage == "error") {
-        shiny::div(
-          class = "error-boundary",
-          style = "background-color: #fff3cd; border: 2px solid #ffc107; border-radius: 8px; padding: 15px; margin: 15px 0;",
-          shiny::h4("Assessment Paused", style = "color: #856404; margin-top: 0;"),
-          shiny::p(rv$error_message, style = "color: #856404; margin-bottom: 15px;"),
-          shiny::div(
-            style = "display: flex; gap: 10px;",
-            shiny::actionButton("auto_recover", "Auto-Recover", class = "btn-warning"),
-            shiny::actionButton("manual_recover", "Manual Recovery", class = "btn-info")
-          )
-        )
-      } else {
-        NULL
-      }
-    })
-    
-    shiny::observeEvent(input$auto_recover, {
-      logger("Auto-recovery initiated by user", level = "INFO")
-
-      rv$submission_in_progress <- FALSE
-      rv$error_message <- NULL
-      rv$stage <- "assessment"
-
-      scroll_to_top_enhanced()
-
-      if (is.null(rv$current_item)) {
-        remaining_items <- setdiff(1:nrow(item_bank), rv$administered)
-        if (length(remaining_items) > 0) {
-          rv$current_item <- remaining_items[1]
-          logger("Auto-recovery: selected next item", level = "INFO")
-        }
-      }
-      
-      logger("Assessment continuing after auto-recovery", level = "INFO")
-    })
-    
-    # Note: rv$show_recovery_options is not read anywhere
-    shiny::observeEvent(input$manual_recover, {
-      logger("Manual recovery initiated by user", level = "INFO")
-
-      rv$show_recovery_options <- TRUE
-      rv$error_message <- "Select recovery option:"
-    })
-    
-    # "Continue" button of the "error" stage page
-    shiny::observeEvent(input$retry_continue, {
-      rv$stage <- "assessment"
-      rv$error_message <- NULL
-      logger("Returning to the assessment after an error", level = "INFO")
-
-      scroll_to_top_enhanced()
-    })
-    
-    # Checked when rv$stage or rv$submission_in_progress changes (not on a
-    # timer): release a submission lock older than 10 s, leave an "error"
-    # stage after 5 s, and save local data in sessions longer than 1 h.
-    check_error_states <- function() {
-      if (rv$submission_in_progress && !is.null(rv$submission_lock_time)) {
-        lock_duration <- as.numeric(difftime(Sys.time(), rv$submission_lock_time, units = "secs"))
-        if (lock_duration > 10) {  # Reset lock after 10 seconds
-          logger("Automatic submission lock reset after timeout", level = "WARNING")
-          rv$submission_in_progress <- FALSE
-          rv$submission_lock_time <- NULL
-        }
-      }
-      
-      if (rv$stage == "error" && !is.null(rv$last_submission_time)) {
-        error_duration <- as.numeric(difftime(Sys.time(), rv$last_submission_time, units = "secs"))
-        if (error_duration > 5) {
-          logger("Automatic error recovery - continuing assessment", level = "INFO")
-          rv$stage <- "assessment"
-          rv$error_message <- NULL
-
-          scroll_to_top_enhanced()
-
-          if (is.null(rv$current_item)) {
-            remaining_items <- setdiff(1:nrow(item_bank), rv$administered)
-            if (length(remaining_items) > 0) {
-              rv$current_item <- remaining_items[1]
-              logger("Auto-selected next item for continuation", level = "INFO")
-            }
-          }
-        }
-      }
-      
-      # Note: rv$start_time is reset for every item, so this measures the
-      # time on the current item, not the session.
-      if (rv$session_active && !is.null(rv$start_time)) {
-        session_duration <- as.numeric(difftime(Sys.time(), rv$start_time, units = "secs"))
-        if (session_duration > 3600) {
-          logger("Long session detected - saving data", level = "INFO")
-          run_storage_pipeline(trigger = "health_check", force = TRUE, include_cloud = FALSE)
-        }
-      }
-    }
-
-    shiny::observeEvent(rv$stage, {
-      check_error_states()
-    }, ignoreInit = TRUE)
-    
-    shiny::observeEvent(rv$submission_in_progress, {
-      check_error_states()
-    }, ignoreInit = TRUE)
-    
     shiny::observeEvent(input$restart_test, {
-      if (session_save && exists("cleanup_session") && is.function(cleanup_session)) {
-        tryCatch({
-          cleanup_session(save_final_data = TRUE)
-        }, error = function(e) {
-          logger(sprintf("Session cleanup failed during restart: %s", e$message), level = "WARNING")
-        })
+      if (session_save) {
+        cleanup_session(save_final_data = TRUE)
       }
       
       # A restart counts as a new participant: own id and start time, so that the
@@ -5089,24 +4490,20 @@ launch_study <- function(
       rv$session_active <- TRUE
       if (rv$stage == "assessment") start_assessment()
       
-      if (session_save && exists("log_session_event") && is.function(log_session_event)) {
-        tryCatch({
-          log_session_event(
-            event_type = "test_restarted",
-            message = "Assessment test restarted",
-            details = list(
-              restart_time = Sys.time(),
-                              previous_session_data = list(
-                  responses = length(rv$responses),
-                  administered = length(rv$administered),
-                  final_ability = if (config$adaptive) rv$current_ability else NULL
-                ),
-              timestamp = Sys.time()
-            )
+      if (session_save) {
+        log_session_event(
+          event_type = "test_restarted",
+          message = "Assessment test restarted",
+          details = list(
+            restart_time = Sys.time(),
+            previous_session_data = list(
+              responses = length(rv$responses),
+              administered = length(rv$administered),
+              final_ability = if (config$adaptive) rv$current_ability else NULL
+            ),
+            timestamp = Sys.time()
           )
-        }, error = function(e) {
-          logger(sprintf("Failed to log test restart: %s", e$message), level = "WARNING")
-        })
+        )
       }
       
       logger("Test restarted")
@@ -5116,14 +4513,8 @@ launch_study <- function(
   # Cleanup when the package is unloaded or R exits (session_save only)
   if (session_save) {
     .inrep_set_cleanup_hook(function() {
-      if (exists("cleanup_session") && is.function(cleanup_session)) {
-        tryCatch({
-          cleanup_session(save_final_data = TRUE)
-          logger("Final cleanup completed on exit", level = "INFO")
-        }, error = function(e) {
-          logger(sprintf("Final cleanup failed: %s", e$message), level = "ERROR")
-        })
-      }
+      cleanup_session(save_final_data = TRUE)
+      try(logger("Final cleanup completed on exit", level = "INFO"), silent = TRUE)
     })
     
     reg.finalizer(environment(), function(env) {

@@ -3,8 +3,8 @@
 # Several participants can share one R process (e.g. on shinyapps.io), so the
 # tracked objects, the start time and the session id belong to a participant's
 # Shiny session and are kept in session$userData. .session_state holds what
-# belongs to the whole process: log file, logging switch and time limit. It
-# also stands in when no Shiny session is active.
+# belongs to the whole process: log file and time limit. It also stands in when
+# no Shiny session is active.
 
 # Package-level session state
 .session_state <- new.env()
@@ -83,36 +83,19 @@ register_session_objects <- function(
 #' \code{register_session_objects()}.
 #'
 #' @param max_session_time Maximum session time in seconds (default: 7200 = 2 hours)
-#' @param data_preservation_interval,keep_alive_interval Written to the log only
-#' @param enable_logging Whether to write the session log
-#' @return List with session configuration
 #' @noRd
-initialize_robust_session <- function(
-  max_session_time = 7200,
-  data_preservation_interval = 30,
-  keep_alive_interval = 10,
-  enable_logging = TRUE
-) {
+initialize_robust_session <- function(max_session_time = 7200) {
   .session_state$session_start_time <- Sys.time()
   .session_state$last_activity <- Sys.time()
   .session_state$max_session_time <- max_session_time
-  .session_state$enable_logging <- enable_logging
 
   session_id <- generate_session_id()
   .session_state$session_id <- session_id
   .session_state$log_file <- file.path(tempdir(), paste0("inrep_session_", session_id, ".log"))
 
   log_session_event("SESSION_INIT", "Robust session management initialized",
-                    list(max_time = max_session_time,
-                         data_interval = data_preservation_interval,
-                         keep_alive_interval = keep_alive_interval))
-
-  list(
-    session_id = session_id,
-    start_time = .session_state$session_start_time,
-    max_time = max_session_time,
-    log_file = .session_state$log_file
-  )
+                    list(max_time = max_session_time))
+  invisible(NULL)
 }
 
 #' Session ID
@@ -139,7 +122,7 @@ generate_session_id <- function() {
 #' @param details Additional event details as list
 #' @noRd
 log_session_event <- function(event_type, message, details = NULL) {
-  if (!isTRUE(.session_state$enable_logging) || is.null(.session_state$log_file)) return(invisible())
+  if (is.null(.session_state$log_file)) return(invisible())
 
   tryCatch({
     # jsonlite warns on atomic vectors with names
@@ -294,4 +277,18 @@ get_session_status <- function() {
     max_time = max_time,
     log_file = .session_state$log_file
   )
+}
+
+#' Save the current participant's data after an error
+#'
+#' @return Logical indicating if the backup was written
+#' @noRd
+emergency_data_preservation <- function() {
+  saved <- isTRUE(preserve_session_data(force = TRUE))
+  if (saved) {
+    log_session_event("EMERGENCY_PRESERVATION", "Data saved after an error")
+  } else {
+    log_session_event("EMERGENCY_PRESERVATION_FAILED", "Data could not be saved after an error")
+  }
+  saved
 }

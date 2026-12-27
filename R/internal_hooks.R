@@ -180,6 +180,3 @@ update_session_dataset <- function(section, data, page_id = NULL, stage = NULL, 
   session$userData$session_dataset <- ds
   invisible(TRUE)
 }
-
-# No-op stubs. launch_study() calls them; they do nothing and enable no
-# recovery or security feature.

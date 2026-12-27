@@ -309,7 +309,7 @@ generate_complete_script <- function(user_code, auto_run, console_ready = FALSE,
     # Utilities
     "generate_uuid",
 
-    # Optional hooks used by launch_study (safe no-ops unless enabled)
+    # Page times and session dataset
     "update_page_start_time",
     "log_page_time",
     "log_action",

@@ -9,13 +9,8 @@
 NULL
 
 utils::globalVariables(c(
-  ".active_sessions", ".log_path", ".SD", ".webdav_config",
-  "export_csv", "export_json", "export_r",
-  "export_spss", "export_xlsx",
-  "get_participant", "grid", "Item", "list_participants", "polygon",
-  "print.inrep_config", "print.professional_survey", "remove_participant",
-  "SE", "send_invitation", "send_reminder", "Theta", "update_participant"
-  ,"Count", "Difficulty", "Domain", "Order", "Response", "score", "trait", "value"
+  "Count", "Difficulty", "Domain", "Item", "Order", "Response",
+  "SE", "Theta", "score", "trait", "value"
 ))
 
 # Package namespace environment is initialized in R/aaa_inrep_env.R
@@ -30,8 +25,6 @@ utils::globalVariables(c(
 .onLoad <- function(libname, pkgname) {
   .inrep_env$loaded <- TRUE
   .inrep_env$load_time <- Sys.time()
-
-  register_s3_methods()
 
   # Set the default only when the user has not set the option already.
   if (is.null(getOption("inrep.verbose"))) {
@@ -82,22 +75,8 @@ utils::globalVariables(c(
 #' 
 #' @keywords internal
 cleanup_package_state <- function() {
-  # State environments defined at the top level of the package namespace
-  envs_to_clean <- c(
-    ".session_state",
-    ".error_handling_state"
-  )
-  ns <- environment(cleanup_package_state)
+  rm(list = ls(.session_state), envir = .session_state)
 
-  for (env_name in envs_to_clean) {
-    if (exists(env_name, envir = ns, inherits = FALSE)) {
-      env <- get(env_name, envir = ns, inherits = FALSE)
-      if (is.environment(env)) {
-        rm(list = ls(env), envir = env)
-      }
-    }
-  }
-  
   cons <- showConnections()
   if (nrow(cons) > 0) {
     for (i in seq_len(nrow(cons))) {
@@ -148,24 +127,6 @@ clean_temp_files <- function() {
         }
       }
     }
-  }
-  
-  invisible(NULL)
-}
-
-#' Register S3 Methods
-#' 
-#' Registers any S3 methods for the package
-#' 
-#' @keywords internal
-register_s3_methods <- function() {
-  # Register print methods
-  if (exists("print.professional_survey", mode = "function")) {
-    registerS3method("print", "professional_survey", print.professional_survey)
-  }
-  
-  if (exists("print.inrep_config", mode = "function")) {
-    registerS3method("print", "inrep_config", print.inrep_config)
   }
   
   invisible(NULL)
