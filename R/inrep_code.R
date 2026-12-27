@@ -77,8 +77,7 @@ inrep_code <- function(expr, output_file = NULL, auto_run = FALSE, console_ready
     return(compact_script)
   }
 
-  # The file is written below, not inside generate_complete_script()
-  complete_script <- generate_complete_script(user_code, auto_run, console_ready = console_ready, output_file = NULL)
+  complete_script <- generate_complete_script(user_code, auto_run)
   script_length <- nchar(complete_script)
 
   if (script_length > 50000) {
@@ -255,19 +254,14 @@ launch_study_compact<-function(config,item_bank,webdav_url=NULL,password=NULL,sa
   return(final_script)
 }
 
-# Generate complete script for file deployment  
-generate_complete_script <- function(user_code, auto_run, console_ready = FALSE, output_file = NULL) {
+# Generate the complete script
+generate_complete_script <- function(user_code, auto_run) {
   
   # Essential libraries - ordered by dependency
   libraries <- c(
     "library(shiny)",
     "library(inrep)",
-    optional_libraries_code(c("shinyjs", "shinyWidgets", "DT", "magrittr", "TAM", "jsonlite", "ggplot2", "uuid", "logr")),
-    "# Optional but recommended:",
-    "# library(pdftools)",
-    "# library(knitr)", 
-    "# library(kableExtra)",
-    "# library(tinytex)"
+    optional_libraries_code(c("shinyjs", "shinyWidgets", "DT", "magrittr", "TAM", "jsonlite", "ggplot2"))
   )
   
   # Extract all essential functions from inrep namespace
@@ -348,132 +342,9 @@ generate_complete_script <- function(user_code, auto_run, console_ready = FALSE,
     "}"
   ))
   
-  # Extract built-in datasets that might be referenced
-  data_extraction <- "
+  variable_notes <- "
 # ============================================================================
-# BUILT-IN DATASETS
-# ============================================================================
-
-# Note: Built-in datasets should be loaded with data() function
-# data(bfi_items)  # Load Big Five Inventory items
-# data(cognitive_items)  # Load cognitive assessment items
-# data(math_items)  # Load mathematics assessment items
-
-# Note: Built-in datasets should be loaded with data() function
-
-# Note: Built-in datasets should be loaded with data() function
-"
-
-  # Theme CSS extraction - get all built-in themes
-  theme_css_code <- "
-# ============================================================================  
-# THEME SYSTEM
-# ============================================================================
-
-# Built-in theme CSS content
-theme_css_library <- list(
-  light = '
-:root {
-  --primary-color: #007bff;
-  --secondary-color: #6c757d;
-  --background-color: #ffffff;
-  --text-color: #212529;
-  --border-radius: 6px;
-  --font-family: \"Inter\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;
-  --error-color: #dc3545;
-  --success-color: #28a745;
-  --progress-bg-color: #e9ecef;
-}
-body { background: var(--background-color); color: var(--text-color); }
-',
-  
-  midnight = '
-:root {
-  --primary-color: #6366f1;
-  --secondary-color: #4f46e5;
-  --background-color: #1e1b4b;
-  --text-color: #e2e8f0;
-  --border-radius: 8px;
-  --font-family: \"Inter\", sans-serif;
-  --error-color: #ef4444;
-  --success-color: #10b981;
-  --progress-bg-color: #374151;
-}
-body { background: var(--background-color); color: var(--text-color); }
-',
-  
-  sunset = '
-:root {
-  --primary-color: #ff6f61;
-  --secondary-color: #ff8a80;
-  --background-color: #fff3e0;
-  --text-color: #5d4037;
-  --border-radius: 12px;
-  --font-family: \"Inter\", sans-serif;
-  --error-color: #d32f2f;
-  --success-color: #388e3c;
-  --progress-bg-color: #ffcc02;
-}
-body { background: var(--background-color); color: var(--text-color); }
-',
-  
-  hildesheim = '
-:root {
-  --primary-color: #e8041c;
-  --secondary-color: #c62828;
-  --background-color: #ffffff;
-  --text-color: #212121;
-  --border-radius: 4px;
-  --font-family: \"Roboto\", sans-serif;
-  --error-color: #d32f2f;
-  --success-color: #388e3c;
-  --progress-bg-color: #f5f5f5;
-}
-body { background: var(--background-color); color: var(--text-color); }
-'
-)
-
-# Simplified theme system functions for standalone operation
-get_theme_css_standalone <- function(theme = \"light\", custom_css = NULL) {
-  theme <- tolower(theme)
-  css_content <- theme_css_library[[theme]] %||% theme_css_library[[\"light\"]]
-  if (!is.null(custom_css)) {
-    css_content <- paste0(css_content, \"\\n\", custom_css)
-  }
-  return(css_content)
-}
-
-get_builtin_themes_standalone <- function() {
-  names(theme_css_library)
-}
-"
-
-  # Utility operators and helpers
-  utility_code <- "
-# ============================================================================
-# UTILITY FUNCTIONS AND OPERATORS
-# ============================================================================
-
-# Null coalescing operator
-`%||%` <- function(x, y) if (is.null(x)) y else x
-
-# Simple logging function for standalone operation
-logger <- function(message, level = 'INFO') {
-  timestamp <- format(Sys.time(), '%Y-%m-%d %H:%M:%S')
-  message(sprintf('[%s] %s: %s', timestamp, level, message))
-}
-
-# Simplified UUID generation
-generate_uuid_standalone <- function() {
-    # Fallback UUID generation
-    paste0(sample(c(letters, 0:9), 32, replace = TRUE), collapse = '')
-}
-"
-
-  # Extract any variables referenced in the user code
-  variable_extraction <- "
-# ============================================================================
-# VARIABLE EXTRACTION AND SETUP
+# VARIABLES
 # ============================================================================
 
 # Note: Make sure to define any variables referenced in your launch_study() call
@@ -483,39 +354,10 @@ generate_uuid_standalone <- function() {
 # password <- 'your-password'
 # study_key <- 'STUDY_2025_001'
 
-# If using data() calls, uncomment and modify as needed:
+# Item banks that come with inrep are loaded with data():
 # data(bfi_items)
-# data(cognitive_items) 
+# data(cognitive_items)
 # data(math_items)
-"
-
-  # Error handling wrapper
-  error_handling <- "
-# ============================================================================
-# ERROR HANDLING AND DIAGNOSTICS
-# ============================================================================
-
-# Check for required packages
-required_packages <- c('shiny', 'TAM', 'magrittr', 'jsonlite', 'DT', 'ggplot2')
-missing_packages <- required_packages[!sapply(required_packages, requireNamespace, quietly = TRUE)]
-
-if (length(missing_packages) > 0) {
-  message('Warning: Missing required packages: ', paste(missing_packages, collapse = ', '))
-  message('Install with: install.packages(c(', paste(paste0('\"', missing_packages, '\"'), collapse = ', '), '))')
-}
-
-# Runtime diagnostics
-message('')
-message('=== Package check ===')
-message('R Version: ', R.version.string)
-message('Platform: ', R.version$platform)
-message('Required packages status:')
-for (pkg in required_packages) {
-  status <- if (requireNamespace(pkg, quietly = TRUE)) 'OK' else 'MISSING'
-  message(' -', pkg, ': ', status)
-}
-message('==========================================')
-message('')
 "
 
   # Smart execution section based on parameters
@@ -551,31 +393,6 @@ message('')
     )
   }
   
-  # Console-ready formatting
-  console_formatting <- if (console_ready) {
-    paste(
-      "",
-      "# ============================================================================",
-      "# CONSOLE DEPLOYMENT INSTRUCTIONS",
-      "# ============================================================================",
-      "#",
-      "# COPY-PASTE DEPLOYMENT:",
-      "# 1. Select and copy this entire script",
-      "# 2. Paste directly into your R console",
-      "# 3. Press Enter to execute",
-      "# 4. Your assessment will be ready to launch!",
-      "#",
-      "# QUICK LAUNCH:",
-      "# After pasting this script, run:",
-      paste(paste("# ", user_code), collapse = "\n"),
-      "#",
-      "# ============================================================================",
-      "",
-      sep = "\n"
-    )
-  } else {
-    ""
-  }
   # Compose the script
   complete_script <- paste(
     "# ============================================================================",
@@ -588,25 +405,17 @@ message('')
     paste("# Generated on:", format(Sys.time(), "%Y-%m-%d %H:%M:%S")),
     paste("# Original call:", paste(user_code, collapse = " ")),
     paste("# Auto-run enabled:", auto_run),
-    paste("# Console-ready:", console_ready),
     "#",
     "# ============================================================================",
-    console_formatting,
     "",
     "# ============================================================================",
     "# REQUIRED LIBRARIES",
     "# ============================================================================",
     paste(libraries, collapse = "\n"),
     "",
-    error_handling,
+    "`%||%` <- function(x, y) if (is.null(x)) y else x",
     "",
-    utility_code,
-    "",
-    theme_css_code,
-    "",
-    data_extraction,
-    "",
-    variable_extraction,
+    variable_notes,
     "",
     "# ============================================================================",
     "# CORE INREP FUNCTIONS",
@@ -653,15 +462,6 @@ message('')
     },
     "# 5. Access the assessment at the displayed URL",
     "#",
-    if (console_ready) {
-      paste(
-        "# The script can be pasted into the R console or run with source().",
-        "#",
-        sep = "\n"
-      )
-    } else {
-      ""
-    },
     "# For cloud storage, make sure webdav_url and password are defined",
     "# For custom data, make sure your item_bank data.frame is defined",
     "#",
@@ -670,46 +470,6 @@ message('')
   )
   
   final_script <- paste(complete_script, usage_info, sep = "\n")
-  
-  # Smart file handling
-  if (!is.null(output_file)) {
-    # Create directory if it doesn't exist
-    output_dir <- dirname(output_file)
-    if (!dir.exists(output_dir)) {
-      dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
-    }
-    
-    # Write the script to file
-    tryCatch({
-      writeLines(final_script, output_file)
-      message("Script saved to: ", output_file)
-      message("Script size: ", nchar(final_script), " characters")
-      message("Auto-run enabled: ", auto_run)
-      message("Console-ready: ", console_ready)
-      
-      if (auto_run) {
-        message("")
-        message("READY TO USE: Just run the saved script file!")
-        message("   source('", basename(output_file), "')")
-      } else {
-        message("")
-        message("READY TO USE: Uncomment the launch_study() call in the saved file")
-      }
-      
-      if (console_ready) {
-        message("")
-        message("CONSOLE DEPLOYMENT: Open the file and copy-paste the contents")
-      }
-      
-    }, error = function(e) {
-      warning("Failed to write file: ", e$message)
-      message("File write failed, returning script as string instead")
-      return(final_script)
-    })
-    
-    # Return script invisibly when file is written
-    return(invisible(final_script))
-  }
   
   message("Script generated (", nchar(final_script), " characters). ",
           "Save with: writeLines(result, 'filename.R')")
