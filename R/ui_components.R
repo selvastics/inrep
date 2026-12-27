@@ -286,7 +286,8 @@ create_demographics_ui <- function(demographics, input_types) {
   }
   
   inputs <- lapply(demographics, function(demo) {
-    input_type <- input_types[[demo]]
+    # Fields without a type are text fields
+    input_type <- as.list(input_types)[[demo]] %||% "text"
     if (input_type == "numeric") {
               numericInput(
           inputId = paste0("demo_", demo),
@@ -464,7 +465,7 @@ complete_ui <- function(config, item_bank, current_item = 1, responses = NULL, p
             shiny::div(class = "text-lg text-gray-700 mb-6",
               "Please provide some basic information about yourself. This helps us understand the study population better."
             ),
-            create_demographics_ui(config$demographics, config$demographic_configs),
+            create_demographics_ui(config$demographics, config$input_types),
             shiny::actionButton("start_test", "Continue to Assessment", 
               class = "bg-blue-500 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-lg text-lg")
           )
