@@ -427,7 +427,7 @@ create_bfi_report <- function(responses, item_bank, demographics = NULL, session
     
     # Norm Comparison Table
     '<div style="background: white; padding: 24px; border-radius: 8px; margin-bottom: 32px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">',
-    '<h2 style="color: #2E8B57; font-size: 20px; margin-bottom: 12px;">Comparison to Normative Sample</h2>',
+    '<h2 style="color: #2E8B57; font-size: 20px; margin-bottom: 12px;">Comparison with the Reference Sample</h2>',
     '<p style="color: #666; font-size: 14px; margin-bottom: 16px; line-height: 1.6;">',
     '<strong>Reference group:</strong> Online sample of the SAPA project (N = 2,800), distributed as the bfi data set with the R packages psych and psychTools.<br>',
     '<strong>Demographics:</strong> Mean age 28.78 years (SD = 11.13), 67% female, 33% male.<br>',
@@ -470,7 +470,7 @@ create_bfi_report <- function(responses, item_bank, demographics = NULL, session
     '</table>',
     '<p style="color: #666; font-size: 12px; margin-top: 12px; line-height: 1.5;">',
     '<strong>Understanding the metrics:</strong><br>',
-    '<strong>Z-Score:</strong> Number of standard deviations from the norm mean. Values between -0.5 and +0.5 are considered average.<br>',
+    '<strong>Z-Score:</strong> Number of standard deviations from the reference mean. Values between -0.5 and +0.5 are considered average.<br>',
     '<strong>Percentile:</strong> Approximate percentage of the reference sample scoring below your score, assuming normally distributed scores.<br>',
     '<strong>Note:</strong> The reference values pool all ages and genders. The reference sample is a self-selected online sample, not a representative population sample.',
     '</p>',
@@ -502,9 +502,9 @@ create_bfi_report <- function(responses, item_bank, demographics = NULL, session
     '<li><strong>Above Average (0.5 ≤ z < 1.0):</strong> Somewhat higher than typical</li>',
     '<li><strong>High (z ≥ 1.0):</strong> Substantially above average for this dimension</li>',
     '</ul>',
-    '<p style="line-height: 1.6; color: #333; margin-top: 8px;">The <strong>percentile</strong> indicates what percentage of people scored below you. For example, a percentile of 75 means you scored higher than 75% of the normative sample.</p>',
+    '<p style="line-height: 1.6; color: #333; margin-top: 8px;">The <strong>percentile</strong> indicates what percentage of people scored below you. For example, a percentile of 75 means you scored higher than 75% of the reference sample.</p>',
     
-    '<h3 style="color: #2E8B57; font-size: 16px; margin-top: 20px; margin-bottom: 8px;">About the Normative Sample:</h3>',
+    '<h3 style="color: #2E8B57; font-size: 16px; margin-top: 20px; margin-bottom: 8px;">About the Reference Sample:</h3>',
     '<p style="line-height: 1.6; color: #333;">The reference group consists of 2,800 participants of an online study (SAPA project), with a mean age of 28.78 years. It is a convenience sample, so the comparison is a rough orientation, not a population norm.</p>',
     
     '<h3 style="color: #2E8B57; font-size: 16px; margin-top: 20px; margin-bottom: 8px;">Important Notes:</h3>',

@@ -2,9 +2,11 @@
 # Case study: bilingual (German/English) questionnaire with a custom adaptive
 # item selection function.
 #
-# The 51 items rephrase the Statistical Anxiety Rating Scale (STARS; Cruise,
-# Cash, & Bolton, 1985), in the wording of its German version, with
-# "statistics" replaced by "programming". This adaptation has not been
+# The 51 items rephrase the Statistical Anxiety Rating Scale (STARS; Cruise, R.
+# J., Cash, R. W., & Bolton, D. L., 1985, Development and validation of an
+# instrument to measure statistical anxiety. Proceedings of the Section on
+# Statistical Education, American Statistical Association, 92-97), in the
+# wording of its German version, with "statistics" replaced by "programming". This adaptation has not been
 # validated. The item parameters (a, b) are invented for demonstration and
 # were not estimated from data. The items have five response categories but
 # are treated with a dichotomous 2PL model here, which is a simplification; a
@@ -601,11 +603,6 @@ for (i in 2:28) {
 
 create_programming_anxiety_report <- function(responses, item_bank, config) {
     
-    # Debug: Print response information
-    cat("\nDEBUG: Total responses:", length(responses), "\n")
-    cat("DEBUG: Non-NA responses:", sum(!is.na(responses)), "\n")
-    cat("DEBUG: Response indices:", paste(which(!is.na(responses)), collapse = ", "), "\n")
-    
     # Ensure we have responses vector of correct length (51 items)
     if (is.null(responses) || length(responses) < 51) {
         responses <- c(responses, rep(NA, 51 - length(responses)))
@@ -942,7 +939,6 @@ create_programming_anxiety_report <- function(responses, item_bank, config) {
         '<button onclick="if(typeof Shiny !== \'undefined\') { Shiny.setInputValue(\'download_csv_trigger\', Math.random(), {priority: \'event\'}); } else { alert(\'Download not available\'); }" style="background-color: #28a745; border: none; color: white; padding: 12px 24px; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 400; transition: all 0.2s ease; border: 1px solid #28a745;">',
         ' Download CSV Data</button>',
         '</div>',
-        '<p style="text-align: center; color: #6c757d; font-size: 12px; margin: 15px 0 0 0;">Results are exported in multiple formats for your analysis and records</p>',
         '</div>',
         '</div>',
 
@@ -1012,13 +1008,12 @@ create_programming_anxiety_report <- function(responses, item_bank, config) {
         html_report <- paste0(
             '<div style="font-family: Arial, sans-serif; max-width: 900px; margin: 0 auto; padding: 20px;">',
             '<h1>Programming Anxiety Assessment Results</h1>',
-            '<p>Assessment completed successfully. Your results have been recorded.</p>',
+            '<p>The report could not be created.</p>',
             '<p>Thank you for your participation!</p>',
             '</div>'
         )
     }
 
-    cat("DEBUG: Returning HTML report with", nchar(html_report), "characters\n")
     return(shiny::HTML(html_report))
 }
 
@@ -1052,9 +1047,6 @@ custom_item_selection <- function(rv, item_bank, config, session = NULL) {
     
     # Use the maximum to determine progress
     effective_count <- max(num_items_shown, num_responses)
-    
-    message(sprintf("DEBUG: Administered items: %d, Responses: %d, Effective: %d", 
-                    num_items_shown, num_responses, effective_count))
     
     # Fixed non-adaptive items (6, 8, 9, 21, 23) - shown on page 3
     fixed_items_part1 <- c(6, 8, 9, 21, 23)
