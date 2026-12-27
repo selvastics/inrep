@@ -2725,7 +2725,7 @@ validate_page_progression <- function(current_page, input, config) {
     }
   } else if (page_type == "demographics") {
     # Check all required demographics
-    demo_vars <- page$demographics
+    demo_vars <- page$demographics %||% config$demographics
     if (!is.null(demo_vars) && length(demo_vars) > 0) {
       # One page-level message, as in the "items" branch below: repeating each field's full question text back in the
       # error list reads as redundant (the question is already right there
