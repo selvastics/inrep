@@ -47,7 +47,7 @@ generate_inrep_pdf_report <- function(study_data, study_config, output_file,
   
   # Write R Markdown file
   rmd_file <- file.path(report_dir, "report.Rmd")
-  writeLines(rmd_content, rmd_file)
+  writeLines(enc2utf8(rmd_content), rmd_file, useBytes = TRUE)
   
   # pdf_document() has no css argument, so no stylesheet is passed.
   tryCatch({
@@ -109,7 +109,7 @@ generate_report_plots <- function(study_data, study_config, output_dir) {
   }
   
   # 3. Personality radar plot (if BFI data available)
-  if (any(grepl("BFI_", names(study_data)))) {
+  if (length(extract_bfi_scores(study_data)) > 0) {
     radar_plot <- create_personality_radar_plot(study_data)
     radar_file <- file.path(output_dir, "personality_radar.png")
     ggplot2::ggsave(radar_file, radar_plot, width = 8, height = 8, dpi = 300)
@@ -117,7 +117,7 @@ generate_report_plots <- function(study_data, study_config, output_dir) {
   }
   
   # 4. Programming anxiety plot (if available)
-  if (any(grepl("ProgrammingAnxiety|PA", names(study_data)))) {
+  if (any(grepl(.inrep_anxiety_names, names(study_data))) && length(extract_anxiety_scores(study_data)) > 0) {
     anxiety_plot <- create_anxiety_plot(study_data)
     anxiety_file <- file.path(output_dir, "programming_anxiety.png")
     ggplot2::ggsave(anxiety_file, anxiety_plot, width = 8, height = 6, dpi = 300)
@@ -146,12 +146,14 @@ create_rmd_content <- function(study_data, study_config, plot_files, language = 
   # No default values: the ability lines are only written when an estimate exists
   theta_estimate <- study_data$theta_estimate
   theta_se <- study_data$theta_se
+  # Responses hold NA for items that were not shown or not answered
+  n_answered <- sum(!is.na(unlist(responses)))
   has_theta <- is.numeric(theta_estimate) && length(theta_estimate) == 1 && is.finite(theta_estimate)
   has_se <- is.numeric(theta_se) && length(theta_se) == 1 && is.finite(theta_se)
 
   content <- c(
     "---",
-    paste0("title: '", study_name, " - ", ifelse(is_english, "Results Report", "Ergebnisbericht"), "'"),
+    paste0("title: '", gsub("'", "''", study_name, fixed = TRUE), " - ", ifelse(is_english, "Results Report", "Ergebnisbericht"), "'"),
     "author: 'inrep'",
     paste0("date: '`r format(Sys.Date(), \"", ifelse(is_english, "%B %d, %Y", "%d. %B %Y"), "\")`'"),
     "output:",
@@ -177,8 +179,8 @@ create_rmd_content <- function(study_data, study_config, plot_files, language = 
     "",
     "- **" %+% ifelse(is_english, "Study Name", "Studienname") %+% ":** " %+% study_name,
     "- **" %+% ifelse(is_english, "Date", "Datum") %+% ":** `r format(Sys.Date(), \"%Y-%m-%d\")`",
-    "- **" %+% ifelse(is_english, "Items Administered", "Vorgelegte Items") %+% ":** " %+% length(responses),
-    if (has_theta) "- **" %+% ifelse(is_english, "Ability Estimate (\u03B8)", "F\u00E4higkeitssch\u00E4tzung (\u03B8)") %+% ":** " %+% sprintf("%.3f", theta_estimate),
+    "- **" %+% ifelse(is_english, "Items Answered", "Beantwortete Items") %+% ":** " %+% n_answered,
+    if (has_theta) "- **" %+% ifelse(is_english, "Ability Estimate ($\\theta$)", "F\u00E4higkeitssch\u00E4tzung ($\\theta$)") %+% ":** " %+% sprintf("%.3f", theta_estimate),
     if (has_theta && has_se) "- **" %+% ifelse(is_english, "Standard Error", "Standardfehler") %+% ":** " %+% sprintf("%.3f", theta_se),
     ""
   )
@@ -214,14 +216,14 @@ create_rmd_content <- function(study_data, study_config, plot_files, language = 
       "## " %+% ifelse(is_english, "Ability Estimate", "F\u00E4higkeitssch\u00E4tzung"),
       "",
       ifelse(is_english,
-             "The estimate is based on your responses to " %+% length(responses) %+% " items and was computed with an item response theory model whose item parameters were fixed in advance.",
-             "Die Sch\u00E4tzung beruht auf Ihren Antworten zu " %+% length(responses) %+% " Items und wurde mit einem Item-Response-Modell mit vorab festgelegten Itemparametern berechnet."),
+             "The estimate is based on your responses to " %+% n_answered %+% " items and was computed with an item response theory model whose item parameters were fixed in advance.",
+             "Die Sch\u00E4tzung beruht auf Ihren Antworten zu " %+% n_answered %+% " Items und wurde mit einem Item-Response-Modell mit vorab festgelegten Itemparametern berechnet."),
       ""
     )
   }
   
   # Add personality results if available
-  if (any(grepl("BFI_", names(study_data)))) {
+  if (length(extract_bfi_scores(study_data)) > 0) {
     content <- c(content,
       "",
       "### " %+% ifelse(is_english, "Personality Profile (Big Five)", "Pers\u00F6nlichkeitsprofil (Big Five)"),
@@ -244,7 +246,7 @@ create_rmd_content <- function(study_data, study_config, plot_files, language = 
   }
   
   # Add programming anxiety if available
-  if (any(grepl("ProgrammingAnxiety|PA", names(study_data)))) {
+  if (any(grepl(.inrep_anxiety_names, names(study_data))) && length(extract_anxiety_scores(study_data)) > 0) {
     content <- c(content,
       "",
       "### " %+% ifelse(is_english, "Programming Anxiety", "Programmierangst"),
@@ -405,22 +407,21 @@ get_anxiety_factor_name <- function(factor, is_english) {
   return(names[[factor]] %||% factor)
 }
 
+# Scores that are single numbers; missing or non-numeric values are left out
+.inrep_report_scores <- function(study_data, pattern) {
+  scores <- as.list(study_data)[grepl(pattern, names(study_data))]
+  Filter(function(x) is.numeric(x) && length(x) == 1 && is.finite(x), scores)
+}
+
+# "PA" and "PA_...", but not e.g. "PANAS"
+.inrep_anxiety_names <- "ProgrammingAnxiety|^PA(_|$)"
+
 extract_bfi_scores <- function(study_data) {
-  bfi_vars <- names(study_data)[grepl("BFI_", names(study_data))]
-  scores <- list()
-  for (var in bfi_vars) {
-    scores[[var]] <- study_data[[var]] %||% 0
-  }
-  return(scores)
+  .inrep_report_scores(study_data, "BFI_")
 }
 
 extract_anxiety_scores <- function(study_data) {
-  anxiety_vars <- names(study_data)[grepl("ProgrammingAnxiety|PA|PSQ_|MWS_|Statistik", names(study_data))]
-  scores <- list()
-  for (var in anxiety_vars) {
-    scores[[var]] <- study_data[[var]] %||% 0
-  }
-  return(scores)
+  .inrep_report_scores(study_data, paste0(.inrep_anxiety_names, "|PSQ_|MWS_|Statistik"))
 }
 
 # Plot creation functions
@@ -479,11 +480,11 @@ create_personality_radar_plot <- function(study_data) {
   # Create radar plot data
   traits <- c("Extraversion", "Agreeableness", "Conscientiousness", "Neuroticism", "Openness")
   values <- c(
-    bfi_scores$BFI_Extraversion %||% 0,
-    bfi_scores$BFI_Agreeableness %||% 0,
-    bfi_scores$BFI_Conscientiousness %||% 0,
-    bfi_scores$BFI_Neuroticism %||% 0,
-    bfi_scores$BFI_Openness %||% 0
+    bfi_scores$BFI_Extraversion %||% NA_real_,
+    bfi_scores$BFI_Agreeableness %||% NA_real_,
+    bfi_scores$BFI_Conscientiousness %||% NA_real_,
+    bfi_scores$BFI_Neuroticism %||% NA_real_,
+    bfi_scores$BFI_Openness %||% NA_real_
   )
   
   df <- data.frame(
