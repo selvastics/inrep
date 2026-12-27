@@ -1664,7 +1664,11 @@ render_results_page <- function(page, config, rv, item_bank, ui_labels, auto_clo
       rv$final_results_side_effects_done <- TRUE
     }
   } else {
-    results_content <- shiny::HTML("<p>Assessment completed. Thank you!</p>")
+    results_content <- shiny::p(if (identical(rv$language %||% config$language, "en")) {
+      "Assessment completed. Thank you!"
+    } else {
+      paste0(labels$assessment_complete, ". ", labels$thank_you_title, "!")
+    })
   }
 
   shiny::div(
@@ -2706,6 +2710,12 @@ validate_page_progression <- function(current_page, input, config) {
   # Get current language from config (passed from launch_study)
   current_lang <- config$current_language %||% config$language %||% "de"
   
+  # German and English have their own wording, other languages the general one
+  error_text <- function(en, de) {
+    switch(current_lang, en = en, de = de,
+           if (is_supported_language(current_lang)) get_language_labels(current_lang)$demo_error else de)
+  }
+
   page_type <- page$type
   if (is.null(page_type) || length(page_type) == 0 || is.na(page_type)) {
     page_type <- "custom"  # Default to custom page type
@@ -2716,11 +2726,8 @@ validate_page_progression <- function(current_page, input, config) {
     # Check consent checkbox - ensure single logical result
     consent_checked <- isTRUE(input$consent_checkbox)
     if (!consent_checked) {
-      consent_msg <- if (current_lang == "en") {
-        "Please confirm your consent to participate."
-      } else {
-        "Bitte best\u00E4tigen Sie Ihr Einverst\u00E4ndnis zur Teilnahme."
-      }
+      consent_msg <- error_text("Please confirm your consent to participate.",
+                                "Bitte best\u00E4tigen Sie Ihr Einverst\u00E4ndnis zur Teilnahme.")
       errors <- c(errors, consent_msg)
     }
   } else if (page_type == "demographics") {
@@ -2748,11 +2755,8 @@ validate_page_progression <- function(current_page, input, config) {
 
           if (is_empty) {
             if (!demo_page_error_added) {
-              error_msg <- if (current_lang == "en") {
-                "Please answer all questions on this page."
-              } else {
-                "Bitte beantworten Sie alle Fragen auf dieser Seite."
-              }
+              error_msg <- error_text("Please answer all questions on this page.",
+                                      "Bitte beantworten Sie alle Fragen auf dieser Seite.")
               errors <- c(errors, error_msg)
               demo_page_error_added <- TRUE
             }
@@ -2819,11 +2823,8 @@ validate_page_progression <- function(current_page, input, config) {
               # Add the page-level message once, but keep tracking each missing
               # field so UI highlighting can still mark all unanswered items.
               if (!item_page_error_added) {
-                error_msg <- if (current_lang == "en") {
-                  "Please answer all questions on this page."
-                } else {
-                  "Bitte beantworten Sie alle Fragen auf dieser Seite."
-                }
+                error_msg <- error_text("Please answer all questions on this page.",
+                                        "Bitte beantworten Sie alle Fragen auf dieser Seite.")
                 errors <- c(errors, error_msg)
                 item_page_error_added <- TRUE
               }
