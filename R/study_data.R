@@ -15,7 +15,10 @@
 #'   \item{\code{items_shown}}{The \code{id}s of the items shown, separated by
 #'     \code{";"}, in the order they were shown. In a booklet design this
 #'     identifies the booklet and the item positions.}
-#'   \item{demographics}{One column per entry of \code{config$demographics}.}
+#'   \item{demographics}{One column per entry of \code{config$demographics}.
+#'     Text entered next to "Other" (\code{allow_other_text}) follows in
+#'     \code{<name>_other}. If an entry has the name of another column, e.g. of an item, its column
+#'     starts with \code{demo_}.}
 #'   \item{\code{theta}, \code{se}}{Only in adaptive mode: the final estimate
 #'     with the fixed item parameters.}
 #'   \item{items}{One column per item of the bank, named by \code{id}, in bank
@@ -42,7 +45,8 @@
 #'   \code{save_data} was given as a path.
 #'
 #' @return A data frame with one row per participant, ordered by
-#'   \code{start}. Columns missing in some files (for example after a change
+#'   \code{start}. Columns that hold only numbers are numeric; codes such as
+#'   \code{"0042"} stay text. Columns missing in some files (for example after a change
 #'   of the item bank) are filled with \code{NA}.
 #'
 #' @examples
@@ -66,17 +70,33 @@ read_study_data <- function(study_key = NULL, dir = NULL) {
     warning(sprintf("No participant files in '%s'.", dir), call. = FALSE)
     return(data.frame())
   }
-  rows <- lapply(files, utils::read.csv, stringsAsFactors = FALSE,
-                 check.names = FALSE, fileEncoding = "UTF-8")
+  # Everything is read as text first. Column types are set on all rows
+  # together, since one row alone can mislead ("F" for female reads as FALSE).
+  rows <- lapply(files, utils::read.csv, colClasses = "character",
+                 check.names = FALSE, encoding = "UTF-8")
   cols <- unique(unlist(lapply(rows, names)))
   rows <- lapply(rows, function(r) {
     r[setdiff(cols, names(r))] <- NA
     r[cols]
   })
   out <- do.call(rbind, rows)
+  out[] <- lapply(out, .inrep_convert_column)
   if ("start" %in% names(out)) out <- out[order(out$start), , drop = FALSE]
   rownames(out) <- NULL
   out
+}
+
+# Numbers become numeric, TRUE/FALSE logical, the rest stays text. Codes with
+# leading zeros ("0042"), more than 15 digits or a letter ("1E5") are text.
+.inrep_convert_column <- function(x) {
+  x[!nzchar(trimws(x))] <- NA
+  v <- trimws(x[!is.na(x)])
+  number <- grepl("^-?((0|[1-9][0-9]*)([.][0-9]+)?|[.][0-9]+)(e[+-][0-9]+)?$", v) &
+    !grepl("^-?[0-9]{16,}$", v)
+  if (all(number) || all(v %in% c("TRUE", "FALSE"))) {
+    x <- utils::type.convert(trimws(x), as.is = TRUE)
+  }
+  x
 }
 
 .inrep_participant_dir <- function(study_key) {
@@ -119,10 +139,19 @@ read_study_data <- function(study_key = NULL, dir = NULL) {
     items_shown = paste(ids[shown], collapse = ";")
   )
 
-  demo <- rv$demo_data %||% res$demo_data
+  # A demographic named like another column gets the prefix "demo_"
+  demo <- as.list(rv$demo_data %||% res$demo_data)
+  taken <- c(names(row), if (isTRUE(config$adaptive)) c("theta", "se"), ids)
   for (d in config$demographics %||% character(0)) {
     v <- demo[[d]]
-    row[[d]] <- if (is.null(v) || length(v) == 0) NA else paste(as.character(v), collapse = ";")
+    col <- if (d %in% taken) paste0("demo_", d) else d
+    row[[col]] <- if (is.null(v) || length(v) == 0) NA else paste(as.character(v), collapse = ";")
+    # Text entered next to "Other". The column is there for everyone, so that
+    # all files of a study have the same columns.
+    if (isTRUE(config$demographic_configs[[d]]$allow_other_text)) {
+      other <- demo[[paste0(d, "_other")]]
+      row[[paste0(col, "_other")]] <- if (length(other) == 0) NA else paste(as.character(other), collapse = ";")
+    }
   }
 
   if (isTRUE(config$adaptive)) {
@@ -144,7 +173,7 @@ read_study_data <- function(study_key = NULL, dir = NULL) {
   row <- lapply(row, function(v) if (is.null(v) || length(v) == 0) NA else v[1])
   if (!dir.exists(dir)) dir.create(dir, recursive = TRUE)
   file <- file.path(dir, paste0(gsub("[^A-Za-z0-9_-]", "_", row$participant), ".csv"))
-  utils::write.csv(as.data.frame(row, check.names = FALSE, stringsAsFactors = FALSE),
-                   file, row.names = FALSE, fileEncoding = "UTF-8")
+  row <- structure(row, class = "data.frame", row.names = 1L)
+  writeBin(.webdav_body(row, na = "NA"), file)
   invisible(file)
 }
