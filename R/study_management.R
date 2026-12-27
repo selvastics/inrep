@@ -875,6 +875,8 @@ process_page_flow <- function(config, rv, input, output, session, item_bank, ui_
     return(NULL)
   }
   
+  .inrep_check_results_revisit(current_page$type, rv, session)
+
   # Render page based on type
   page_ui <- switch(current_page$type,
     
@@ -1378,424 +1380,119 @@ render_custom_page <- function(page, config, rv, ui_labels, input = NULL) {
   config$results_processor
 }
 
-#' @noRd
-render_results_page <- function(page, config, rv, item_bank, ui_labels, auto_close_time = 300, auto_close_time_unit = "seconds", disable_auto_close = FALSE, session = NULL, current_page_idx = NULL, total_pages = NULL, is_final_results_page = TRUE) {
-  # If the participant answered "no" to a demographic named
-  # show_personal_results, show a thank-you page instead of the report.
-  show_pref <- NULL
-  try({
-    # Debug: Print all available data
-    .inrep_debug_message("DEBUG: === CHECKING FOR show_personal_results ===")
-    .inrep_debug_message("DEBUG: demographics is null? ", is.null(rv$demo_data))
-    if (!is.null(rv$demo_data)) {
-      .inrep_debug_message("DEBUG: demographics class: ", class(rv$demo_data))
-      .inrep_debug_message("DEBUG: demographics names: ", paste(names(rv$demo_data), collapse=" "))
-      if ("show_personal_results" %in% names(rv$demo_data)) {
-        show_pref <- rv$demo_data[["show_personal_results"]]
-        .inrep_debug_message("DEBUG: Found show_personal_results in rv$demo_data: ", show_pref)
-      }
-    }
-    # Fallback: check if it exists in demo_data as an atomic vector
-    if (is.null(show_pref) && is.atomic(rv$demo_data) && "show_personal_results" %in% names(rv$demo_data)) {
-      show_pref <- rv$demo_data["show_personal_results"]
-      .inrep_debug_message("DEBUG: Found show_personal_results in atomic demographics vector: ", show_pref)
-    }
-    # Check if user selected NO
-    if (!is.null(show_pref) && nzchar(as.character(show_pref))) {
-      sp <- tolower(trimws(as.character(show_pref)))
-      .inrep_debug_message("DEBUG: Normalized show_pref value: ", sp)
-      .inrep_debug_message("DEBUG: Checking if sp is in 'no', 'n', 'false', '0'")
-      if (sp %in% c("no", "n", "false", "0")) {
-        .inrep_debug_message("DEBUG: User selected NO - showing thank you message only")
-        
-        # Side effects (processing, uploads) run ONCE per session. They are isolated so
-        # that the rv writes they make do not re-trigger this render (which previously
-        # re-ran the upload on every re-render).
-        if (!isTRUE(shiny::isolate(rv$no_results_side_effects_done))) shiny::isolate({
-          rv$no_results_side_effects_done <- TRUE
-          # Data are still saved and uploaded when no report is shown
-          .inrep_debug_message("DEBUG: Ensuring data is saved/sent before showing thank you message")
-        
-          # Ensure cat_result is set if not already set
-          if (is.null(rv$cat_result)) {
-            rv$cat_result <- list(
-              theta = if (config$adaptive) rv$current_ability else (if (length(rv$responses) > 0) mean(rv$responses, na.rm = TRUE) else NULL),
-              se = if (config$adaptive) rv$current_se else NULL,
-              responses = rv$responses,
-              administered = rv$administered,
-              response_times = rv$response_times
-            )
-            .inrep_debug_message("DEBUG: Created cat_result for data saving")
-          }
-        
-          # Force data preservation
-          if (exists("preserve_session_data", mode = "function")) {
-            tryCatch({
-              preserve_session_data(force = TRUE)
-              .inrep_debug_message("DEBUG: Data preserved when user selected NO")
-            }, error = function(e) {
-              message("WARNING: Data preservation failed when user selected NO: ", e$message)
-            })
-          }
-        
-          # The results processor is still called for its side effects (CSV
-          # creation, upload); its HTML is discarded. Skip it if a completion
-          # handler already uploaded the data.
-          csv_upload_succeeded <- isTRUE(rv$csv_uploaded) || isTRUE(rv$data_uploaded_to_cloud)
-          if (csv_upload_succeeded) {
-            .inrep_debug_message("DEBUG: CSV/data upload already completed by completion handler - skipping results processor")
-          }
-        
-          if (!csv_upload_succeeded && !is.null(config$results_processor) && is.function(config$results_processor)) {
-            # Check if results processor has already been called (prevent duplicate execution)
-            results_processor_called <- rv$results_processor_called %||% FALSE
-            if (results_processor_called) {
-              .inrep_debug_message("DEBUG: Results processor already called - skipping duplicate execution")
-              # Check if CSV upload succeeded by looking for CSV files created recently
-              # Pattern matches: study_results_*.csv, hilfo_results_*.csv, etc. (generic for any study)
-              csv_files <- list.files(pattern = ".*_results_.*\\.csv$", full.names = FALSE)
-              if (length(csv_files) > 0) {
-                # Sort by modification time, get most recent
-                csv_files_info <- file.info(csv_files)
-                most_recent <- rownames(csv_files_info)[which.max(csv_files_info$mtime)]
-                # A results CSV written in the last 150 s is taken as evidence of a successful upload
-                file_age <- as.numeric(Sys.time() - csv_files_info[most_recent, "mtime"], units = "secs")
-                if (file_age < 150 && file_age >= 0) {
-                  csv_upload_succeeded <- TRUE
-                  .inrep_debug_message("DEBUG: CSV upload detected (recent file found: ", most_recent, ", age: ", round(file_age, 2), "s)")
-                }
-              }
-            } else {
-              # Mark as called immediately to prevent duplicate execution
-              rv$results_processor_called <- TRUE
-            
-              .inrep_debug_message("DEBUG: Calling results processor even though user selected NO - to ensure data processing and upload")
-              tryCatch({
-                processor_args <- names(formals(config$results_processor))
-              
-                # Use cat_result if available, otherwise use raw responses
-                responses_to_use <- if (!is.null(rv$cat_result) && !is.null(rv$cat_result$responses)) {
-                  rv$cat_result$responses
-                } else {
-                  rv$responses
-                }
-              
-                # Pass the real session so that userData written by the processor
-                # (e.g. CSV data for download buttons) persists. Only arguments the
-                # processor declares are passed.
-                rp_call_args2 <- list(responses = responses_to_use, item_bank = item_bank)
-                if ("demographics" %in% processor_args) rp_call_args2$demographics <- rv$demo_data
-                if ("session"      %in% processor_args) rp_call_args2$session      <- session
-                if ("rv"           %in% processor_args) rp_call_args2$rv           <- rv
-                if ("input"        %in% processor_args) rp_call_args2$input        <- if (!is.null(session)) session$input else NULL
-                if ("config"       %in% processor_args) rp_call_args2$config       <- config
-                do.call(config$results_processor, rp_call_args2)
-              
-                # Upload success is inferred from a recently written *_results_*.csv
-                # in the working directory.
-                csv_files <- list.files(pattern = ".*_results_.*\\.csv$", full.names = FALSE)
-                if (length(csv_files) > 0) {
-                  csv_files_info <- file.info(csv_files)
-                  most_recent <- rownames(csv_files_info)[which.max(csv_files_info$mtime)]
-                  # 150 s window, so that a slow WebDAV upload is not followed by a JSON upload
-                  file_age <- as.numeric(Sys.time() - csv_files_info[most_recent, "mtime"], units = "secs")
-                  if (file_age < 150 && file_age >= 0) {
-                    csv_upload_succeeded <- TRUE
-                    .inrep_debug_message("DEBUG: CSV upload detected (file created: ", most_recent, ", age: ", round(file_age, 2), "s)")
-                  }
-                }
-              
-                .inrep_debug_message("DEBUG: Results processor called successfully - data processing and upload should have completed")
-              }, error = function(e) {
-                message("Results processor failed (no report requested): ", e$message)
-                message("Data processing or upload may not have completed.")
-              })
-            }
-          }
-        
-          # Fallback: JSON upload via save_session_to_cloud() when no CSV upload was detected
-          if (config$session_save) {
-            tryCatch({
-              # Get webdav_url and password from rv (stored there by launch_study)
-              webdav_url_to_use <- rv$webdav_url %||% config$webdav_url
-              webdav_password_to_use <- rv$webdav_password %||% config$webdav_password
-              webdav_share_token_to_use <- rv$webdav_share_token %||% config$webdav_share_token
-              webdav_user_to_use <- rv$webdav_user %||% config$webdav_user
-            
-              upload_already_done <- csv_upload_succeeded || isTRUE(rv$csv_uploaded) || isTRUE(rv$data_uploaded_to_cloud)
-            
-              if (!upload_already_done) {
-                .inrep_debug_message("DEBUG: Attempting JSON fallback cloud save (CSV upload not detected)")
-                result <- save_session_to_cloud(rv, config, webdav_url_to_use, webdav_password_to_use, session = session,
-                                                share_token = webdav_share_token_to_use, user = webdav_user_to_use)
-                if (result) {
-                  .inrep_debug_message("DEBUG: Fallback cloud save (JSON) succeeded when user selected NO")
-                } else {
-                  .inrep_debug_message("DEBUG: Fallback cloud save (JSON) failed - this is OK if CSV upload already succeeded")
-                }
-              } else if (upload_already_done) {
-                .inrep_debug_message("DEBUG: Skipping JSON fallback - CSV/data upload already completed")
-              }
-            }, error = function(e) {
-              .inrep_debug_message("DEBUG: Fallback cloud save (JSON) failed (non-critical): ", e$message)
-              .inrep_debug_message("DEBUG: This is OK if CSV upload already succeeded")
-            })
-          }
-        
-        })
+# Runs a results_processor with the arguments it declares, so that a processor
+# with the signature (responses, item_bank) works too.
+.inrep_call_results_processor <- function(processor, responses, rv, item_bank, config,
+                                          page = NULL, session = NULL, input = session$input) {
+  optional <- list(demographics = rv$demo_data, session = session, rv = rv,
+                   input = input, page = page, config = config)
+  optional <- optional[names(optional) %in% names(formals(processor))]
+  do.call(processor, c(list(responses = responses, item_bank = item_bank), optional))
+}
 
-        # Get current language
-        current_lang <- rv$language %||% config$language %||% "de"
-        labels <- get_language_labels(current_lang)
-        # Return simple thank you message
-        html_no <- paste0(
-          '<div style="padding:40px; text-align:center; font-family: Arial, sans-serif;">',
-          '<div style="background:#f8f9fa; padding:30px; border-radius:10px; border:1px solid #dee2e6; max-width:600px; margin:0 auto;">',
-          '<h2 style="color:#e8041c; margin-bottom:20px;">', labels$assessment_complete, '</h2>',
-          '<p style="color:#666; font-size:16px; margin-bottom:0;">', labels$data_saved_message, '</p>',
-          '</div>',
-          '</div>',
-          '<style>',
-          '.page-title, .study-title, h1:first-child, .results-title { display: none !important; }',
-          '</style>'
-        )
-        # Convert time to seconds if needed
-        if (auto_close_time_unit == "minutes") {
-          auto_close_seconds <- auto_close_time * 60
-        } else {
-          auto_close_seconds <- auto_close_time
-        }
-        
-        # Create auto-close timer UI if not disabled
-        auto_close_ui <- NULL
-        if (!disable_auto_close && auto_close_seconds > 0) {
-          auto_close_title <- labels$auto_close_title
-          
-          auto_close_ui <- shiny::div(
-            id = "auto-close-timer",
-            class = "auto-close-timer",
-            style = "text-align: center; margin-top: 20px; padding: 15px; background-color: #f8f9fa; border-radius: 8px; border: 2px solid #007bff;",
-            shiny::h4(auto_close_title, style = "color: #007bff; margin-bottom: 10px;"),
-            shiny::div(
-              id = "countdown-display",
-              style = "font-size: 24px; font-weight: bold; color: #dc3545; margin-bottom: 10px;",
-              shiny::textOutput("countdown_timer", inline = TRUE)
-            )
-          )
-        }
-        
-        return(shiny::div(
-          class = "assessment-card results-container",
-          shiny::HTML(html_no),
-          auto_close_ui
-        ))
-      }
-    }
-  }, silent = TRUE)
+# TRUE if the participant answered "no" to the demographic show_personal_results
+.inrep_results_declined <- function(rv) {
+  answer <- as.list(rv$demo_data)[["show_personal_results"]]
+  length(answer) == 1 && tolower(trimws(as.character(answer))) %in% c("no", "n", "false", "0")
+}
 
-  # show_scale_scores = FALSE
-  # When reporting is switched off, the results page acts as a pure offboarding
-  # (thank-you) page.  The results_processor is still called for data-upload
-  # side effects on the FINAL results page; its HTML output is discarded.
-  if (!isTRUE(config$show_scale_scores %||% TRUE)) {
-    rp_offboard <- .inrep_resolve_results_processor(page, config)
-    if (isTRUE(is_final_results_page) &&
-        !is.null(rp_offboard) && is.function(rp_offboard) &&
-        !isTRUE(rv$final_results_side_effects_done)) {
-      tryCatch({
-        rp_ob_args  <- list(responses  = rv$cat_result$responses %||% rv$responses,
-                            item_bank  = item_bank)
-        rp_ob_fargs <- names(formals(rp_offboard))
-        if ("demographics" %in% rp_ob_fargs) rp_ob_args$demographics <- rv$demo_data
-        if ("session"      %in% rp_ob_fargs) rp_ob_args$session      <- session
-        if ("rv"           %in% rp_ob_fargs) rp_ob_args$rv           <- rv
-        if ("config"       %in% rp_ob_fargs) rp_ob_args$config       <- config
-        do.call(rp_offboard, rp_ob_args)
-        rv$final_results_side_effects_done <- TRUE
-      }, error = function(e) {
-        message("Results processor side effects (show_scale_scores=FALSE): ", e$message)
-      })
-    }
-    current_lang_ob <- rv$language %||% config$language %||% "en"
-    labels_ob <- get_language_labels(current_lang_ob)
-    html_ob <- paste0(
-      '<div style="padding:40px;text-align:center;font-family:Arial,sans-serif;">',
-      '<div style="background:#f8f9fa;padding:30px;border-radius:10px;',
-      'border:1px solid #dee2e6;max-width:600px;margin:0 auto;">',
-      '<h2 style="color:#495057;margin-bottom:20px;">', labels_ob$thank_you_title, '</h2>',
-      '<p style="color:#666;font-size:16px;margin-bottom:0;">', labels_ob$thank_you_message,
-      '</p></div></div>'
+# Saves and uploads the data of a participant who does not want a report. The
+# results_processor runs for its side effects (CSV file, upload). If it neither
+# wrote a results file nor reported an upload, the JSON file is uploaded.
+.inrep_store_without_report <- function(page, config, rv, item_bank, session) {
+  if (is.null(rv$cat_result)) {
+    rv$cat_result <- list(
+      theta = if (isTRUE(config$adaptive)) rv$current_ability else (if (length(rv$responses) > 0) mean(rv$responses, na.rm = TRUE) else NULL),
+      se = if (isTRUE(config$adaptive)) rv$current_se else NULL,
+      responses = rv$responses,
+      administered = rv$administered,
+      response_times = rv$response_times
     )
-    return(shiny::div(class = "assessment-card results-container", shiny::HTML(html_ob)))
+  }
+  if (isTRUE(config$session_save)) preserve_session_data(force = TRUE)
+
+  uploaded <- function() isTRUE(rv$csv_uploaded) || isTRUE(rv$data_uploaded_to_cloud)
+
+  # The processor of the last results page is the one that stores data
+  processor <- config$results_processor
+  if (!is.function(processor)) {
+    results_pages <- Filter(function(p) identical(p$type, "results"), config$custom_page_flow)
+    if (length(results_pages) > 0) page <- results_pages[[length(results_pages)]]
+    processor <- .inrep_resolve_results_processor(page, config)
   }
 
-  # Page-level override is allowed (e.g., multi-part results)
-  results_processor <- .inrep_resolve_results_processor(page, config)
-
-  # Cache results content per results page to avoid duplicate execution on re-render
-  cache_key <- page$id %||% paste0("results_page_", current_page_idx %||% "unknown")
-  if (is.null(rv$results_page_content_cache) || !is.list(rv$results_page_content_cache)) {
-    rv$results_page_content_cache <- list()
+  file_written <- FALSE
+  if (!uploaded() && is.function(processor)) {
+    # Only files that change during the call belong to this participant;
+    # others may be finishing at the same time
+    results_files <- function() {
+      files <- list.files(pattern = ".*_results_.*\\.csv$")
+      file.info(files, extra_cols = FALSE)[c("size", "mtime")]
+    }
+    files_before <- results_files()
+    tryCatch({
+      .inrep_call_results_processor(processor, rv$cat_result$responses %||% rv$responses,
+                                    rv, item_bank, config, page = page, session = session)
+    }, error = function(e) {
+      message("Results processor failed (no report requested): ", e$message)
+      message("Data processing or upload may not have completed.")
+    })
+    file_written <- !identical(files_before, results_files())
   }
 
-  allow_side_effects <- isTRUE(is_final_results_page) && !is.null(session)
+  if (isTRUE(config$session_save) && !uploaded() && !file_written) {
+    save_session_to_cloud(
+      rv, config,
+      rv$webdav_url %||% config$webdav_url,
+      rv$webdav_password %||% config$webdav_password,
+      session = session,
+      share_token = rv$webdav_share_token %||% config$webdav_share_token,
+      user = rv$webdav_user %||% config$webdav_user
+    )
+  }
+  invisible(NULL)
+}
 
-  # Use cached content if already computed for this page.
-  # For the final results page, also guard against repeating side effects.
-  if (!is.null(rv$results_page_content_cache[[cache_key]]) && (!allow_side_effects || isTRUE(rv$final_results_side_effects_done))) {
-    results_content <- rv$results_page_content_cache[[cache_key]]
-  } else if (!is.null(results_processor) && is.function(results_processor)) {
-    # Check if function accepts demographics parameter
-    processor_args <- names(formals(results_processor))
-
-    # Use a real session only on the final results page.
-    # For intermediate results pages, use a lightweight session object to avoid persistence/upload side effects.
-    processor_session <- if (allow_side_effects) {
-      session
+# A participant can go back from the results, change answers and submit again.
+# process_page_flow() calls this on every page. The answers are noted when the
+# results are left; if they differ on return, the results are computed and
+# stored again instead of showing the first version.
+.inrep_check_results_revisit <- function(page_type, rv, session) {
+  if (is.null(session)) return(invisible(NULL))
+  shiny::isolate({
+    answers <- list(rv$cat_result$responses, rv$demo_data)
+    left_with <- session$userData$results_left_with
+    if (!identical(page_type, "results")) {
+      if (isTRUE(session$userData$results_shown) && is.null(left_with)) {
+        session$userData$results_left_with <- answers
+      }
     } else {
-      list(input = list(
-        hilfo_language_preference = rv$language,
-        study_language = rv$language,
-        language = rv$language
-      ))
-    }
-    
-    # Use cat_result if available (contains cleaned responses), otherwise use raw responses
-    if (!is.null(rv$cat_result) && !is.null(rv$cat_result$responses)) {
-      if (allow_side_effects && exists("preserve_session_data", mode = "function")) {
-        tryCatch({
-          preserve_session_data(force = TRUE)
-          .inrep_debug_message("DEBUG: Data preserved before results processor call (final results page)")
-        }, error = function(e) {
-          message("WARNING: Data preservation failed before results processor: ", e$message)
-        })
-      }
-      
-      results_content <- tryCatch({
-        # Only arguments the processor declares are passed, so processors with
-        # the signature (responses, item_bank) keep working.
-        rp_call_args <- list(responses = rv$cat_result$responses, item_bank = item_bank)
-        if ("demographics" %in% processor_args) rp_call_args$demographics <- rv$demo_data
-        if ("session"      %in% processor_args) rp_call_args$session      <- processor_session
-        if ("rv"           %in% processor_args) rp_call_args$rv           <- rv
-        if ("input"        %in% processor_args) rp_call_args$input        <- if (!is.null(session)) session$input else NULL
-        if ("page"         %in% processor_args) rp_call_args$page         <- page
-        if ("config"       %in% processor_args) rp_call_args$config       <- config
-        do.call(results_processor, rp_call_args)
-      }, error = function(e) {
-        message("Error in results processor: ", e$message)
-        if (allow_side_effects && exists("preserve_session_data", mode = "function")) {
-          tryCatch({
-            preserve_session_data(force = TRUE)
-            .inrep_debug_message("DEBUG: Data preserved after results processor error (cat_result path)")
-          }, error = function(e2) {
-            message("WARNING: Data preservation failed after results processor error: ", e2$message)
-          })
-        }
-        # Return error message HTML
-        shiny::HTML(paste0(
-          '<div style="padding: 20px; color: red;">',
-          '<h2>Error generating report</h2>',
-          '<p>An error occurred while generating your results.</p>',
-          '<p>Error: ', gsub("'", "&apos;", e$message), '</p>',
-          '</div>'
-        ))
-      })
-    } else {
-      # NA values are kept: they mark items that were not answered
-      all_responses <- rv$responses
-      
-      # Log response collection status
-      if (!is.null(all_responses)) {
-        .inrep_debug_message("DEBUG: Total responses in rv$responses: ", length(all_responses))
-        .inrep_debug_message("DEBUG: Non-NA responses: ", sum(!is.na(all_responses)))
-        .inrep_debug_message("DEBUG: Response indices: ", paste(which(!is.na(all_responses)), collapse=", "))
-      }
-      
-      # For non-adaptive studies, ensure we have the expected number of responses
-      if (!is.null(config$fixed_items) && length(config$fixed_items) > 0) {
-        expected_items <- length(config$fixed_items)
-        if (length(all_responses) < expected_items) {
-          message("WARNING: Only ", length(all_responses), " responses collected, expected ", expected_items)
-          # Pad with NA to maintain proper indexing
-          all_responses <- c(all_responses, rep(NA, expected_items - length(all_responses)))
-        }
-      }
-      
-      if (length(all_responses) > 0) {
-        if (allow_side_effects && exists("preserve_session_data", mode = "function")) {
-          tryCatch({
-            preserve_session_data(force = TRUE)
-            .inrep_debug_message("DEBUG: Data preserved before results processor call (final results page)")
-          }, error = function(e) {
-            message("WARNING: Data preservation failed before results processor: ", e$message)
-          })
-        }
-        
-        results_content <- tryCatch({
-          rp_call_args3 <- list(responses = all_responses, item_bank = item_bank)
-          if ("demographics" %in% processor_args) rp_call_args3$demographics <- rv$demo_data
-          if ("session"      %in% processor_args) rp_call_args3$session      <- processor_session
-          if ("rv"           %in% processor_args) rp_call_args3$rv           <- rv
-          if ("input"        %in% processor_args) rp_call_args3$input        <- if (!is.null(session)) session$input else NULL
-          if ("page"         %in% processor_args) rp_call_args3$page         <- page
-          if ("config"       %in% processor_args) rp_call_args3$config       <- config
-          do.call(results_processor, rp_call_args3)
-        }, error = function(e) {
-          message("Error in results processor: ", e$message)
-          if (allow_side_effects && exists("preserve_session_data", mode = "function")) {
-            tryCatch({
-              preserve_session_data(force = TRUE)
-              .inrep_debug_message("DEBUG: Data preserved after results processor error")
-            }, error = function(e2) {
-              message("WARNING: Data preservation failed after results processor error: ", e2$message)
-            })
-          }
-          # Return error message HTML
-          shiny::HTML(paste0(
-            '<div style="padding: 20px; color: red;">',
-            '<h2>Error generating report</h2>',
-            '<p>An error occurred while generating your results.</p>',
-            '<p>Error: ', gsub("'", "&apos;", e$message), '</p>',
-            '</div>'
-          ))
-        })
-      } else {
-        results_content <- shiny::HTML(get_language_labels(rv$language %||% config$language %||% "de")$no_responses_available)
+      session$userData$results_shown <- TRUE
+      session$userData$results_left_with <- NULL
+      if (!is.null(left_with) && !identical(left_with, answers)) {
+        rv$results_page_content_cache <- NULL
+        rv$final_results_side_effects_done <- FALSE
+        rv$no_results_side_effects_done <- FALSE
       }
     }
-    rv$results_page_content_cache[[cache_key]] <- results_content
-    if (allow_side_effects) {
-      rv$final_results_side_effects_done <- TRUE
-    }
-  } else {
-    results_content <- shiny::HTML("<p>Assessment completed. Thank you!</p>")
-  }
-  
-  # Convert time to seconds if needed
-  if (auto_close_time_unit == "minutes") {
-    auto_close_seconds <- auto_close_time * 60
-  } else {
-    auto_close_seconds <- auto_close_time
-  }
-  
-  # Create auto-close timer UI if not disabled
-  auto_close_ui <- NULL
-  if (!disable_auto_close && auto_close_seconds > 0) {
-    current_lang <- rv$language %||% config$language %||% "de"
-    auto_close_title <- get_language_labels(current_lang)$auto_close_title
+  })
+  invisible(NULL)
+}
 
-    auto_close_ui <- shiny::div(
-      id = "auto-close-timer",
-      class = "auto-close-timer",
-      style = "text-align: center; margin-top: 20px; padding: 15px; background-color: #f8f9fa; border-radius: 8px; border: 2px solid #007bff;",
-      shiny::h4(auto_close_title, style = "color: #007bff; margin-bottom: 10px;"),
-      shiny::div(
-        id = "countdown-display",
-        style = "font-size: 24px; font-weight: bold; color: #dc3545; margin-bottom: 10px;",
-        shiny::textOutput("countdown_timer", inline = TRUE)
-      ),
-      # Add JavaScript-based auto-close as backup
+# Countdown shown on a results page before the window closes. launch_study()
+# runs the countdown; with browser_timer the page also counts by itself.
+.inrep_auto_close_ui <- function(seconds, title, browser_timer = TRUE) {
+  shiny::div(
+    id = "auto-close-timer",
+    class = "auto-close-timer",
+    style = "text-align: center; margin-top: 20px; padding: 15px; background-color: #f8f9fa; border-radius: 8px; border: 2px solid #007bff;",
+    shiny::h4(title, style = "color: #007bff; margin-bottom: 10px;"),
+    shiny::div(
+      id = "countdown-display",
+      style = "font-size: 24px; font-weight: bold; color: #dc3545; margin-bottom: 10px;",
+      shiny::textOutput("countdown_timer", inline = TRUE)
+    ),
+    if (browser_timer) shiny::tagList(
       shiny::tags$script(HTML(sprintf("
         (function() {
           var timeLeft = %d;
@@ -1831,19 +1528,150 @@ render_results_page <- function(page, config, rv, item_bank, ui_labels, auto_clo
           // Start countdown
           setTimeout(updateCountdown, 1000);
         })();
-      ", auto_close_seconds))),
+      ", seconds))),
       # Add meta refresh as additional fallback for mobile
       shiny::tags$meta(HTML(sprintf("
         <meta http-equiv='refresh' content='%d;url=about:blank'>
-      ", auto_close_seconds + 1)))
+      ", seconds + 1)))
     )
+  )
+}
+
+#' @noRd
+render_results_page <- function(page, config, rv, item_bank, ui_labels, auto_close_time = 300, auto_close_time_unit = "seconds", disable_auto_close = FALSE, session = NULL, current_page_idx = NULL, total_pages = NULL, is_final_results_page = TRUE) {
+  auto_close_seconds <- if (auto_close_time_unit == "minutes") auto_close_time * 60 else auto_close_time
+  show_auto_close <- !disable_auto_close && auto_close_seconds > 0
+  labels <- get_language_labels(rv$language %||% config$language %||% "de")
+
+  # Participants who answered "no" to show_personal_results see a thank-you
+  # page instead of the report. Their data are stored all the same, once, and
+  # isolated so that the changes to rv do not render the page again.
+  if (.inrep_results_declined(rv)) {
+    shiny::isolate({
+      if (!isTRUE(rv$no_results_side_effects_done)) {
+        rv$no_results_side_effects_done <- TRUE
+        tryCatch(
+          .inrep_store_without_report(page, config, rv, item_bank, session),
+          error = function(e) message("Storing the data failed (no report requested): ", e$message)
+        )
+      }
+    })
+
+    html_no <- paste0(
+      '<div style="padding:40px; text-align:center; font-family: Arial, sans-serif;">',
+      '<div style="background:#f8f9fa; padding:30px; border-radius:10px; border:1px solid #dee2e6; max-width:600px; margin:0 auto;">',
+      '<h2 style="color:#e8041c; margin-bottom:20px;">', labels$assessment_complete, '</h2>',
+      '<p style="color:#666; font-size:16px; margin-bottom:0;">', labels$data_saved_message, '</p>',
+      '</div>',
+      '</div>',
+      '<style>',
+      '.page-title, .study-title, h1:first-child, .results-title { display: none !important; }',
+      '</style>'
+    )
+    return(shiny::div(
+      class = "assessment-card results-container",
+      shiny::HTML(html_no),
+      if (show_auto_close) .inrep_auto_close_ui(auto_close_seconds, labels$auto_close_title, browser_timer = FALSE)
+    ))
   }
-  
+
+  # Page-level override is allowed (e.g., multi-part results)
+  results_processor <- .inrep_resolve_results_processor(page, config)
+
+  # show_scale_scores = FALSE
+  # When reporting is switched off, the results page acts as a pure offboarding
+  # (thank-you) page.  The results_processor is still called for data-upload
+  # side effects on the FINAL results page; its HTML output is discarded.
+  if (!isTRUE(config$show_scale_scores %||% TRUE)) {
+    if (isTRUE(is_final_results_page) && is.function(results_processor) &&
+        !isTRUE(rv$final_results_side_effects_done)) {
+      tryCatch({
+        .inrep_call_results_processor(results_processor, rv$cat_result$responses %||% rv$responses,
+                                      rv, item_bank, config, page = page, session = session)
+        rv$final_results_side_effects_done <- TRUE
+      }, error = function(e) {
+        message("Results processor side effects (show_scale_scores=FALSE): ", e$message)
+      })
+    }
+    labels_ob <- get_language_labels(rv$language %||% config$language %||% "en")
+    html_ob <- paste0(
+      '<div style="padding:40px;text-align:center;font-family:Arial,sans-serif;">',
+      '<div style="background:#f8f9fa;padding:30px;border-radius:10px;',
+      'border:1px solid #dee2e6;max-width:600px;margin:0 auto;">',
+      '<h2 style="color:#495057;margin-bottom:20px;">', labels_ob$thank_you_title, '</h2>',
+      '<p style="color:#666;font-size:16px;margin-bottom:0;">', labels_ob$thank_you_message,
+      '</p></div></div>'
+    )
+    return(shiny::div(class = "assessment-card results-container", shiny::HTML(html_ob)))
+  }
+
+  # Cache results content per results page to avoid duplicate execution on re-render
+  cache_key <- page$id %||% paste0("results_page_", current_page_idx %||% "unknown")
+  if (is.null(rv$results_page_content_cache) || !is.list(rv$results_page_content_cache)) {
+    rv$results_page_content_cache <- list()
+  }
+
+  allow_side_effects <- isTRUE(is_final_results_page) && !is.null(session)
+
+  # Use cached content if already computed for this page.
+  # For the final results page, also guard against repeating side effects.
+  if (!is.null(rv$results_page_content_cache[[cache_key]]) && (!allow_side_effects || isTRUE(rv$final_results_side_effects_done))) {
+    results_content <- rv$results_page_content_cache[[cache_key]]
+  } else if (is.function(results_processor)) {
+    # Use a real session only on the final results page.
+    # For intermediate results pages, use a lightweight session object to avoid persistence/upload side effects.
+    processor_session <- if (allow_side_effects) {
+      session
+    } else {
+      list(input = list(
+        hilfo_language_preference = rv$language,
+        study_language = rv$language,
+        language = rv$language
+      ))
+    }
+
+    # NA values are kept: they mark items that were not answered
+    responses <- rv$cat_result$responses
+    if (is.null(responses)) {
+      responses <- rv$responses
+      expected_items <- length(config$fixed_items)
+      if (length(responses) < expected_items) {
+        message("WARNING: Only ", length(responses), " responses collected, expected ", expected_items)
+        responses <- c(responses, rep(NA, expected_items - length(responses)))
+      }
+    }
+
+    if (is.null(rv$cat_result$responses) && length(responses) == 0) {
+      results_content <- shiny::HTML(labels$no_responses_available)
+    } else {
+      if (allow_side_effects && isTRUE(config$session_save)) preserve_session_data(force = TRUE)
+      results_content <- tryCatch({
+        .inrep_call_results_processor(results_processor, responses, rv, item_bank, config,
+                                      page = page, session = processor_session,
+                                      input = session$input)
+      }, error = function(e) {
+        message("Error in results processor: ", e$message)
+        shiny::div(
+          style = "padding: 20px; color: red;",
+          shiny::h2("Error generating report"),
+          shiny::p("An error occurred while generating your results."),
+          shiny::p("Error: ", conditionMessage(e))
+        )
+      })
+    }
+    rv$results_page_content_cache[[cache_key]] <- results_content
+    if (allow_side_effects) {
+      rv$final_results_side_effects_done <- TRUE
+    }
+  } else {
+    results_content <- shiny::HTML("<p>Assessment completed. Thank you!</p>")
+  }
+
   shiny::div(
     class = "assessment-card results-container",
     shiny::h3(page$title %||% "Results", class = "card-header"),
     results_content,
-    auto_close_ui
+    if (show_auto_close) .inrep_auto_close_ui(auto_close_seconds, labels$auto_close_title)
   )
 }
 
