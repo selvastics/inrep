@@ -1396,6 +1396,20 @@ render_custom_page <- function(page, config, rv, ui_labels, input = NULL) {
   length(answer) == 1 && tolower(trimws(as.character(answer))) %in% c("no", "n", "false", "0")
 }
 
+# Uploads the participant's results as JSON to the webdav_url of launch_study()
+.inrep_upload_results <- function(rv, config, session = NULL) {
+  webdav_url <- rv$webdav_url %||% config$webdav_url
+  if (!isTRUE(config$session_save) || is.null(webdav_url)) return(invisible(FALSE))
+  ok <- save_session_to_cloud(
+    rv, config, webdav_url,
+    rv$webdav_password %||% config$webdav_password,
+    session = session,
+    share_token = rv$webdav_share_token %||% config$webdav_share_token,
+    user = rv$webdav_user %||% config$webdav_user
+  )
+  invisible(isTRUE(ok))
+}
+
 # Saves and uploads the data of a participant who does not want a report. The
 # results_processor runs for its side effects (CSV file, upload). If it neither
 # wrote a results file nor reported an upload, the JSON file is uploaded.
@@ -1440,16 +1454,7 @@ render_custom_page <- function(page, config, rv, ui_labels, input = NULL) {
     file_written <- !identical(files_before, results_files())
   }
 
-  if (isTRUE(config$session_save) && !uploaded() && !file_written) {
-    save_session_to_cloud(
-      rv, config,
-      rv$webdav_url %||% config$webdav_url,
-      rv$webdav_password %||% config$webdav_password,
-      session = session,
-      share_token = rv$webdav_share_token %||% config$webdav_share_token,
-      user = rv$webdav_user %||% config$webdav_user
-    )
-  }
+  if (!uploaded() && !file_written) .inrep_upload_results(rv, config, session)
   invisible(NULL)
 }
 
@@ -1490,6 +1495,7 @@ render_custom_page <- function(page, config, rv, ui_labels, input = NULL) {
         rv$results_page_content_cache <- NULL
         rv$final_results_side_effects_done <- FALSE
         rv$no_results_side_effects_done <- FALSE
+        session$userData$upload_scheduled <- FALSE
       }
     }
   })
@@ -1586,6 +1592,21 @@ render_results_page <- function(page, config, rv, item_bank, ui_labels, auto_clo
     ))
   }
 
+  allow_side_effects <- isTRUE(is_final_results_page) && !is.null(session)
+
+  # With a webdav_url, the results are uploaded once the last results page is
+  # shown, unless the study has reported its own upload by then
+  if (allow_side_effects && !isTRUE(session$userData$upload_scheduled)) {
+    session$userData$upload_scheduled <- TRUE
+    session$onFlushed(function() {
+      shiny::isolate({
+        if (!isTRUE(rv$csv_uploaded) && !isTRUE(rv$data_uploaded_to_cloud)) {
+          .inrep_upload_results(rv, config)
+        }
+      })
+    }, once = TRUE)
+  }
+
   # Page-level override is allowed (e.g., multi-part results)
   results_processor <- .inrep_resolve_results_processor(page, config)
 
@@ -1622,8 +1643,6 @@ render_results_page <- function(page, config, rv, item_bank, ui_labels, auto_clo
   cache_key <- page$id %||% paste0("results_page_", current_page_idx %||% "unknown")
   cached_content <- shiny::isolate(as.list(rv$results_page_content_cache)[[cache_key]])
   side_effects_done <- shiny::isolate(isTRUE(rv$final_results_side_effects_done))
-
-  allow_side_effects <- isTRUE(is_final_results_page) && !is.null(session)
 
   # Use cached content if already computed for this page.
   # For the final results page, also guard against repeating side effects.
