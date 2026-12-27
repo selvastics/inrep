@@ -395,106 +395,18 @@ launch_study <- function(
     }
   }
   
-  # Records which optional packages are installed. Namespaces of the deferred
-  # packages are loaded through 'later' after the app has started.
-  safe_load_packages <- function(immediate = FALSE) {
-
-    # With immediate_ui = TRUE, all optional packages are reported as
-    # unavailable (no plots, no DT tables, no shinyWidgets buttons).
-    if (immediate_ui) {
-      return(list(
-        shiny = TRUE,
-        ggplot2 = FALSE,
-        DT = FALSE, 
-        dplyr = FALSE,
-        shinyWidgets = FALSE,
-        TAM = FALSE
-      ))
-    }
-    critical_packages <- c("shiny")
-    deferred_packages <- c("ggplot2", "DT", "dplyr", "shinyWidgets")
-    optional_packages <- if (isTRUE(config$adaptive)) "TAM" else character(0)
-    
-    all_packages <- c(critical_packages, deferred_packages, optional_packages)
-    loaded_packages <- as.list(setNames(rep(FALSE, length(all_packages)), all_packages))
-    
-    if (!immediate) {
-      for (pkg in critical_packages) {
-        if (!requireNamespace(pkg, quietly = TRUE)) {
-          stop(sprintf("Critical package '%s' is required", pkg))
-        }
-        loaded_packages[[pkg]] <- TRUE
-      }
-      
-      for (pkg in c(deferred_packages, optional_packages)) {
-        loaded_packages[[pkg]] <- requireNamespace(pkg, quietly = TRUE)
-      }
-      
-      if (has_later) {
-        package_loop <- NULL
-        tryCatch({
-          package_loop <- later::create_loop()
-        }, error = function(e) {
-          package_loop <<- later::global_loop()
-        })
-
-        later::later(function() {
-          for (pkg in optional_packages) {
-            tryCatch({
-              if (loaded_packages[[pkg]]) {
-                logger(sprintf("Package %s available", pkg), level = "DEBUG")
-              }
-            }, error = function(e) {
-              logger(sprintf("Optional package %s not available", pkg), level = "DEBUG")
-            })
-          }
-          later::run_now(timeoutSecs = 0, all = FALSE, loop = package_loop)
-        }, delay = 0, loop = package_loop)
-
-        later::later(function() {
-          for (pkg in deferred_packages) {
-            tryCatch({
-              if (loaded_packages[[pkg]]) {
-                loadNamespace(pkg)
-                logger(sprintf("Background loaded: %s", pkg), level = "DEBUG")
-              }
-            }, error = function(e) {
-              logger(sprintf("Could not load %s: %s", pkg, e$message), level = "DEBUG")
-            })
-          }
-          later::run_now(timeoutSecs = 0, all = TRUE, loop = package_loop)
-        }, delay = 0.001, loop = package_loop)
-
-        # The private loop only runs when run_now() is called on it.
-        later::later(function() {
-          later::run_now(timeoutSecs = 0, all = TRUE, loop = package_loop)
-        }, delay = 0)
-      }
-    } else {
-      for (pkg in c(critical_packages, optional_packages)) {
-        if (requireNamespace(pkg, quietly = TRUE)) {
-          if (!pkg %in% loadedNamespaces()) {
-            loadNamespace(pkg)
-          }
-          loaded_packages[[pkg]] <- TRUE
-        }
-      }
-    }
-    
-    return(loaded_packages)
-  }
-  
-  available_packages <- safe_load_packages(immediate = FALSE)
+  # Optional packages: loaded here when installed, so that the first page or
+  # response does not wait for them. With immediate_ui = TRUE they are reported
+  # as unavailable (no plots, no DT tables, no shinyWidgets buttons).
+  optional_packages <- c("ggplot2", "DT", "shinyWidgets", if (isTRUE(config$adaptive)) "TAM")
+  available_packages <- lapply(
+    stats::setNames(nm = optional_packages),
+    function(pkg) !isTRUE(immediate_ui) && requireNamespace(pkg, quietly = TRUE)
+  )
   
   # renderDT() when DT is installed, otherwise a text placeholder.
   safe_render_dt <- function(expr, ...) {
-    dt_available <- if (!is.null(available_packages) && is.list(available_packages)) {
-      isTRUE(available_packages[["DT"]])
-    } else {
-      requireNamespace("DT", quietly = TRUE)
-    }
-    
-    if (dt_available) {
+    if (available_packages$DT) {
       tryCatch({
         DT::renderDT(expr, ...)
       }, error = function(e) {
@@ -618,27 +530,6 @@ launch_study <- function(
         )
       })
       
-      backup_observer <- tryCatch({
-        if (exists("create_periodic_backup") && is.function(create_periodic_backup)) {
-          create_periodic_backup(backup_interval = 300)  # 5 minutes
-        } else {
-          NULL
-        }
-      }, error = function(e) {
-        logger(sprintf("Failed to create periodic backup: %s", e$message), level = "WARNING")
-        NULL
-      })
-      
-      if (session_save && exists("start_data_preservation_monitoring") && is.function(start_data_preservation_monitoring)) {
-        tryCatch({
-          start_data_preservation_monitoring()
-        }, error = function(e) {
-          logger(sprintf("Failed to start data preservation monitoring: %s", e$message), level = "WARNING")
-        })
-      } else if (session_save) {
-        logger("Session saving enabled (basic mode)", level = "INFO")
-      }
-      
       if (session_save && exists("log_session_event") && is.function(log_session_event)) {
         tryCatch({
           log_session_event(
@@ -687,11 +578,6 @@ launch_study <- function(
       )
     }
   }
-  
-  # DEFER model conversion - will be done in server after UI shows
-  .needs_conversion <- config$model %in% c("1PL", "2PL", "3PL") && 
-                       "ResponseCategories" %in% names(item_bank) && 
-                       !all(c("Option1", "Option2", "Option3", "Option4", "Answer") %in% names(item_bank))
   
   # Adjust max_items if necessary
   if (base::is.null(config$max_items) || config$max_items > base::nrow(item_bank)) {
@@ -2089,15 +1975,6 @@ launch_study <- function(
     # Own copy per participant: a language change must not reach the others
     config <- config
 
-    .packages_loaded <- FALSE
-
-    .load_packages_once <- function() {
-      if (!.packages_loaded) {
-        safe_load_packages(immediate = TRUE)
-        .packages_loaded <<- TRUE
-      }
-    }
-    
     # Per-session state ----
     # The flag lives in launch_study()'s environment, so this block runs only
     # for the first session; it also switches on the per-session
@@ -2111,17 +1988,8 @@ launch_study <- function(
 
     current_language <- shiny::reactiveVal(default_language)
     reactive_ui_labels <- shiny::reactiveVal(ui_labels)
-    heavy_computations_done <- shiny::reactiveVal(FALSE)
     
     output$study_ui <- shiny::renderUI({
-      # Load optional package namespaces after the first render
-      if (!.packages_loaded && has_later) {
-        later::later(function() {
-          .load_packages_once()
-          later::run_now(timeoutSecs = 0, all = TRUE)
-        }, delay = 0)
-      }
-
       shiny::div(
         id = "main-study-container",
         style = "min-height: 500px; width: 100%; max-width: 100%; margin: 0 auto; padding: 0; position: relative; overflow: hidden;",
@@ -2226,7 +2094,7 @@ launch_study <- function(
           hash_suffix <- substring(paste0(as.hexmode(sample(256, 4, replace = TRUE) - 1L), collapse = ""), 1, 8)
           unique_session_id <- paste0("SESS_", timestamp, "_", process_id, "_", hash_suffix)
           
-          session_config <<- list(
+          session_config <- list(
             session_id = unique_session_id,
             start_time = Sys.time(),
             max_time = max_session_time %||% 7200,
@@ -2250,30 +2118,6 @@ launch_study <- function(
                         session_config$session_id, session_config$max_time), level = "INFO")
         }
         
-        # Note: the assignments to item_bank below create a copy local to
-        # this callback, so they do not change the item bank the app uses.
-        if (exists(".needs_conversion") && .needs_conversion) {
-          logger("Converting GRM item bank for dichotomous model", level = "INFO")
-          
-          # Add b parameter if missing
-          if (!"b" %in% names(item_bank) && "b1" %in% names(item_bank)) {
-            item_bank$b <- item_bank$b1
-            logger("Using b1 as b parameter", level = "INFO")
-          }
-          
-          # Add dummy options for compatibility
-          if (!"Option1" %in% names(item_bank)) {
-            item_bank$Option1 <- "Option 1"
-            item_bank$Option2 <- "Option 2" 
-            item_bank$Option3 <- "Option 3"
-            item_bank$Option4 <- "Option 4"
-            item_bank$Answer <- "Option 1"
-            logger("Added dummy options for dichotomous model compatibility", level = "INFO")
-          }
-        }
-        
-        session$userData$heavy_init_complete <- TRUE
-        heavy_computations_done(TRUE)
         logger("Session initialization complete", level = "DEBUG")
 
         later::run_now(timeoutSecs = 0, all = TRUE)
@@ -3568,7 +3412,7 @@ launch_study <- function(
                         results_content <- base::c(results_content, base::list(
                           shiny::div(class = "results-section",
                                      shiny::h4(ui_labels$items_administered, class = "results-title"),
-                                     if (!is.null(available_packages) && isTRUE(available_packages[["DT"]])) DT::DTOutput("item_table") else shiny::verbatimTextOutput("item_table")
+                                     if (available_packages$DT) DT::DTOutput("item_table") else shiny::verbatimTextOutput("item_table")
                           )
                         ))
                       }
@@ -3741,7 +3585,7 @@ launch_study <- function(
       # Robust plotting with multiple fallbacks
       tryCatch({
         # Try ggplot2 first
-        if (!is.null(available_packages) && isTRUE(available_packages[["ggplot2"]]) && requireNamespace("ggplot2", quietly = TRUE)) {
+        if (available_packages$ggplot2) {
           p <- ggplot2::ggplot(data, ggplot2::aes(x = Item, y = Theta)) +
             ggplot2::geom_line(color = theme_colors$primary, linewidth = 1) +
             ggplot2::geom_ribbon(ggplot2::aes(ymin = Theta - SE, ymax = Theta + SE), alpha = 0.2, fill = theme_colors$primary) +
@@ -3777,7 +3621,7 @@ launch_study <- function(
     output$domain_plot <- shiny::renderPlot({
       pr <- config$participant_report %||% list()
       if (!isTRUE(pr$show_domain_breakdown) || !("domain" %in% base::names(item_bank))) return(NULL)
-      if (is.null(available_packages) || !isTRUE(available_packages[["ggplot2"]]) || !requireNamespace("ggplot2", quietly = TRUE)) return(NULL)
+      if (!available_packages$ggplot2) return(NULL)
       
       if (base::length(rv$cat_result$administered) < 1) return(NULL)
       used <- rv$cat_result$administered
@@ -3794,7 +3638,7 @@ launch_study <- function(
     output$difficulty_trend <- shiny::renderPlot({
       pr <- config$participant_report %||% list()
       if (!isTRUE(pr$show_item_difficulty_trend) || !("b" %in% base::names(item_bank))) return(NULL)
-      if (is.null(available_packages) || !isTRUE(available_packages[["ggplot2"]]) || !requireNamespace("ggplot2", quietly = TRUE)) return(NULL)
+      if (!available_packages$ggplot2) return(NULL)
       
       if (base::length(rv$cat_result$administered) < 2) return(NULL)
       used <- rv$cat_result$administered
@@ -5123,29 +4967,11 @@ launch_study <- function(
     
     # "Continue" button of the "error" stage page
     shiny::observeEvent(input$retry_continue, {
-      if (session_save && exists("attempt_error_recovery") && is.function(attempt_error_recovery)) {
-        tryCatch({
-          recovery_result <- attempt_error_recovery()
-          if (isTRUE(recovery_result$success)) {
-            # There is no "test" stage; "assessment" is the item stage
-            rv$stage <- recovery_result$stage %||% "assessment"
-            rv$error_message <- NULL
-            logger("Error recovery successful, continuing assessment", level = "INFO")
-          } else {
-            rv$error_message <- "Recovery failed. Please restart the assessment."
-            logger("Error recovery failed", level = "ERROR")
-          }
-        }, error = function(e) {
-          rv$error_message <- "Recovery attempt failed. Please restart the assessment."
-          logger(sprintf("Recovery attempt error: %s", e$message), level = "ERROR")
-        })
-      } else {
-        rv$stage <- "assessment"
-        rv$error_message <- NULL
-        logger("Fallback error recovery - returning to assessment", level = "INFO")
+      rv$stage <- "assessment"
+      rv$error_message <- NULL
+      logger("Returning to the assessment after an error", level = "INFO")
 
-        scroll_to_top_enhanced()
-      }
+      scroll_to_top_enhanced()
     })
     
     # Checked when rv$stage or rv$submission_in_progress changes (not on a
