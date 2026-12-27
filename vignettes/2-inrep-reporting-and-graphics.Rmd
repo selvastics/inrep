@@ -416,7 +416,7 @@ A normal curve with the participant's score marked and the area to its left shad
 
 ```{r p3_normcurve_fn}
 svg_norm_curve <- function(score, norm_mean, norm_sd,
-                           label       = "Reference population",
+                           label       = "Reference sample",
                            color       = "#4A90D9",
                            shade_color = "rgba(74,144,217,0.20)",
                            max_response = 5,
@@ -505,7 +505,7 @@ cat('<div style="border:2px solid #8E44AD;border-radius:6px;margin:20px 0;overfl
 cat('<div style="background:#8E44AD;color:white;padding:6px 16px;font-size:12px;font-weight:bold;">PARTICIPANT VIEW: SVG norm curve (Extraversion)</div>')
 norm_E <- norm_pop$Extraversion
 show_html(svg_norm_curve(scores$Extraversion, mean(norm_E), sd(norm_E),
-                   label = "Reference population (N = 300)"))
+                   label = "Simulated reference sample (N = 300)"))
 cat('</div>')
 ```
 
@@ -788,7 +788,7 @@ make_live_processor <- function(data_folder = NULL, norm_fallback = norm_pop) {
     note <- if (!is.null(prior) && nrow(prior) >= 10)
       paste0("Compared to ", nrow(ref), " participants who completed this study before you")
     else
-      paste0("Compared to a reference population (N = ", nrow(ref), ")")
+      paste0("Compared to a reference sample (N = ", nrow(ref), ")")
 
     # build the table as in Part 3, with pcts as an additional column
     shiny::HTML(paste0("<p>", note, "</p>"))
@@ -996,7 +996,7 @@ study_config$results_processor <- function(responses, item_bank,
       "color:#2c3e50;margin:24px 0 4px;'>Scores &amp; Comparison</h3>",
       "<p style='text-align:center;font-family:system-ui,sans-serif;",
       "font-size:.85em;color:#9ca3af;margin:0 0 8px;'>",
-      "Compared to a reference population of 300 participants</p>",
+      "Compared to a simulated reference sample (N = 300)</p>",
       "<div style='border:1px solid #e5e7eb;border-radius:8px;overflow:hidden;",
       "max-width:700px;margin:0 auto;'>",
       "<table style='width:100%;border-collapse:collapse;'>",
@@ -1010,7 +1010,7 @@ study_config$results_processor <- function(responses, item_bank,
       "<div style='padding:8px 14px;background:#f9fafb;border-top:1px solid #e5e7eb;",
       "font-size:0.75rem;color:#9ca3af;font-family:system-ui;'><em>",
       "M = Mean. SD = Standard deviation. Scale: 1-5. ",
-      "Pct. = percentile relative to reference population (N = 300).",
+      "Pct. = percentile relative to the simulated reference sample.",
       "</em></div></div>"
     )
 
@@ -1030,7 +1030,7 @@ study_config$results_processor <- function(responses, item_bank,
           score        = sc[top_dim],
           norm_mean    = mean(ref_vec, na.rm = TRUE),
           norm_sd      = sd(ref_vec,   na.rm = TRUE),
-          label        = paste0("Reference population (N = 300)"),
+          label        = "Simulated reference sample (N = 300)",
           color        = "#8E44AD",
           shade_color  = "rgba(142,68,173,0.18)"
         )

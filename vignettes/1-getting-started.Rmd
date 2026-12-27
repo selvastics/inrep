@@ -58,7 +58,7 @@ Parts 1 to 3 build each piece in isolation. Part 4 introduces multilingual suppo
 
 The item bank is a plain R data frame with one row per question. inrep ships several example banks, for instance:
 
-- **`bfi_items`**: 30 Big Five style personality items on a 5-point scale, with simulated GRM parameters.
+- **`bfi_items`**: 30 Big Five style personality items on a 5-point scale, with invented GRM parameters.
 - **`math_items`**: 40 placeholder mathematics items (no real item text) with five response categories and simulated GRM parameters.
 
 ## 1.1 Looking at the built-in bank
@@ -111,17 +111,19 @@ my_items <- data.frame(
 )
 ```
 
-For a two-category item, use `ResponseCategories = "0,1"`. With `scale_type = "likert"` the two categories are labelled No and Yes. For a multiple-choice item, put the answer texts in `Option1`, `Option2`, ... and use `scale_type = "options"` on the page (Part 2). inrep stores the position of the chosen option; scoring against your key happens in the analysis or in a `results_processor` (Vignette 2). Here we get a six-row item bank with two domains.
+For a yes/no item, use `ResponseCategories = "0,1"`. With `scale_type = "likert"` the two categories are labelled No and Yes. For a multiple-choice item, put the answer texts in `Option1`, `Option2`, ... and use `scale_type = "options"` on the page (Part 2). inrep stores the position of the chosen option; scoring against your key happens in the analysis or in a `results_processor` (Vignette 2). Here we get a six-row item bank with two domains; `key` is our own column for the scoring.
 
 ```{r custom_binary}
 knowledge_items <- data.frame(
   id       = paste0("Q", 1:6),
   Question = c(
-    "What is 15 + 27?",  "What is 7 x 9?",
-    "Solve: 2x + 3 = 11", "What is sqrt(144)?",
-    "What is 25% of 200?", "What is 2^3?"
+    "What is 15 + 27?", "What is 7 x 9?", "What is 25% of 200?",
+    "Solve: 2x + 3 = 11", "Solve: x / 2 = 6", "If y = 2x + 1, what is y for x = 3?"
   ),
-  ResponseCategories = "0,1",
+  Option1 = c("32", "56", "25", "3", "3", "6"),
+  Option2 = c("42", "63", "50", "4", "8", "7"),
+  Option3 = c("52", "72", "75", "7", "12", "8"),
+  key     = c(2, 2, 2, 2, 3, 2),      # position of the correct option
   domain = rep(c("Arithmetic", "Algebra"), each = 3),
   stringsAsFactors = FALSE
 )
