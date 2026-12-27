@@ -2007,7 +2007,7 @@ launch_study <- function(
         id = "main-study-container",
         style = "min-height: 500px; width: 100%; max-width: 100%; margin: 0 auto; padding: 0; position: relative; overflow: hidden;",
         shiny::uiOutput("page_content"),
-        # Scroll to the top whenever Shiny updates an output
+        # Scroll to the top when a new page arrives
         shiny::tags$script(shiny::HTML("
           function forceScrollToTop() {
             try {
@@ -2025,9 +2025,12 @@ launch_study <- function(
           // Execute scroll on page load
           document.addEventListener('DOMContentLoaded', forceScrollToTop);
           
-          // Execute scroll when Shiny updates content
+          // Not for other outputs: the message about missing answers appears
+          // next to the buttons, where the participant is
           $(document).on('shiny:value', function(event) {
-            setTimeout(forceScrollToTop, 10);
+            if (event.name === 'page_content' || event.name === 'study_ui') {
+              setTimeout(forceScrollToTop, 10);
+            }
           });
 
           // Click guard for Next, Back and Submit. One click is taken; further
