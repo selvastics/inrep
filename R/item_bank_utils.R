@@ -13,7 +13,7 @@
 #' printed: missing values, discriminations of 0 or below, unordered GRM
 #' thresholds, a guessing parameter outside 0 to 1, a number of thresholds that
 #' does not fit \code{ResponseCategories}, and GRM categories that are not
-#' coded 1, 2, 3, ...
+#' coded 1, 2, 3, ... or 0, 1, 2, ...
 #'
 #' @param item_bank Data frame containing item bank
 #' @param model IRT model ("GRM", "2PL", "1PL", "3PL")

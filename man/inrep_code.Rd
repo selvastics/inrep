@@ -32,9 +32,9 @@ Character string containing the generated R script, invisibly if
 \description{
 Writes an R script that contains the given \code{launch_study()} call,
 \code{library()} calls, and the deparsed source of a fixed list of inrep
-functions. \code{launch_study()} calls many internal helpers that are not
-in that list, so the script runs only when inrep is installed and attached;
-it is not independent of the package.
+functions. The functions can be edited in the script. Everything they need
+beyond that list is taken from the installed inrep package, so inrep must
+be installed where the script runs.
 }
 \details{
 With \code{console_ready = TRUE} the script instead contains

@@ -33,7 +33,7 @@ Questionable parameter values do not make the bank invalid, but a message is
 printed: missing values, discriminations of 0 or below, unordered GRM
 thresholds, a guessing parameter outside 0 to 1, a number of thresholds that
 does not fit \code{ResponseCategories}, and GRM categories that are not
-coded 1, 2, 3, ...
+coded 1, 2, 3, ... or 0, 1, 2, ...
 }
 \examples{
 \dontrun{

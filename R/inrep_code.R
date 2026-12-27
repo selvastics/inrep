@@ -291,6 +291,8 @@ generate_complete_script <- function(user_code, auto_run, console_ready = FALSE,
     "threshold_columns",
     "response_category_count",
     "grid_weights",
+    "graded_responses",
+    "coded_from_zero",
     "parameter_notes",
     "adaptive_setting_notes",
     

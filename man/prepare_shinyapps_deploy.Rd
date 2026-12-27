@@ -36,7 +36,7 @@ with \code{rsconnect::deployApp()}.
 The function creates a minimal deployment folder containing:
 \itemize{
   \item \code{app.R}, which \code{source()}s the copied study script and
-returns the app from its last call, \code{launch_study()}
+    returns the app from its last call, \code{launch_study()}
   \item A copy of the original study script
   \item A \code{.rscignore} to exclude unnecessary files
 }

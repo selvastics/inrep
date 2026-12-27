@@ -6,6 +6,7 @@
 #'
 #' @name enhanced_features
 #' @keywords internal
+NULL
 
 # Configuration checks ----
 

@@ -289,7 +289,6 @@ study_config <- create_study_config(
   name                = "Adaptive Extraversion",
   model               = "GRM",
   adaptive            = TRUE,
-  fast_item_selection = FALSE,     # use criteria as specified
   criteria            = "MI",
   adaptive_start      = 1,
   theta_prior         = c(0, sqrt(mod_E$variance[1])),

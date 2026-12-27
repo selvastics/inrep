@@ -17,9 +17,12 @@
 #'   color of the progress indicator, the PDF button and the ability plot.
 #'   Other entries are ignored; use \code{custom_css} or a theme to change
 #'   other colors and fonts.
-#' @param webdav_url Where inrep stores each participant's session file
-#'   (JSON) on a WebDAV server, or \code{NULL} for local storage only. Any
-#'   WebDAV server works; the accepted forms are:
+#' @param webdav_url Where inrep stores each participant's results (one JSON
+#'   file) on a WebDAV server, or \code{NULL} for local storage only. The file
+#'   is sent when the results are reached. In a \code{custom_page_flow} a
+#'   study that uploads its own data can set \code{rv$csv_uploaded <- TRUE} or
+#'   \code{rv$data_uploaded_to_cloud <- TRUE}; the JSON file is then not sent.
+#'   Any WebDAV server works; the accepted forms are:
 #'   \itemize{
 #'     \item a Nextcloud/ownCloud share link as shown in the browser, e.g.
 #'       \code{"https://cloud.example.org/index.php/s/AbCdEf123"};
@@ -174,16 +177,16 @@
 #' copied to \code{a} and \code{b}). In a non-adaptive study no parameter
 #' columns are checked.
 #'
-#' In an adaptive study \code{\link{validate_item_bank}} checks that these
-#' columns exist (it does not check values, ranges or threshold order):
+#' An adaptive study needs these columns. \code{\link{validate_item_bank}}
+#' checks that they exist and prints a message about implausible values:
 #' \describe{
 #'   \item{1PL}{\code{b} (difficulty) and optionally \code{a}, the common slope
 #'     of the calibration (1 if the column is missing).}
 #'   \item{2PL}{\code{a} (discrimination) and \code{b}.}
 #'   \item{3PL}{\code{a} and \code{b}. A column \code{c} (lower
 #'     asymptote) is used when present; otherwise \code{c = 0}.}
-#'   \item{GRM}{\code{a} and thresholds \code{b1} to \code{b4}, which should
-#'     be in increasing order.}
+#'   \item{GRM}{\code{a} and the thresholds \code{b1}, \code{b2}, ... in
+#'     increasing order, one fewer than the number of response categories.}
 #' }
 #' For dichotomous models the response options are taken from
 #' \code{Option1} to \code{Option4} and the keyed option from \code{Answer}.
