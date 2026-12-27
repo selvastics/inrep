@@ -124,9 +124,8 @@ validate_item_bank <- function(item_bank, model = "GRM", adaptive = TRUE) {
         return(list(is_valid = FALSE, messages = "1PL model requires 'b' column"))
       }
     }
-    # For 1PL, discrimination parameter should be 1 or missing (will be set to 1)
-    if (!"a" %in% names(item_bank)) {
-      message("Note: 1PL model typically uses a=1 for all items. Consider adding 'a' column or the system will set a=1 automatically.")
+    if (!any(c("a", "discrimination") %in% names(item_bank))) {
+      message("Note: the item bank has no slope column 'a', so a = 1 is used. If the calibration estimated a common slope, add it as column 'a'.")
     }
   }
 
@@ -175,6 +174,11 @@ parameter_notes <- function(item_bank, model) {
   is_number <- function(x) is.numeric(x) || is.logical(x)
   if (!is.null(a) && !is_number(a)) return("The discrimination column is not numeric.")
   if (!is.null(a)) add(!is.na(a) & a <= 0, "have a discrimination of 0 or below")
+  if (model == "1PL" && !is.null(a) && any(!is.na(a))) {
+    add(!is.na(a) & abs(a - stats::median(a, na.rm = TRUE)) > 1e-6, paste(
+      "have a slope that differs from the others; the 1PL assumes one common slope,",
+      "so use model = \"2PL\" or give all items the same a"))
+  }
 
   if (model == "GRM") {
     b <- as.matrix(item_bank[threshold_columns(item_bank)])

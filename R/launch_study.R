@@ -177,7 +177,8 @@
 #' In an adaptive study \code{\link{validate_item_bank}} checks that these
 #' columns exist (it does not check values, ranges or threshold order):
 #' \describe{
-#'   \item{1PL}{\code{b} (difficulty). \code{a} is set to 1 for all items.}
+#'   \item{1PL}{\code{b} (difficulty) and optionally \code{a}, the common slope
+#'     of the calibration (1 if the column is missing).}
 #'   \item{2PL}{\code{a} (discrimination) and \code{b}.}
 #'   \item{3PL}{\code{a} and \code{b}. A column \code{c} (lower
 #'     asymptote) is used when present; otherwise \code{c = 0}.}
@@ -598,7 +599,10 @@ launch_study <- function(
     custom_css = custom_css
   )
   
-  if (config$model == "1PL") item_bank$a <- base::rep(1, base::nrow(item_bank))
+  # 1PL: the common slope of the bank is kept, without one it is 1
+  if (config$model == "1PL" && !"a" %in% base::names(item_bank)) {
+    item_bank$a <- base::rep(1, base::nrow(item_bank))
+  }
   
   # Base layout CSS using the theme's CSS variables
   enhanced_css <- paste0(theme_css, "
