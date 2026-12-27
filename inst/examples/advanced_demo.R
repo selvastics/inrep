@@ -19,17 +19,6 @@ advanced_psychological_items <- data.frame(
     "Using automated testing tools like testthat makes me feel less competent as a developer."  # REVERSE
   ),
   
-  explanation = c(
-    "Self-efficacy in testing correlates with higher code quality and fewer errors.",
-    "High cognitive load can hinder efficient integration of testing tools.",
-    "Intuitive reports enable targeted improvements in test coverage.",
-    "Effective testing mitigates anxiety about introducing bugs.",
-    "Motivation to test regularly enhances code reliability.",
-    "Clear documentation is critical for effective tool use.",
-    "Satisfaction with feedback influences tool adoption and testing frequency.",
-    "Perceived competence affects willingness to adopt testing practices."
-  ),
-  
   reverse_coded = c(FALSE, TRUE, FALSE, FALSE, FALSE, TRUE, FALSE, TRUE),
   
   construct = c(
@@ -170,7 +159,7 @@ create_testing_report <- function(responses, item_bank, demographics = NULL, ses
 
       '<div style="margin-top: 30px;">',
       '<h2 style="color: #2E8B57;">Thank you for participating!</h2>',
-      '<p>Your responses have been recorded. Scores range from 1 (low) to 5 (high); 3 is the midpoint of the scale.</p>',
+      '<p>Scores range from 1 (low) to 5 (high); 3 is the midpoint of the scale.</p>',
       '</div>',
 
       '</div>'

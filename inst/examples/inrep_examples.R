@@ -178,13 +178,12 @@ launch_study(config, math_knowledge_items)
 
 # Example 4: Hildesheim theme and demographic questions ----
 config <- create_study_config(
-  name = "Big Five Personality Assessment",
+  name = "Hildesheim Theme",
   model = "GRM",
   max_items = 20,
   min_items = 10,
   criteria = "MI",
   theme = "Hildesheim",
-  estimation_method = "EAP",
   results_processor = create_simple_report
 )
 
@@ -230,7 +229,6 @@ config <- create_study_config(
   min_items = 8,
   criteria = "MI",
   theme = "Dyslexia-Friendly",
-  estimation_method = "EAP",
   results_processor = create_simple_report
 )
 

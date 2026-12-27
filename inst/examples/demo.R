@@ -14,14 +14,6 @@ r_testing_items <- data.frame(
     "I feel motivated to incorporate regular testing into my R package development process.",
     "The documentation for testthat is clear and supports my testing needs."
   ),
-  explanation = c(
-    "Confidence in testing skills can enhance code quality and reduce development errors.",
-    "Ease of use in testing workflows impacts developer productivity and adoption.",
-    "Clear coverage reports enable targeted improvements in test coverage.",
-    "Effective testing can alleviate concerns about introducing bugs in production.",
-    "Motivation to test regularly correlates with higher code reliability and quality.",
-    "Clear documentation is critical for effective use of testing tools."
-  ),
   # GRM parameters: placeholders, not used in a fixed-form study
   a = rep(1.5, 6),
   b1 = rep(-2, 6),
