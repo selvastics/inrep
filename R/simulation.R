@@ -52,7 +52,9 @@
 #'     Both arm sub-lists contain: \code{item_seq}, \code{responses},
 #'     \code{theta_traj}, \code{se_traj}, \code{info_traj} (Fisher information
 #'     of each administered item at the true ability), \code{final_theta},
-#'     \code{final_se}.}
+#'     \code{final_se}. If the configuration leaves fewer than \code{cat_k}
+#'     items for selection, the remaining entries are \code{NA}, the final
+#'     values are those after the last item, and a warning is given.}
 #'   \item{\code{summary}}{Data frame with RMSE and bias of the final EAP
 #'     estimates, mean final posterior SD, mean information per item at the
 #'     true ability, and (if the random arm is run) the percentage gains of the
@@ -147,36 +149,30 @@ run_simulation <- function(config,
     true_thetas <- as.numeric(true_theta_dist)
   }
 
-  # Same column aliases as select_next_item()
+  # The returned item bank has the columns a and b
   if (!"a" %in% names(item_bank) && "discrimination" %in% names(item_bank)) item_bank$a <- item_bank$discrimination
   if (!"b" %in% names(item_bank) && "difficulty" %in% names(item_bank)) item_bank$b <- item_bank$difficulty
-  has_c <- "c" %in% names(item_bank)
 
-  b_cols <- grep("^b[0-9]+$", names(item_bank), value = TRUE)
-  model_upper <- toupper(config$model %||% "2PL")
+  config$model <- toupper(config$model)
+  par <- item_parameters(item_bank, seq_len(pool_size), config$model)
+  has_difficulty <- if (config$model == "GRM") length(threshold_columns(item_bank)) > 0 else
+    "b" %in% names(item_bank)
+  if (!has_difficulty)
+    stop(sprintf("item_bank has no %s for the %s model.",
+                 if (config$model == "GRM") "thresholds b1, b2, ..." else "column b", config$model))
 
-  # Internal response simulators ----
-  sim_grm <- function(theta, row) {
-    a      <- row$a
-    b      <- as.numeric(row[, b_cols, drop = TRUE])
-    n_cat  <- length(b) + 1L
-    P_star <- c(1, 1 / (1 + exp(-a * (theta - b))), 0)
-    P_cat  <- pmax(P_star[-length(P_star)] - P_star[-1L], 1e-10)
-    sample.int(n_cat, 1L, prob = P_cat / sum(P_cat))
-  }
-
-  sim_binary <- function(theta, row) {
-    a <- if ("a" %in% names(row) && !is.na(row$a)) row$a else 1
-    b <- row$b
-    c_par <- if (has_c && !is.na(row$c)) row$c else 0
-    p <- c_par + (1 - c_par) / (1 + exp(-a * (theta - b)))
+  # Response of a person with ability theta to item i. The parameters are the
+  # ones used for scoring, including defaults for missing values.
+  sim_response <- function(theta, i) {
+    b <- par$b[[i]]
+    if (config$model == "GRM") {
+      P_star <- c(1, 1 / (1 + exp(-par$a[i] * (theta - b))), 0)
+      P_cat  <- pmax(P_star[-length(P_star)] - P_star[-1L], 1e-10)
+      return(sample.int(length(P_cat), 1L, prob = P_cat / sum(P_cat)))
+    }
+    p <- par$c[i] + (1 - par$c[i]) / (1 + exp(-par$a[i] * (theta - b)))
     sample.int(2L, 1L, prob = c(1 - p, p)) - 1L
   }
-
-  sim_response <- if (model_upper == "GRM" && length(b_cols) > 0)
-    function(theta, row) sim_grm(theta, row)
-  else
-    function(theta, row) sim_binary(theta, row)
 
   # Item selection, messages suppressed ----
   safe_select <- function(rv_s) {
@@ -202,6 +198,7 @@ run_simulation <- function(config,
   }
 
   participants <- vector("list", n_sim)
+  n_short <- 0L
 
   for (sim_i in seq_len(n_sim)) {
     if (progress && sim_i %% 10L == 0L) cat("."); if (progress && sim_i %% 100L == 0L) cat(sim_i)
@@ -210,21 +207,19 @@ run_simulation <- function(config,
 
     # Adaptive arm ----
     rv_a         <- fresh_rv()
-    item_seq_a   <- integer(cat_k)
-    resp_seq_a   <- integer(cat_k)
-    theta_traj_a <- numeric(cat_k)
-    se_traj_a    <- numeric(cat_k)
-    info_traj_a  <- numeric(cat_k)
+    item_seq_a   <- rep(NA_integer_, cat_k)
+    resp_seq_a   <- rep(NA_integer_, cat_k)
+    theta_traj_a <- rep(NA_real_, cat_k)
+    se_traj_a    <- rep(NA_real_, cat_k)
+    info_traj_a  <- rep(NA_real_, cat_k)
 
     for (step in seq_len(cat_k)) {
       ni <- safe_select(rv_a)
       if (is.null(ni)) break
 
-      info_traj_a[step] <- tryCatch(
-        compute_item_info_single(true_th, ni, item_bank, config),
-        error = function(e) NA_real_)
+      info_traj_a[step] <- item_information(true_th, par, ni, config$model)
 
-      resp <- sim_response(true_th, item_bank[ni, , drop = FALSE])
+      resp <- sim_response(true_th, ni)
 
       rv_a$administered <- c(rv_a$administered, ni)
       rv_a$responses    <- c(rv_a$responses,    resp)
@@ -239,6 +234,17 @@ run_simulation <- function(config,
       se_traj_a[step]    <- est$se
     }
 
+    n_given <- length(rv_a$administered)
+    if (n_given == 0L) {
+      reason <- NULL
+      withCallingHandlers(select_next_item(rv_a, item_bank, config), message = function(m) {
+        reason <<- conditionMessage(m)
+        invokeRestart("muffleMessage")
+      })
+      stop("select_next_item() selected no item: ", trimws(reason %||% "unknown reason"))
+    }
+    n_short <- n_short + (n_given < cat_k)
+
     p <- list(
       id         = sim_i,
       true_theta = true_th,
@@ -248,8 +254,8 @@ run_simulation <- function(config,
         theta_traj  = theta_traj_a,
         se_traj     = se_traj_a,
         info_traj   = info_traj_a,
-        final_theta = theta_traj_a[cat_k],
-        final_se    = se_traj_a[cat_k]
+        final_theta = rv_a$current_ability,
+        final_se    = rv_a$current_se
       )
     )
 
@@ -264,7 +270,7 @@ run_simulation <- function(config,
 
       for (k in seq_len(cat_k)) {
         ni_m  <- item_seq_m[k]
-        resp_m <- sim_response(true_th, item_bank[ni_m, , drop = FALSE])
+        resp_m <- sim_response(true_th, ni_m)
 
         rv_m$administered <- c(rv_m$administered, ni_m)
         rv_m$responses    <- c(rv_m$responses,    resp_m)
@@ -276,9 +282,7 @@ run_simulation <- function(config,
         resp_seq_m[k]   <- resp_m
         theta_traj_m[k] <- est_m$theta
         se_traj_m[k]    <- est_m$se
-        info_traj_m[k]  <- tryCatch(
-          compute_item_info_single(true_th, ni_m, item_bank, config),
-          error = function(e) NA_real_)
+        info_traj_m[k]  <- item_information(true_th, par, ni_m, config$model)
       }
 
       p$mcar <- list(
@@ -296,6 +300,11 @@ run_simulation <- function(config,
   }
 
   if (progress) cat("\n")
+
+  if (n_short > 0L)
+    warning(sprintf(
+      "%d of %d simulated persons got fewer than cat_k = %d items in the adaptive arm because no further item was available for selection. The two arms do not have the same length.",
+      n_short, n_sim, cat_k), call. = FALSE)
 
   # Population summary ----
   fin_theta_a <- vapply(participants, function(p) p$adaptive$final_theta, numeric(1L))
@@ -450,7 +459,6 @@ launch_study_sim <- function(sim_object,
   arm       <- p[[condition]]
   item_bank <- sim_object$item_bank
   config    <- sim_object$config
-  cat_k     <- sim_object$cat_k
   n_sim     <- sim_object$n_sim
   true_th   <- p$true_theta
 
@@ -460,6 +468,7 @@ launch_study_sim <- function(sim_object,
   se_traj     <- arm$se_traj
   info_traj   <- arm$info_traj
   has_info    <- !is.null(info_traj) && any(!is.na(info_traj))
+  cat_k       <- sum(!is.na(item_seq) & item_seq > 0)
 
   show_mcar <- show_comparison && sim_object$include_mcar && condition == "adaptive"
   mcar_arm  <- if (show_mcar) p$mcar else NULL
@@ -753,14 +762,14 @@ body  { font-family: 'Segoe UI', Arial, sans-serif; background: #f4f6f9; margin:
       ylim <- range(c(theta_traj, true_th,
                       if (!is.null(mcar_arm)) mcar_arm$theta_traj else numeric(0)),
                     na.rm = TRUE) + c(-0.3, 0.3)
-      plot(seq_len(cat_k), theta_traj,
+      plot(seq_len(cat_k), theta_traj[seq_len(cat_k)],
            type = "b", pch = 19, col = col_a, lwd = 2.2,
            xlab = "Item", ylab = expression(hat(theta)),
            main = sprintf("Ability: participant #%d", id),
            ylim = ylim, bty = "l", las = 1, cex.axis = .82)
       graphics::abline(h = true_th, lty = 2, col = "#A23B72", lwd = 1.6)
       if (show_mcar && !is.null(mcar_arm))
-        graphics::lines(seq_len(cat_k), mcar_arm$theta_traj,
+        graphics::lines(seq_along(mcar_arm$theta_traj), mcar_arm$theta_traj,
               col = col_m, lwd = 1.5, lty = 3)
       lgd <- c(expression(hat(theta) ~ "adaptive"), "True \u03b8")
       lcl <- c(col_a, "#A23B72")
@@ -776,13 +785,13 @@ body  { font-family: 'Segoe UI', Arial, sans-serif; background: #f4f6f9; margin:
       ylim_se <- c(0, max(c(se_traj,
                              if (!is.null(mcar_arm)) mcar_arm$se_traj else numeric(0)),
                           na.rm = TRUE) + 0.06)
-      plot(seq_len(cat_k), se_traj,
+      plot(seq_len(cat_k), se_traj[seq_len(cat_k)],
            type = "b", pch = 19, col = col_a, lwd = 2.2,
            xlab = "Item", ylab = "SE",
            main = "Standard error",
            ylim = ylim_se, bty = "l", las = 1, cex.axis = .82)
       if (show_mcar && !is.null(mcar_arm))
-        graphics::lines(seq_len(cat_k), mcar_arm$se_traj,
+        graphics::lines(seq_along(mcar_arm$se_traj), mcar_arm$se_traj,
               col = col_m, lwd = 1.5, lty = 3)
       if (is.numeric(config$min_SEM))
         graphics::abline(h = config$min_SEM, lty = 3, col = "grey50", lwd = 1.2)
