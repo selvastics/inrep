@@ -2295,54 +2295,33 @@ launch_study <- function(
           # Last-chance: fill any still-empty demo fields from Shiny input
           if (!is.null(config$demographics)) {
             for (dem_name in config$demographics) {
-              v <- rv$demo_data[[dem_name]]
-              if (is.null(v) || (length(v) == 1 && (is.na(v) || trimws(as.character(v)) == ""))) {
-                fallback <- tryCatch(input[[paste0("demo_", dem_name)]], error = function(e) NULL)
-                if (!is.null(fallback) && nchar(trimws(as.character(fallback))) > 0) {
-                  rv$demo_data[[dem_name]] <- trimws(as.character(fallback))
-                  cat("CSV FALLBACK: Recovered demo field", dem_name, "from input\n")
-                }
+              fallback <- trimws(as.character(input[[paste0("demo_", dem_name)]]))
+              if (!.inrep_has_answer(rv$demo_data[[dem_name]]) && .inrep_has_answer(fallback)) {
+                rv$demo_data[[dem_name]] <- fallback
+                cat("CSV FALLBACK: Recovered demo field", dem_name, "from input\n")
               }
             }
           }
           for (name in names(rv$demo_data)) {
-            csv_data[[name]] <- rv$demo_data[[name]]
+            value <- rv$demo_data[[name]]
+            # Several ticks (checkbox) go into one cell
+            if (length(value) > 1) value <- paste(value, collapse = ";")
+            if (length(value) == 1) csv_data[[name]] <- value
           }
         }
         
-        # Add responses using item bank column names if available
-        if (!is.null(rv$responses)) {
-          # Try to get proper item names from item bank
-          if (!is.null(item_bank) && nrow(item_bank) > 0) {
-            # Check for common ID columns in item banks
-            id_column <- NULL
-            if ("id" %in% names(item_bank)) id_column <- "id"
-            else if ("ID" %in% names(item_bank)) id_column <- "ID"
-            else if ("item_id" %in% names(item_bank)) id_column <- "item_id"
-            else if ("Item" %in% names(item_bank)) id_column <- "Item"
-            
-            if (!is.null(id_column)) {
-              # Use item bank IDs
-              for (i in seq_along(rv$responses)) {
-                if (i <= nrow(item_bank)) {
-                  col_name <- item_bank[[id_column]][i]
-                  csv_data[[col_name]] <- rv$responses[i]
-                } else {
-                  csv_data[[paste0("item_", i)]] <- rv$responses[i]
-                }
-              }
-            } else {
-              # No ID column found, use generic names
-              for (i in seq_along(rv$responses)) {
-                csv_data[[paste0("item_", i)]] <- rv$responses[i]
-              }
-            }
+        # Add responses under the item ids (item_1, item_2, ... without an id
+        # column). The page flow keeps one response per item bank row, the
+        # built-in flow keeps them in the order administered.
+        if (length(rv$responses) > 0) {
+          id_column <- intersect(c("id", "ID", "item_id", "Item"), names(item_bank))
+          item_names <- if (length(id_column) > 0) {
+            as.character(item_bank[[id_column[1]]])
           } else {
-            # No item bank, use generic names
-            for (i in seq_along(rv$responses)) {
-              csv_data[[paste0("item_", i)]] <- rv$responses[i]
-            }
+            paste0("item_", seq_len(nrow(item_bank)))
           }
+          rows <- if (is.null(config$custom_page_flow)) rv$administered else seq_along(rv$responses)
+          csv_data[item_names[rows]] <- as.list(rv$responses)
         }
         
         # Add ability estimates if available (for adaptive tests)
