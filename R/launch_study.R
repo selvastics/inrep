@@ -2086,6 +2086,9 @@ launch_study <- function(
   )
   
   server <- function(input, output, session) {
+    # Own copy per participant: a language change must not reach the others
+    config <- config
+
     .packages_loaded <- FALSE
 
     .load_packages_once <- function() {
