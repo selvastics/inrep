@@ -372,7 +372,7 @@ fast_select_next_item <- function(rv, item_bank, config, max_compute = 15) {
     return(min(available))
   }
 
-  adaptive_start <- config$adaptive_start %||% config$min_items %||% 5
+  adaptive_start <- config$adaptive_start %||% 1
   if (item_number < adaptive_start) {
     # sample(x, 1) draws from 1:x when x is a single number; sample.int() avoids this
     item <- available[sample.int(length(available), 1L)]

@@ -14,9 +14,9 @@
 #' dichotomous models: 0/1). After each response the ability is estimated with
 #' \code{\link{estimate_ability}} (EAP with the bank parameters as fixed), and
 #' the adaptive arm selects items with \code{\link{select_next_item}}, i.e. by
-#' \code{config$criteria}, not by \code{\link{fast_select_next_item}}. The
-#' first \code{config$adaptive_start - 1} items of the adaptive arm are drawn
-#' at random, as in a live study. Because the same item parameters generate and
+#' \code{config$criteria}, not by \code{\link{fast_select_next_item}}. With
+#' \code{config$adaptive_start} above 1, the items before that position are drawn
+#' at random in the adaptive arm, as in a live study. Because the same item parameters generate and
 #' score the data, the results show precision under a correctly specified model
 #' with known parameters.
 #'

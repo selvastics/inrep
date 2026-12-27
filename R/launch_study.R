@@ -117,9 +117,9 @@
 #' deviation), and the next item is chosen by
 #' \code{\link{select_next_item}} according to \code{config$criteria}, or by
 #' \code{\link{fast_select_next_item}} with
-#' \code{config$fast_item_selection = TRUE}. Items before position
-#' \code{config$adaptive_start} (default: \code{min_items}) are drawn at
-#' random. The test stops when
+#' \code{config$fast_item_selection = TRUE}. By default this
+#' starts with the first item; with a larger \code{config$adaptive_start} the
+#' items before that position are drawn at random. The test stops when
 #' \code{min_items} have been given and either \code{max_items} is reached or
 #' the SE falls to \code{min_SEM}, unless
 #' \code{config$stopping_rule} is supplied. Supported models are 1PL, 2PL,
@@ -588,7 +588,7 @@ launch_study <- function(
   
   # Add default values for missing config parameters
   if (base::is.null(config$adaptive_start)) {
-    config$adaptive_start <- config$min_items %||% 3
+    config$adaptive_start <- 1
     logger(base::sprintf("Setting default adaptive_start: %d", config$adaptive_start))
   }
 

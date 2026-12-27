@@ -68,9 +68,11 @@
 #'   the score must be the category number 1, 2, .... The default scoring takes
 #'   the answers from \code{ResponseCategories}, which may start at 1 or at 0.
 #' @param adaptive_start Integer item number at which adaptive (Fisher-information)
-#'   selection begins. Items before it are selected at random. Defaults to
-#'   \code{min_items} (5 by default, so items 1 to 4 are random). Set to 1 for
-#'   adaptive selection from the first item.
+#'   selection begins. Items before it are selected at random. The default 1
+#'   selects every item adaptively; with \code{criteria = "MI"} or \code{"MEI"}
+#'   all participants then start with the same item, the most informative one at
+#'   the prior mean. A larger value, such as 3, varies the first items at the
+#'   cost of a slightly longer test.
 #' @param fixed_items Integer vector of item indices administered first, in this
 #'   order, or \code{NULL} for no fixed items.
 #' @param adaptive Logical indicating whether to use adaptive item selection based on 
@@ -348,7 +350,7 @@ create_study_config <- function(
     stopping_rule = NULL,
     input_types = NULL,
     scoring_fun = NULL,
-    adaptive_start = NULL,
+    adaptive_start = 1,
     fixed_items = NULL,
     adaptive = TRUE,
     item_groups = NULL,
@@ -606,7 +608,7 @@ create_study_config <- function(
     
     # Items before adaptive_start are drawn at random
     if (is.null(adaptive_start)) {
-      adaptive_start <- min_items %||% 3
+      adaptive_start <- 1
     }
     
     if (isTRUE(adaptive)) {
