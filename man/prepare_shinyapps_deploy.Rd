@@ -35,10 +35,12 @@ with \code{rsconnect::deployApp()}.
 \details{
 The function creates a minimal deployment folder containing:
 \itemize{
-  \item \code{app.R}, which \code{source()}s the copied study script
+  \item \code{app.R}, which \code{source()}s the copied study script and
+returns the app from its last call, \code{launch_study()}
   \item A copy of the original study script
   \item A \code{.rscignore} to exclude unnecessary files
 }
+Files that the script reads, such as an item bank as CSV, are not copied.
 
 For shinyapps.io to install \code{inrep} automatically, the GitHub repository
 (\url{https://github.com/selvastics/inrep}) must be public.

@@ -16,7 +16,8 @@ read_study_data(study_key = NULL, dir = NULL)
 }
 \value{
 A data frame with one row per participant, ordered by
-  \code{start}. Columns missing in some files (for example after a change
+  \code{start}. Columns that hold only numbers are numeric; codes such as
+\code{"0042"} stay text. Columns missing in some files (for example after a change
   of the item bank) are filled with \code{NA}.
 }
 \description{
@@ -34,7 +35,10 @@ Each file has one row with these columns:
   \item{\code{items_shown}}{The \code{id}s of the items shown, separated by
     \code{";"}, in the order they were shown. In a booklet design this
     identifies the booklet and the item positions.}
-  \item{demographics}{One column per entry of \code{config$demographics}.}
+  \item{demographics}{One column per entry of \code{config$demographics}.
+Text entered next to "Other" (\code{allow_other_text}) follows in
+\code{<name>_other}. If an entry has the name of another column, e.g. of an item, its column
+starts with \code{demo_}.}
   \item{\code{theta}, \code{se}}{Only in adaptive mode: the final estimate
     with the fixed item parameters.}
   \item{items}{One column per item of the bank, named by \code{id}, in bank
