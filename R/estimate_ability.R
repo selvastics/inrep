@@ -37,7 +37,10 @@
 #' for 2PL, \code{a = 1.5} for GRM, \code{c = 0.15} for 3PL, \code{b = 0},
 #' evenly spaced GRM thresholds). These values are arbitrary and only keep the
 #' computation running; a bank with missing parameters should be completed
-#' before use. For 1PL, a column \code{a} is used if present, so it should be
+#' before use. In a GRM bank with items of different length, \code{NA} in the
+#' last threshold columns is not a missing parameter if
+#' \code{ResponseCategories} lists the item's categories: an item with
+#' \code{"1,2,3,4"} uses \code{b1} to \code{b3}. For 1PL, a column \code{a} is used if present, so it should be
 #' constant across items.
 #'
 #' @export
@@ -187,7 +190,11 @@ item_parameters <- function(item_bank, items, model) {
     b_cols <- threshold_columns(item_bank)
     thresholds <- vapply(b_cols, column, numeric(n))
     dim(thresholds) <- c(n, length(b_cols))
-    b <- lapply(seq_len(n), function(j) fill_thresholds(thresholds[j, ]))
+    n_cat <- response_category_count(item_bank, items)
+    b <- lapply(seq_len(n), function(j) {
+      own <- own_thresholds(thresholds[j, ], n_cat[j])
+      fill_thresholds(own)
+    })
     return(list(a = a, b = b, c = rep(0, n)))
   }
   
@@ -199,6 +206,24 @@ item_parameters <- function(item_bank, items, model) {
     c_par[is.na(c_par)] <- 0.15
   }
   list(a = a, b = b, c = c_par)
+}
+
+# Number of categories listed in ResponseCategories, NA if there is none
+response_category_count <- function(item_bank, items = seq_len(nrow(item_bank))) {
+  categories <- item_bank[["ResponseCategories"]]
+  if (is.null(categories)) return(rep(NA_integer_, length(items)))
+  n_cat <- lengths(strsplit(as.character(categories[items]), ","))
+  n_cat[n_cat < 2L] <- NA_integer_
+  n_cat
+}
+
+# In a bank with items of different length, an item with K categories has
+# b1, ..., b(K-1) and NA in the remaining columns. These NAs are not missing
+# parameters, so the columns are dropped for this item.
+own_thresholds <- function(b, n_cat) {
+  if (is.na(n_cat) || n_cat > length(b)) return(b)
+  own <- seq_along(b) < n_cat
+  if (!anyNA(b[own]) && all(is.na(b[!own]))) b[own] else b
 }
 
 # Threshold columns b1, b2, ... in numeric order, whatever their order in the bank
