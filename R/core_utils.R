@@ -485,44 +485,36 @@ save_session_to_cloud <- function(rv, config, webdav_url = NULL, password = NULL
     return(FALSE)
   }
 
-  # Store filename for notification messages
-  upload_filename <- NULL
-  
-  temp_file <- NULL
   tryCatch({
-    # Ensure all data is properly structured as lists to avoid jsonlite warnings
-    session_data <- list(
+    # Lists throughout, to avoid jsonlite warnings about named vectors
+    as_plain_list <- function(x) if (is.null(x)) list() else as.list(x)
+    session_data <- shiny::isolate(list(
       study_key = config$study_key %||% "unknown_study",
-      timestamp = as.character(Sys.time()),
-      cat_result = if (is.null(rv$cat_result)) list() else as.list(rv$cat_result),
-      demographics = if (is.null(rv$demo_data)) list() else as.list(rv$demo_data),
-      response_times = if (is.null(rv$response_times)) list() else as.list(rv$response_times),
-      theta_history = if (is.null(rv$theta_history)) list() else as.list(rv$theta_history),
-      se_history = if (is.null(rv$se_history)) list() else as.list(rv$se_history)
-    )
-    
-    # Create JSON data
+      timestamp = format(Sys.time(), "%Y-%m-%d %H:%M:%S"),
+      cat_result = as_plain_list(rv$cat_result),
+      demographics = as_plain_list(rv$demo_data),
+      response_times = as_plain_list(rv$response_times),
+      theta_history = as_plain_list(rv$theta_history),
+      se_history = as_plain_list(rv$se_history)
+    ))
     json_data <- jsonlite::toJSON(session_data, auto_unbox = TRUE, pretty = TRUE)
-    
-    # Create filename with timestamp
+
+    # <study key>_<date>_<time>.json. Participants who finish in the same
+    # second get _2, _3, ... so that no upload replaces another one.
     safe_study_key <- gsub("[^A-Za-z0-9_-]+", "_", config$study_key %||% "session")
-    filename <- sprintf("%s_%s.json", safe_study_key, format(Sys.time(), "%Y%m%d_%H%M%S"))
-    temp_file <- file.path(tempdir(), filename)
-    on.exit({
-      if (!is.null(temp_file) && file.exists(temp_file)) {
-        try(file.remove(temp_file), silent = TRUE)
-      }
-    }, add = TRUE)
-    
-    # Write to temp file as UTF-8
-    con <- file(temp_file, open = "w", encoding = "UTF-8")
-    writeLines(json_data, con)
-    close(con)
-    
+    base_name <- sprintf("%s_%s", safe_study_key, format(Sys.time(), "%Y%m%d_%H%M%S"))
+    filename <- paste0(base_name, ".json")
+    i <- 1
+    while (filename %in% .inrep_env$upload_names) {
+      i <- i + 1
+      filename <- paste0(base_name, "_", i, ".json")
+    }
+    .inrep_env$upload_names <- c(.inrep_env$upload_names, filename)
+
     # All URL handling (share links, public share endpoints, plain WebDAV
     # folders, several hosts) lives in webdav_upload().
     ok <- webdav_upload(
-      content = readBin(temp_file, "raw", file.info(temp_file)$size),
+      content = paste0(json_data, "\n"),
       filename = filename,
       url = webdav_url,
       password = password,
@@ -530,7 +522,6 @@ save_session_to_cloud <- function(rv, config, webdav_url = NULL, password = NULL
       user = user,
       content_type = "application/json; charset=utf-8"
     )
-    upload_filename <- filename
 
     if (isTRUE(ok)) {
       notify_user(
