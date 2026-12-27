@@ -2693,11 +2693,7 @@ launch_study <- function(
     "instructions"
   } else {
     # Skip demographics if not provided
-    if (!is.null(config$demographics) && length(config$demographics) > 0) {
-      "demographics"
-    } else {
-      "items"
-    }
+    if (length(config$demographics) > 0) "demographics" else "assessment"
   }
   rv$current_page <- 1
   rv$total_pages <- if (!is.null(config$custom_page_flow)) length(config$custom_page_flow) else 1
@@ -2727,6 +2723,30 @@ launch_study <- function(
   rv$submission_lock_time <- NULL
   rv$last_submission_time <- NULL
   rv$initialized <- TRUE
+
+  # First item of the built-in assessment, and start of its response timer.
+  # Without the timer the first response could not be stored.
+  start_assessment <- function() {
+    if (config$adaptive) {
+      temp_rv <- list(
+        administered = base::integer(0),
+        responses = base::numeric(0),
+        current_ability = config$theta_prior[1] %||% 0,
+        current_se = config$theta_prior[2] %||% 1
+      )
+      rv$current_item <- if (isTRUE(config$fast_item_selection)) {
+        inrep::fast_select_next_item(temp_rv, item_bank, config)
+      } else {
+        inrep::select_next_item(temp_rv, item_bank, config)
+      }
+    } else {
+      rv$current_item <- if (base::is.null(config$fixed_items)) 1 else config$fixed_items[1]
+    }
+    rv$start_time <- base::Sys.time()
+    logger(sprintf("Starting with item %s (adaptive: %s)", rv$current_item, config$adaptive))
+  }
+  # Without introduction and demographics the first item is shown right away
+  shiny::isolate(if (rv$stage == "assessment") start_assessment())
 
   # Session restoration. Note: an existing session_file was deleted above,
   # so in practice nothing is restored here.
@@ -4731,7 +4751,9 @@ launch_study <- function(
       # Custom or standard flow navigation
       if (!is.null(config$custom_study_flow) && config$enable_custom_navigation) {
         # Custom flow: get next stage from configuration
-        next_stage <- config$custom_study_flow$page_sequence[2] %||% "assessment"
+        page_sequence <- config$custom_study_flow$page_sequence
+        next_stage <- page_sequence[match("demographics", page_sequence) + 1]
+        if (length(next_stage) == 0 || is.na(next_stage)) next_stage <- "assessment"
         rv$stage <- next_stage
         logger(sprintf("Custom flow: proceeding to %s stage", next_stage))
       } else {
@@ -4740,36 +4762,7 @@ launch_study <- function(
         logger("Standard flow: proceeding to assessment stage after demographics")
       }
       
-      # Initialize first item for assessment
-      if (!config$adaptive) {
-        # For non-adaptive mode, start with first item
-        if (!base::is.null(config$fixed_items)) {
-          rv$current_item <- config$fixed_items[1]
-        } else {
-          rv$current_item <- 1
-        }
-        logger(sprintf("Non-adaptive mode: Starting with item %s", rv$current_item))
-      } else {
-        # For adaptive mode, select first item
-        temp_rv <- list(
-          administered = base::integer(0),
-          responses = base::numeric(0),
-          current_ability = config$theta_prior[1] %||% 0,
-          current_se = config$theta_prior[2] %||% 1
-        )
-        first_item <- if (isTRUE(config$fast_item_selection)) {
-          inrep::fast_select_next_item(temp_rv, item_bank, config)
-        } else {
-          inrep::select_next_item(temp_rv, item_bank, config)
-        }
-        rv$current_item <- first_item
-        logger(sprintf("Adaptive mode: Starting with item %s", first_item))
-      }
-      # Start the response timer for the first item. Without this, a study that
-      # starts on the demographics page (show_introduction = FALSE) had
-      # rv$start_time = NULL, the response time computation failed and the
-      # response was not stored.
-      rv$start_time <- base::Sys.time()
+      start_assessment()
     })
 
     shiny::observeEvent(input$begin_test, {
@@ -4791,114 +4784,12 @@ launch_study <- function(
       }
       
       # After introduction, go to demographics if provided, otherwise start assessment
-      rv$stage <- if (!is.null(config$demographics) && length(config$demographics) > 0) {
-        "demographics"
-      } else {
-        "assessment"
-      }
-      rv$start_time <- base::Sys.time()
+      rv$stage <- if (length(config$demographics) > 0) "demographics" else "assessment"
       
       # Scroll to top of page when transitioning
       scroll_to_top_enhanced()
       
-      # Initialize item selection for assessment stage
-      if (!config$adaptive) {
-        # For non-adaptive mode, start with first item
-        if (!base::is.null(config$fixed_items)) {
-          rv$current_item <- config$fixed_items[1]
-        } else {
-          rv$current_item <- 1
-        }
-        logger(sprintf("Non-adaptive mode: Starting with item %s", rv$current_item))
-      } else {
-        # For adaptive mode, select first item
-        # Initialize rv with minimal required values for first item selection
-        temp_rv <- list(
-          administered = base::integer(0),
-          responses = base::numeric(0),
-          current_ability = config$theta_prior[1] %||% 0,
-          current_se = config$theta_prior[2] %||% 1
-        )
-        first_item <- if (isTRUE(config$fast_item_selection)) {
-          inrep::fast_select_next_item(temp_rv, item_bank, config)
-        } else {
-          inrep::select_next_item(temp_rv, item_bank, config)
-        }
-        rv$current_item <- first_item
-        logger(sprintf("Adaptive mode: Starting with item %s", first_item))
-      }
-    })
-    
-    # Button "proceed_from_custom_instructions" (R/ui_components.R). Note:
-    # page_content has no "custom_instructions" or "items" stage, so the
-    # stages set here can render an empty page.
-    shiny::observeEvent(input$proceed_from_custom_instructions, {
-      if (!is.null(config$custom_study_flow) && config$enable_custom_navigation) {
-        # Get next stage from custom flow configuration
-        current_index <- which(config$custom_study_flow$page_sequence == "custom_instructions")
-        if (length(current_index) > 0 && current_index < length(config$custom_study_flow$page_sequence)) {
-          next_stage <- config$custom_study_flow$page_sequence[current_index + 1]
-          rv$stage <- next_stage
-          logger(sprintf("Custom flow: proceeding from instructions to %s stage", next_stage))
-        } else {
-          # Fallback to standard flow - skip demographics if not provided
-          rv$stage <- if (!is.null(config$demographics) && length(config$demographics) > 0) {
-            "demographics"
-          } else {
-            "items"
-          }
-          logger(sprintf("Custom flow: fallback to %s stage", rv$stage))
-        }
-      } else {
-        # Standard flow - skip demographics if not provided
-        rv$stage <- if (!is.null(config$demographics) && length(config$demographics) > 0) {
-          "demographics"
-        } else {
-          "items"
-        }
-        logger(sprintf("Standard flow: proceeding to %s stage", rv$stage))
-      }
-      
-
-      
-      logger("Attempting to select next item...")
-      logger(sprintf("rv$current_ability: %s", rv$current_ability))
-      logger(sprintf("config$adaptive: %s", config$adaptive))
-      logger(sprintf("config$model: %s", config$model))
-      logger(sprintf("Item bank columns: %s", paste(names(item_bank), collapse = ", ")))
-      
-      rv$current_item <- if (isTRUE(config$fast_item_selection)) {
-        inrep::fast_select_next_item(rv, item_bank, config)
-      } else {
-        inrep::select_next_item(rv, item_bank, config)
-      }
-      if (!is.null(config$admin_dashboard_hook) && is.function(config$admin_dashboard_hook)) {
-        base::tryCatch({
-          config$admin_dashboard_hook(list(
-            participant_id = study_key %||% config$study_key %||% "unknown",
-            progress = (length(rv$administered) / (config$max_items %||% max(1, nrow(item_bank)))) * 100,
-            theta = rv$current_ability,
-            se = rv$current_se,
-            items_administered = rv$administered,
-            responses = rv$responses
-          ))
-        }, error = function(e) {
-          logger(base::sprintf("admin_dashboard_hook failed: %s", e$message), level = "WARNING")
-        })
-      }
-      
-      logger(sprintf("Item selection result: %s", rv$current_item))
-      
-      if (is.null(rv$current_item)) {
-        logger("Item selection returned NULL; using the first item not yet administered", level = "ERROR")
-        available_items <- setdiff(seq_len(nrow(item_bank)), rv$administered)
-        if (length(available_items) > 0) {
-          rv$current_item <- available_items[1]
-          logger(sprintf("Fallback: selected item %d", rv$current_item))
-        }
-      }
-      
-      logger("Beginning assessment")
+      start_assessment()
     })
     
     # Response submission in the built-in assessment ----
