@@ -2574,8 +2574,11 @@ launch_study <- function(
     }
   }, error = function(e) {})
   
-  unique_session_id <- paste0("USER_", format(Sys.time(), "%Y%m%d_%H%M%S_%OS3"), "_",
-                              paste0(sample(c(letters, LETTERS, 0:9), 12, replace = TRUE), collapse = ""))
+  new_participant_id <- function() {
+    paste0("USER_", format(Sys.time(), "%Y%m%d_%H%M%S_%OS3"), "_",
+           paste0(sample(c(letters, LETTERS, 0:9), 12, replace = TRUE), collapse = ""))
+  }
+  unique_session_id <- new_participant_id()
 
   rv$session_isolation_enforced <- TRUE
   rv$session_start_time <- Sys.time()
@@ -2806,12 +2809,12 @@ launch_study <- function(
     invisible(preserved)
   }
   
-  # Participant data file (save_data), written once when the results are
-  # reached: rv$cat_result is set by both the page flow and the built-in flow.
+  # Participant data file (save_data), written when the results are reached:
+  # rv$cat_result is set by both the page flow and the built-in flow. Going
+  # back, changing an answer and submitting again replaces the same file.
   if (!isFALSE(save_data) && !is.null(save_data)) {
     participant_dir <- if (is.character(save_data)) save_data else .inrep_participant_dir(effective_study_key)
     shiny::observeEvent(rv$cat_result, {
-      if (isTRUE(session$userData$data_file_written)) return()
       file <- tryCatch(
         .inrep_write_participant_file(rv, item_bank, config, participant_dir,
                                       study_key = effective_study_key,
@@ -2820,10 +2823,7 @@ launch_study <- function(
           logger(sprintf("Participant data file could not be written: %s", e$message), level = "ERROR")
           NULL
         })
-      if (!is.null(file)) {
-        session$userData$data_file_written <- TRUE
-        logger(sprintf("Participant data written to %s", file), level = "INFO")
-      }
+      if (!is.null(file)) logger(sprintf("Participant data written to %s", file), level = "INFO")
     }, ignoreNULL = TRUE)
   }
 
@@ -5289,13 +5289,14 @@ launch_study <- function(
         })
       }
       
-      # Back to demographics, or to "items" without demographics. Note:
-      # page_content has no "items" stage, so the latter shows an empty page.
-      rv$stage = if (!is.null(config$demographics) && length(config$demographics) > 0) {
-        "demographics"
-      } else {
-        "items"
-      }
+      # A restart counts as a new participant: own id and start time, so that the
+      # data file of the first run is kept
+      rv$unique_session_id <- new_participant_id()
+      rv$session_start_time <- Sys.time()
+      session$userData$items_shown <- NULL
+      
+      # Back to demographics, or to the first item without demographics
+      rv$stage <- if (length(config$demographics) > 0) "demographics" else "assessment"
       rv$current_ability <- config$theta_prior[1]
       rv$current_se <- config$theta_prior[2]
       
@@ -5313,6 +5314,7 @@ launch_study <- function(
       rv$item_info_cache = base::list()
       rv$session_start <- base::Sys.time()
       rv$session_active <- TRUE
+      if (rv$stage == "assessment") start_assessment()
       
       if (session_save && exists("log_session_event") && is.function(log_session_event)) {
         tryCatch({
