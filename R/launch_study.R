@@ -554,7 +554,7 @@ launch_study <- function(
         })
       }
       
-      logger(sprintf("Session initialized: %s (max time: %d seconds)", 
+      logger(sprintf("Session initialized: %s (max time: %.0f seconds)", 
                      session_config$session_id, session_config$max_time), level = "INFO")
   
   # Normalize common alternative column names before validation
@@ -2137,7 +2137,7 @@ launch_study <- function(
           session$userData$logging_data$session_start <- Sys.time()
           session$userData$logging_data$current_page_start <- Sys.time()
           
-          logger(sprintf("Session initialized: %s (max time: %d seconds)", 
+          logger(sprintf("Session initialized: %s (max time: %.0f seconds)", 
                         session_config$session_id, session_config$max_time), level = "INFO")
         }
         
