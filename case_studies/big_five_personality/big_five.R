@@ -13,54 +13,32 @@ suppressPackageStartupMessages({
 })
 
 # WebDAV storage ----
-
-# Convert public share URL to WebDAV format
-# Public share: https://sync.academiccloud.de/index.php/s/TOKEN
-# WebDAV endpoint: https://sync.academiccloud.de/public.php/webdav/
-# ADAPT THIS FOR YOUR OWN STUDY: the WebDAV address and credentials below are
-# this case study's own storage (academiccloud). Replace them with your
-# storage - any WebDAV server works, see ?inrep::webdav_upload - and read the
-# password from an environment variable instead of writing it here.
+#
+# ADAPT THIS FOR YOUR OWN STUDY: replace WEBDAV_URL with your storage. Any
+# WebDAV server works, see ?inrep::webdav_upload. The credentials are read from
+# environment variables and never belong in this file. Set them once in
+# ~/.Renviron (usethis::edit_r_environ() opens it) and restart R:
+#   BIGFIVE_WEBDAV_SHARE_TOKEN=...   the part after /s/ in the share link
+#   BIGFIVE_WEBDAV_PASSWORD=...      the password of the share
 WEBDAV_URL <- "https://sync.academiccloud.de/public.php/webdav/"
-WEBDAV_PASSWORD <- "REMOVED"
+WEBDAV_SHARE_TOKEN <- Sys.getenv("BIGFIVE_WEBDAV_SHARE_TOKEN")
+WEBDAV_PASSWORD <- Sys.getenv("BIGFIVE_WEBDAV_PASSWORD")
+UPLOAD <- nzchar(WEBDAV_SHARE_TOKEN) && nzchar(WEBDAV_PASSWORD)
+
+if (!UPLOAD) {
+  message("[Big Five] BIGFIVE_WEBDAV_SHARE_TOKEN and BIGFIVE_WEBDAV_PASSWORD are not both set: ",
+          "NOTHING WILL BE UPLOADED. The data are saved only on this computer, in the folder ",
+          file.path(getwd(), "study_data"), ".")
+}
 
 # Upload one participant row as CSV to the WebDAV folder
 save_to_cloud <- function(data, session_id = NULL, study_name = "BigFive") {
-  tryCatch({
-    if (is.null(session_id)) {
-      session_id <- paste0("BF_", format(Sys.time(), "%Y%m%d_%H%M%S"))
-    }
-    
-    filename <- paste0(study_name, "_", session_id, ".csv")
-    cat("\n=== UPLOADING TO CLOUD ===\n")
-    cat("Session ID:", session_id, "\n")
-    cat("Filename:", filename, "\n")
-    
-    # Create CSV in memory
-    temp_file <- tempfile(fileext = ".csv")
-    write.csv(data, temp_file, row.names = FALSE, fileEncoding = "UTF-8")
-    
-    # Upload using httr::PUT
-    response <- httr::PUT(
-      url = paste0(WEBDAV_URL, filename),
-      body = httr::upload_file(temp_file),
-      httr::authenticate("public", WEBDAV_PASSWORD, type = "basic"),
-      httr::content_type("text/csv")
-    )
-    
-    unlink(temp_file)
-    
-    if (httr::status_code(response) %in% c(200, 201, 204)) {
-      cat("Upload successful (status", httr::status_code(response), ")\n")
-      return(TRUE)
-    } else {
-      cat("Upload failed (status", httr::status_code(response), ")\n")
-      return(FALSE)
-    }
-  }, error = function(e) {
-    cat("Upload error:", e$message, "\n")
-    return(FALSE)
-  })
+  if (!UPLOAD) return(invisible(FALSE))
+  if (is.null(session_id)) {
+    session_id <- paste0("BF_", format(Sys.time(), "%Y%m%d_%H%M%S"))
+  }
+  webdav_upload(data, paste0(study_name, "_", session_id, ".csv"), url = WEBDAV_URL,
+                password = WEBDAV_PASSWORD, share_token = WEBDAV_SHARE_TOKEN)
 }
 
 # Item bank ----
@@ -576,7 +554,9 @@ study_config <- create_study_config(
 launch_study(
   config = study_config,
   item_bank = bfi_items,
-  webdav_url = WEBDAV_URL,
-  password = WEBDAV_PASSWORD,
+  save_data = TRUE,   # one CSV file per participant in study_data/
+  webdav_url = if (UPLOAD) WEBDAV_URL,
+  password = if (UPLOAD) WEBDAV_PASSWORD,
+  webdav_share_token = if (UPLOAD) WEBDAV_SHARE_TOKEN,
   save_format = "csv"
 )

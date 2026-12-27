@@ -20,13 +20,22 @@ if (!requireNamespace("inrep", quietly = TRUE)) {
   library(inrep)
 
 # WebDAV storage ----
-# ADAPT THIS FOR YOUR OWN STUDY: the WebDAV address and credentials below are
-# this case study's own storage (academiccloud). Replace them with your
-# storage - any WebDAV server works, see ?inrep::webdav_upload - and read the
-# password from an environment variable instead of writing it here.
+# ADAPT THIS FOR YOUR OWN STUDY: replace WEBDAV_URL with your storage. Any
+# WebDAV server works, see ?inrep::webdav_upload. The credentials are read from
+# environment variables and never belong in this file. Set them once in
+# ~/.Renviron (usethis::edit_r_environ() opens it) and restart R:
+#   PROGANX_WEBDAV_SHARE_TOKEN=...   the part after /s/ in the share link
+#   PROGANX_WEBDAV_PASSWORD=...      the password of the share
 WEBDAV_URL <- "https://sync.academiccloud.de/public.php/webdav/"
-WEBDAV_PASSWORD <- "REMOVED"
-WEBDAV_SHARE_TOKEN <- "REMOVED"
+WEBDAV_SHARE_TOKEN <- Sys.getenv("PROGANX_WEBDAV_SHARE_TOKEN")
+WEBDAV_PASSWORD <- Sys.getenv("PROGANX_WEBDAV_PASSWORD")
+UPLOAD <- nzchar(WEBDAV_SHARE_TOKEN) && nzchar(WEBDAV_PASSWORD)
+
+if (!UPLOAD) {
+    message("[Programming anxiety] PROGANX_WEBDAV_SHARE_TOKEN and PROGANX_WEBDAV_PASSWORD are not both set: ",
+            "NOTHING WILL BE UPLOADED. The data are saved only on this computer, in the folder ",
+            file.path(getwd(), "study_data"), ".")
+}
 
 # Item bank ----
 # Part 1: 23 situation items (STARS anxiety part)
@@ -1191,8 +1200,9 @@ study_config <- create_study_config(
 launch_study(
     config = study_config,
     item_bank = programming_anxiety_items,
-    webdav_url = WEBDAV_URL,
-    password = WEBDAV_PASSWORD,
-    webdav_share_token = WEBDAV_SHARE_TOKEN,
+    save_data = TRUE,   # one CSV file per participant in study_data/
+    webdav_url = if (UPLOAD) WEBDAV_URL,
+    password = if (UPLOAD) WEBDAV_PASSWORD,
+    webdav_share_token = if (UPLOAD) WEBDAV_SHARE_TOKEN,
     save_format = "csv"
 )
