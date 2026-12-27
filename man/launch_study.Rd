@@ -183,11 +183,11 @@ After each response, ability is estimated by \code{\link{estimate_ability}}
 (expected a posteriori estimate on a grid with the normal prior
 \code{config$theta_prior}; the reported SE is the posterior standard
 deviation), and the next item is chosen by
-\code{\link{fast_select_next_item}} (maximum Fisher information, the
-default) or \code{\link{select_next_item}} when
-\code{config$fast_item_selection = FALSE}. Items before position
-\code{config$adaptive_start} (default: \code{min_items}) are drawn at
-random. The test stops when
+\code{\link{select_next_item}} according to \code{config$criteria}, or by
+\code{\link{fast_select_next_item}} with
+\code{config$fast_item_selection = TRUE}. By default this
+starts with the first item; with a larger \code{config$adaptive_start} the
+items before that position are drawn at random. The test stops when
 \code{min_items} have been given and either \code{max_items} is reached or
 the SE falls to \code{min_SEM}, unless
 \code{config$stopping_rule} is supplied. Supported models are 1PL, 2PL,
@@ -250,7 +250,8 @@ columns are checked.
 In an adaptive study \code{\link{validate_item_bank}} checks that these
 columns exist (it does not check values, ranges or threshold order):
 \describe{
-  \item{1PL}{\code{b} (difficulty). \code{a} is set to 1 for all items.}
+  \item{1PL}{\code{b} (difficulty) and optionally \code{a}, the common slope
+    of the calibration (1 if the column is missing).}
   \item{2PL}{\code{a} (discrimination) and \code{b}.}
   \item{3PL}{\code{a} and \code{b}. A column \code{c} (lower
     asymptote) is used when present; otherwise \code{c = 0}.}

@@ -41,7 +41,10 @@ deviation (Bock & Mislevy, 1982). The same computation is used whatever
 
 Response coding: dichotomous models expect 0/1. The GRM expects categories
 \code{1, ..., K + 1} for \code{K} thresholds \code{b1 < ... < bK}
-(Samejima, 1969). Responses that are \code{NA}, outside this range or
+(Samejima, 1969). In a live study, answers to items with
+\code{ResponseCategories = "0,1,2,..."} are recoded to this before scoring
+(the data keep the answers as given); when calling this function yourself, add 1 to
+such answers. Responses that are \code{NA}, outside this range or
 without an item in the bank are skipped. The logistic metric is used without the scaling constant 1.7.
 
 Missing parameters are filled with fixed defaults (for example \code{a = 1.2}
@@ -51,8 +54,8 @@ computation running; a bank with missing parameters should be completed
 before use. In a GRM bank with items of different length, \code{NA} in the
 last threshold columns is not a missing parameter if
 \code{ResponseCategories} lists the item's categories: an item with
-\code{"1,2,3,4"} uses \code{b1} to \code{b3}. For 1PL, a column \code{a} is used if present, so it should be
-constant across items.
+\code{"1,2,3,4"} uses \code{b1} to \code{b3}. For 1PL, a column \code{a} is used if present (the common
+slope of the calibration), so it should be constant across items; without it the slope is 1.
 }
 \examples{
 \dontrun{

@@ -19,7 +19,7 @@ create_study_config(
   stopping_rule = NULL,
   input_types = NULL,
   scoring_fun = NULL,
-  adaptive_start = NULL,
+  adaptive_start = 1,
   fixed_items = NULL,
   adaptive = TRUE,
   item_groups = NULL,
@@ -36,7 +36,7 @@ create_study_config(
   report_formats = c("rds", "csv", "json", "pdf"),
   show_scale_scores = TRUE,
   max_session_duration = 60,
-  fast_item_selection = TRUE,
+  fast_item_selection = FALSE,
   feedback_enabled = FALSE,
   theta_grid = seq(-4, 4, length.out = 100),
   show_introduction = TRUE,
@@ -93,7 +93,7 @@ full item bank size. Prevents excessive test length.}
 \item{criteria}{Character string specifying item selection criterion. Options:
   \code{"MI"}, \code{"MEI"}, \code{"RANDOM"}, \code{"WEIGHTED"}, \code{"MFI"}.
 
-  These options only apply when \code{fast_item_selection = FALSE}.
+  They have no effect with \code{fast_item_selection = TRUE}.
 
   \strong{\code{"MI"} (default):} the item with the highest Fisher information
   at the current EAP estimate \eqn{\hat{\theta}}. Early in a test, when
@@ -146,12 +146,16 @@ and returns \code{TRUE} to stop.}
 Options: \code{"text"}, \code{"numeric"}, \code{"select"}, \code{"radio"}, \code{"checkbox"}.}
 
 \item{scoring_fun}{Function to score item responses, or \code{NULL} for default scoring.
-Should accept response and correct answer, return numeric score.}
+Should accept response and correct answer, return numeric score. For the GRM
+the score must be the category number 1, 2, .... The default scoring takes
+the answers from \code{ResponseCategories}, which may start at 1 or at 0.}
 
 \item{adaptive_start}{Integer item number at which adaptive (Fisher-information)
-selection begins. Items before it are selected at random. Defaults to
-\code{min_items} (5 by default, so items 1 to 4 are random). Set to 1 for
-adaptive selection from the first item.}
+selection begins. Items before it are selected at random. The default 1
+selects every item adaptively; with \code{criteria = "MI"} or \code{"MEI"}
+all participants then start with the same item, the most informative one at
+the prior mean. A larger value, such as 3, varies the first items at the
+cost of a slightly longer test.}
 
 \item{fixed_items}{Integer vector of item indices administered first, in this
 order, or \code{NULL} for no fixed items.}
@@ -212,15 +216,17 @@ elsewhere in inrep.}
 plain thank-you page: the \code{results_processor} still runs on the final
 results page for its side effects (e.g. uploads), but its report is not shown.}
 
-\item{max_session_duration}{Maximum session duration in minutes. Only checked in
-\code{\link{select_next_item}}, i.e. in adaptive studies with
-\code{fast_item_selection = FALSE}. The time limit of every study is
-\code{max_session_time} (in seconds) in \code{\link{launch_study}}.}
+\item{max_session_duration}{Maximum session duration in minutes. Checked by
+\code{\link{select_next_item}}: an adaptive study gives no further item after
+this time and shows the results, unless \code{fast_item_selection = TRUE}.
+The time limit of every study is \code{max_session_time} (in seconds) in
+\code{\link{launch_study}}.}
 
-\item{fast_item_selection}{Logical. When \code{TRUE} (default), each selection step
-evaluates Fisher information at the current estimate for a random subset of at
-most 15 available items and draws among those within 90\% of the maximum, for
-every \code{criteria}. Set to \code{FALSE} to select by \code{criteria} as described.}
+\item{fast_item_selection}{Logical. With \code{FALSE} (default) items are selected
+by \code{criteria}. With \code{TRUE}, each selection step evaluates Fisher
+information at the current estimate for a random subset of at most 15 available
+items and draws among those within 90\% of the maximum, whatever \code{criteria}
+says. This saves time only in very large item banks.}
 
 \item{feedback_enabled}{Logical indicating whether to provide immediate feedback
 after each item response.}
@@ -335,7 +341,7 @@ as a calibrated model used in the \code{results_processor}).
     response, on \code{theta_grid} with the prior \code{theta_prior} and the item
     parameters held fixed,
   \item selects the next item by Fisher information at that estimate (see
-    \code{criteria} and \code{fast_item_selection}),
+    \code{criteria}),
   \item stops by \code{stopping_rule}, or by default once \code{min_items} are
     answered and either \code{max_items} is reached or the standard error is at most
     \code{min_SEM}.
@@ -388,7 +394,6 @@ research_config <- create_study_config(
   max_items = 25,
   min_SEM = 0.25,
   criteria = "MEI",
-  fast_item_selection = FALSE,
   theta_prior = c(0, 1),
   demographics = c("Age", "Gender", "Education", "Native_Language", "Country"),
   input_types = list(
@@ -416,7 +421,6 @@ education_config <- create_study_config(
   max_items = 30,
   min_SEM = 0.3,
   criteria = "WEIGHTED",
-  fast_item_selection = FALSE,
   demographics = c("Grade", "School"),
   input_types = list(Grade = "select", School = "text"),
   item_groups = list(

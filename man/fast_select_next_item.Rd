@@ -22,8 +22,8 @@ Integer index of the selected item, or \code{NULL} if no item is left
   or \code{max_items} is reached.
 }
 \description{
-Default item selection in \code{\link{launch_study}}
-(\code{config$fast_item_selection = TRUE}). In adaptive mode it computes
+Item selection in \code{\link{launch_study}} when
+\code{config$fast_item_selection = TRUE}. In adaptive mode it computes
 Fisher information at the current estimate for a random subset of at most
 \code{max_compute} available items and draws at random among those whose
 information is at least 90\% of the subset maximum. \code{config$criteria},

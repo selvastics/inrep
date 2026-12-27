@@ -66,15 +66,15 @@ config <- create_study_config(
 | `adaptive` | adaptive selection on or off | `TRUE` |
 | `model` | model of the item parameters: `"1PL"`, `"2PL"`, `"3PL"` or `"GRM"` | `"GRM"` |
 | `criteria` | selection criterion (Part 1.3) | `"MI"` |
-| `fast_item_selection` | faster selection that ignores `criteria` (Part 1.3) | `TRUE` |
-| `adaptive_start` | position of the first item selected by information; the items before it are drawn at random | `min_items` |
+| `fast_item_selection` | faster selection that ignores `criteria` | `FALSE` |
+| `adaptive_start` | position of the first item selected by information; the items before it are drawn at random | 1 |
 | `theta_prior` | mean and SD of the normal prior of the EAP | `c(0, 1)` |
 | `theta_grid` | grid for the EAP | `seq(-4, 4, length.out = 100)` |
 | `min_items`, `max_items` | the shortest and the longest test | 5, size of the bank |
 | `min_SEM` | stop once the standard error is at most this value | 0.3 |
 | `stopping_rule` | a function that replaces the default rule (Part 1.4) | `NULL` |
 
-Two defaults deserve attention. With `fast_item_selection = TRUE`, the default, inrep evaluates the information of a random subset of at most 15 items and draws among those within 90 % of the best one, whatever `criteria` says. This is fast for large banks, but it is not the criterion described below. And by default the first `min_items - 1` items are drawn at random. A random start spreads the use of the items, but in a short test it uses up a large share of the items without adaptation. We therefore set both explicitly.
+With the defaults, `criteria` decides from the first item on, and the example only writes this out. Two settings change it. With `adaptive_start = 4`, the first three items are drawn at random. A random start spreads the use of the items, but in a short test it uses up a large share of the items without adaptation. With `fast_item_selection = TRUE`, inrep evaluates the information of a random subset of at most 15 items and draws among those within 90 % of the best one, whatever `criteria` says. This only saves noticeable time in very large banks.
 
 ## 1.2 Prior and standard error
 
@@ -84,7 +84,7 @@ Two defaults deserve attention. With `fast_item_selection = TRUE`, the default, 
 
 ## 1.3 Item selection
 
-With `fast_item_selection = FALSE`, `criteria` decides:
+`criteria` decides which item comes next:
 
 - `"MI"` chooses the item with the highest Fisher information at the current estimate.
 - `"MEI"` averages the information over a normal distribution around the current estimate, with the current standard error as SD. Early in a test, when the estimate is still uncertain, this favours items that are informative over a wider range (Veerkamp & Berger, 1997).
@@ -121,7 +121,7 @@ If the function fails, inrep falls back to the default rule.
 
 For `model = "GRM"` every item needs a discrimination `a` and the thresholds `b1`, `b2`, ... of Samejima's graded response model, one fewer than the number of categories. A six-point item needs `b1` to `b5`. For binary items with `"1PL"`, `"2PL"` or `"3PL"` the columns are `a`, `b` and, for the 3PL, `c`. `validate_item_bank()` checks the format and prints a message when values are missing or implausible, for example a discrimination of 0 or thresholds that are not in order. It cannot tell whether the parameters fit your participants.
 
-The response values are taken from `ResponseCategories` and must start at 1, as in the model. inrep does not reverse items during the test. For a negatively keyed item whose parameters were calibrated on reversed responses, the response values can be listed in reverse order (`"6,5,4,3,2,1"`). The labels stay in their usual order, and inrep stores the reversed value.
+The response values are taken from `ResponseCategories`. The model counts the categories from 1. Items listed as `"0,1,2,3,4"` are scored accordingly, and the data keep the values as given. A study with its own `scoring_fun` must return values that start at 1. inrep does not reverse items during the test. For a negatively keyed item whose parameters were calibrated on reversed responses, the response values can be listed in reverse order (`"6,5,4,3,2,1"`). The labels stay in their usual order, and inrep stores the reversed value.
 
 ## 2.2 Calibrating the parameters
 
@@ -319,7 +319,7 @@ In a `custom_page_flow`, an item page with `item_indices = NULL` shows one item 
 # Common mistakes
 
 1. **Invented parameters.** Selection and estimate are only as good as the parameters. Calibrate on data from the population you study.
-2. **Leaving `fast_item_selection = TRUE` and expecting `criteria` to apply.** The fast path ignores `criteria` (Part 1.1).
+2. **Setting `fast_item_selection = TRUE` and expecting `criteria` to apply.** The fast path ignores `criteria` (Part 1.1).
 3. **A prior that does not match the calibration.** If the calibrated variance is 0.5, a prior SD of 1 pulls the estimates outwards (Part 1.2).
 4. **Wrong number of thresholds.** A six-point item needs `b1` to `b5`.
 5. **Forgetting the keying.** inrep does not reverse responses. Calibrate on reversed data and reverse the values in `ResponseCategories` (Part 2.1).

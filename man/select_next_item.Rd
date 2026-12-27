@@ -33,16 +33,16 @@ optionally \code{item_selection_fun} and \code{admin_dashboard_hook}.}
 \value{
 Integer index of the selected item, or \code{NULL} if the session
   time limit (\code{max_session_duration}, in minutes) is exceeded,
-  \code{max_items} is reached, no item is left, or the configuration is
-  invalid.
+  \code{max_items} is reached, no item is left, or the item bank lacks the
+  parameters of the model.
 }
 \description{
 Selects the next item to administer. In adaptive mode the choice is based on
 the Fisher information of each available item, computed by
 \code{\link{compute_item_info_single}} from the item parameters in
 \code{item_bank} at the current ability estimate (see \code{criteria}).
-This function is used when \code{config$fast_item_selection} is
-\code{FALSE}; otherwise \code{\link{launch_study}} calls
+\code{\link{launch_study}} uses this function unless
+\code{config$fast_item_selection} is \code{TRUE}; then it calls
 \code{\link{fast_select_next_item}}.
 }
 \details{
@@ -95,8 +95,7 @@ config <- create_study_config(
   model = "GRM",
   criteria = "MI",
   max_items = 15,
-  min_SEM = 0.3,
-  fast_item_selection = FALSE
+  min_SEM = 0.3
 )
 
 rv <- list(
