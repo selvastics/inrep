@@ -166,7 +166,8 @@ config <- inrep::create_study_config(
   max_items         = 10,
   results_processor = minimal_report   # the function itself, not its name
 )
-inrep::launch_study(config = config, item_bank = bfi_items, debug_mode = TRUE)
+inrep::launch_study(config = config, item_bank = bfi_items,
+                    save_data = TRUE, debug_mode = TRUE)
 ```
 
 ## 1.4 Study level and page level
@@ -547,6 +548,8 @@ img_html <- gg_to_html(p)
 
 Some participants are happy to contribute their data but do not want to see their own scores. HilFo asks about this on the page before the report (`show_personal_results`). The answer is checked before anything is scored or plotted, since there is no reason to build charts nobody will see.
 
+In a page flow inrep also reads this answer itself: after a "no" the participant sees inrep's own thank-you page in the study language, and the HTML of the processor is not shown. The check inside the processor is needed in the standard flow, and it saves the time for scoring.
+
 ```{r p4_privacy}
 privacy_aware_report <- function(responses, item_bank,
                                  demographics = NULL, rv = NULL) {
@@ -710,7 +713,7 @@ config <- inrep::create_study_config(
   model             = "GRM",
   max_items         = 10,
   results_processor = bilingual_report,   # what the participant sees
-  csv_processor     = bfi_csv_processor   # what the researcher gets
+  csv_processor     = bfi_csv_processor   # what the participant can download
 )
 ```
 
@@ -741,16 +744,17 @@ Part 7 combines `pct_rank()` with the radar chart and the norm curve.
 
 ## 6.2 The data collected so far
 
-If the study saves one file per participant, as HilFo does in `study_data/hilfo_results/`, the report can compare each new participant with everyone before them by reading that folder when the report is built. The folder and the score columns are those of your own record; inrep does not write such a folder by itself.
+If the study saves one file per participant, as HilFo does in `study_data/hilfo_results/`, the report can compare each new participant with everyone before them by reading that folder when the report is built. The score columns are those of your own record: the files inrep writes with `save_data = TRUE` contain the item responses, not the scale scores.
 
 ```{r p6_live_loader}
 load_prior_data <- function(data_folder, score_cols) {
   if (is.null(data_folder) || !dir.exists(data_folder)) return(NULL)
   files <- list.files(data_folder, pattern = "[.]csv$", full.names = TRUE)
   if (length(files) == 0) return(NULL)
-  rows <- lapply(files, function(f)
-    tryCatch(read.csv(f)[, intersect(score_cols, names(read.csv(f))), drop = FALSE],
-             error = function(e) NULL))
+  rows <- lapply(files, function(f) tryCatch({
+    d <- read.csv(f)
+    d[, intersect(score_cols, names(d)), drop = FALSE]
+  }, error = function(e) NULL))
   rows <- Filter(Negate(is.null), rows)
   if (length(rows) == 0) return(NULL)
   do.call(rbind, rows)
@@ -767,6 +771,7 @@ make_live_processor <- function(data_folder = NULL, norm_fallback = norm_pop) {
   function(responses, item_bank, demographics = NULL, session = NULL) {
     prior <- load_prior_data(data_folder, score_cols)
     ref   <- if (!is.null(prior) && nrow(prior) >= 10) prior else norm_fallback
+    names(ref) <- sub("^BFI_", "", names(ref))   # the norm sample has no prefix
 
     n <- nrow(item_bank)
     if (length(responses) < n)
@@ -778,7 +783,7 @@ make_live_processor <- function(data_folder = NULL, norm_fallback = norm_pop) {
     sc   <- setNames(sapply(dims, function(d)
       score_scale(item_bank$id[item_bank$domain == d], responses, item_bank)), dims)
     pcts <- setNames(sapply(dims, function(d)
-      pct_rank(sc[d], ref[[paste0("BFI_", d)]])), dims)
+      pct_rank(sc[d], ref[[d]])), dims)
 
     note <- if (!is.null(prior) && nrow(prior) >= 10)
       paste0("Compared to ", nrow(ref), " participants who completed this study before you")
@@ -913,8 +918,7 @@ study_config <- inrep::create_study_config(
   language            = "en",
   bilingual           = FALSE,
   response_ui_type    = "radio",
-  progress_style      = "bar",
-  session_save        = TRUE
+  progress_style      = "bar"
 )
 
 # Report ----
@@ -1074,6 +1078,7 @@ study_config$csv_processor <- function(csv_data, responses, demographics, item_b
 inrep::launch_study(
   config     = study_config,
   item_bank  = bfi_items,
+  save_data  = TRUE,
   debug_mode = FALSE
 )
 ```

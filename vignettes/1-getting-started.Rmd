@@ -79,7 +79,7 @@ An item bank uses these columns:
 | Column | Required | What it holds |
 |------------------------|----------|----------------------------------------------|
 | `Question` | Always | The text shown to participants. |
-| `ResponseCategories` | Always | The response options as a quoted comma-separated string, e.g. `"1,2,3,4,5"`. |
+| `ResponseCategories` | Recommended | The response options as a quoted comma-separated string, e.g. `"1,2,3,4,5"`. |
 | `id` | Recommended | A stable label used to reference this item in scoring. |
 | `domain` | Recommended | Which subscale this item belongs to. Used for grouped scoring. |
 | `reverse_coded` | Recommended | `TRUE` for negatively-worded items that need flipping before averaging. |
@@ -452,13 +452,13 @@ bfi_bilingual <- data.frame(
   Question_EN = c(
     "I am outgoing and sociable.",
     "I tend to be quiet.",
-    "I am full of energy.",
+    "I show a lot of enthusiasm.",
     "I tend to trust others.",
     "I can sometimes be rude.",
     "I am helpful and generous.",
     "I do a thorough job.",
     "I tend to be lazy.",
-    "I am efficient and reliable.",
+    "I work reliably and conscientiously.",
     "I am relaxed and handle stress well.",
     "I worry a lot.",
     "I can be tense.",
@@ -637,8 +637,7 @@ study_config <- create_study_config(
   language            = "de",           # German default; toggle switches to "en"
   theme               = "hildesheim",
   response_ui_type    = "radio",
-  progress_style      = "bar",
-  session_save        = TRUE
+  progress_style      = "bar"
 )
 
 # ============================================================
@@ -656,11 +655,11 @@ launch_study(config = study_config, item_bank = bfi_bilingual, debug_mode = TRUE
 By default inrep keeps the responses only for the participant's session. With `save_data = TRUE`, it writes one CSV file per participant to `study_data/<study_key>/participants/` when the participant reaches the results page:
 
 ```{r, eval = FALSE}
-launch_study(study_config, item_bank, study_key = "bigfive_2026", save_data = TRUE)
+launch_study(study_config, bfi_bilingual, study_key = "bigfive_2026", save_data = TRUE)
 
 # later, in a new R session
 dat <- read_study_data("bigfive_2026")
 ```
 
-Each row holds the session ID, start and end time, the items in the order shown, the demographics, and one column per item of the bank, named by `id`. Items a participant did not see are `NA`. A character string instead of `TRUE` sets another folder. The files are plain CSV and not encrypted, so store them as your data protection plan requires. For studies on a server without a persistent disk, `webdav_url` uploads each session to a cloud folder instead.
+Each row holds the session ID, start and end time, the items in the order shown, the demographics, and one column per item of the bank, named by `id`. Items a participant did not see are `NA`. A character string instead of `TRUE` sets another folder. The files are plain CSV and not encrypted, so store them as your data protection plan requires. A server without a persistent disk needs an upload. In a study without a `custom_page_flow`, `webdav_url` in `launch_study()` uploads each session to a cloud folder. A page flow calls `webdav_upload()` itself, in the `completion_handler` of the last page before the results; HilFo (`case_studies/hildesheim_study/HilFo.R`) shows how.
 

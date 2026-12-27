@@ -94,7 +94,7 @@ If you encounter any error during installation, make sure Rtools (on Windows) or
 
 ### Dependencies
 
-The package requires R >= 4.1.0 and imports **shiny**, **later** and **jsonlite**. Packages such as **ggplot2** (plots in reports), **TAM** or **mirt** (calibration, done outside inrep) and **pagedown** (PDF reports) are suggested and only needed for the corresponding features.
+The package requires R >= 4.1.0 and imports **shiny**, **later** and **jsonlite**. Packages such as **ggplot2** (plots in reports), **TAM** or **mirt** (calibration, done outside inrep) and **rmarkdown** with **tinytex** (PDF reports) are suggested and only needed for the corresponding features.
 
 ## Quick Start
 
@@ -150,7 +150,7 @@ launch_study(config, bfi_items)
 
 * `bfi_items`: 30 Big Five style items with simulated GRM parameters
 * `math_items`: 40 placeholder items (no real item text) with simulated GRM parameters
-* `cognitive_items`: 50 items with simulated 2PL values (different column names; not directly usable in `launch_study()`)
+* `cognitive_items`: 50 items with simulated 2PL values, without answer options or a key; meant for trying out `run_simulation()`
 
 ## Configuration
 

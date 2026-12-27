@@ -119,7 +119,7 @@ If the function fails, inrep falls back to the default rule.
 
 ## 2.1 What the bank must contain
 
-For `model = "GRM"` every item needs a discrimination `a` and the thresholds `b1`, `b2`, ... of Samejima's graded response model, one fewer than the number of categories. A six-point item needs `b1` to `b5`. For binary items with `"1PL"`, `"2PL"` or `"3PL"` the columns are `a`, `b` and, for the 3PL, `c`. `validate_item_bank()` checks the format, not whether the values are plausible.
+For `model = "GRM"` every item needs a discrimination `a` and the thresholds `b1`, `b2`, ... of Samejima's graded response model, one fewer than the number of categories. A six-point item needs `b1` to `b5`. For binary items with `"1PL"`, `"2PL"` or `"3PL"` the columns are `a`, `b` and, for the 3PL, `c`. `validate_item_bank()` checks the format and prints a message when values are missing or implausible, for example a discrimination of 0 or thresholds that are not in order. It cannot tell whether the parameters fit your participants.
 
 The response values are taken from `ResponseCategories` and must start at 1, as in the model. inrep does not reverse items during the test. For a negatively keyed item whose parameters were calibrated on reversed responses, the response values can be listed in reverse order (`"6,5,4,3,2,1"`). The labels stay in their usual order, and inrep stores the reversed value.
 
