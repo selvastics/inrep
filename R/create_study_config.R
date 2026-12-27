@@ -12,6 +12,7 @@
 #'   The standard error is the posterior standard deviation of inrep's EAP estimate.
 #'   Typical values: 0.2-0.4.
 #' @param min_items Integer minimum number of items to administer before stopping rules apply.
+#'   With \code{fixed_items}, it is lowered to the number of fixed items if it is larger.
 #' @param max_items Integer maximum number of items to administer, or \code{NULL} to use 
 #'   full item bank size. Prevents excessive test length.
 #' @param criteria Character string specifying item selection criterion. Options:
@@ -112,7 +113,10 @@
 #' @param show_scale_scores Logical. If \code{FALSE}, results pages act as a
 #'   plain thank-you page: the \code{results_processor} still runs on the final
 #'   results page for its side effects (e.g. uploads), but its report is not shown.
-#' @param max_session_duration Integer maximum session duration in minutes for timeout.
+#' @param max_session_duration Maximum session duration in minutes. Only checked in
+#'   \code{\link{select_next_item}}, i.e. in adaptive studies with
+#'   \code{fast_item_selection = FALSE}. The time limit of every study is
+#'   \code{max_session_time} (in seconds) in \code{\link{launch_study}}.
 #' @param fast_item_selection Logical. When \code{TRUE} (default), each selection step
 #'   evaluates Fisher information at the current estimate for a random subset of at
 #'   most 15 available items and draws among those within 90\% of the maximum, for
@@ -120,7 +124,8 @@
 #' @param feedback_enabled Logical indicating whether to provide immediate feedback
 #'   after each item response.
 #' @param theta_grid Numeric vector, the grid on which inrep evaluates the posterior
-#'   for its EAP estimate.
+#'   for its EAP estimate. It should cover \code{theta_prior} by at least 3 standard
+#'   deviations on both sides.
 #' @param show_introduction Logical indicating whether to display introduction page
 #'   with study overview and briefing information.
 #' @param introduction_content Character string containing HTML content for 
@@ -522,6 +527,10 @@ create_study_config <- function(
         }
         max_items <- length(fixed_items)
       }
+      if (isTRUE(adaptive) && min_items > length(fixed_items)) {
+        message("min_items is lowered from ", min_items, " to ", length(fixed_items),
+                ", the number of fixed_items")
+      }
       min_items <- min(min_items, length(fixed_items))
     }
     
@@ -596,6 +605,22 @@ create_study_config <- function(
     # Items before adaptive_start are drawn at random
     if (is.null(adaptive_start)) {
       adaptive_start <- min_items %||% 3
+    }
+    
+    if (isTRUE(adaptive)) {
+      notes <- adaptive_setting_notes(
+        criteria, estimation_method, fast_item_selection, theta_prior, theta_grid,
+        custom_selection = is.function(extra_params$item_selection_fun) &&
+          is.null(extra_params$custom_page_flow))
+      for (note in notes) message(note)
+      
+      first_random <- length(fixed_items) + 1
+      if (is.numeric(adaptive_start) && adaptive_start > first_random &&
+          getOption("inrep.verbose", TRUE)) {
+        message(sprintf(
+          "Items %g to %g are drawn at random; adaptive selection starts with item %g (adaptive_start).",
+          first_random, adaptive_start - 1, adaptive_start))
+      }
     }
     
     # Create core configuration
@@ -731,3 +756,29 @@ create_study_config <- function(
   })
 }
 
+# Settings of an adaptive study that have no effect or do not fit together
+adaptive_setting_notes <- function(criteria, estimation_method, fast_item_selection,
+                                   theta_prior, theta_grid, custom_selection = FALSE) {
+  notes <- character(0)
+  if (isTRUE(fast_item_selection)) {
+    unused <- c(if (criteria != "MI") sprintf("criteria = \"%s\"", criteria),
+                if (custom_selection) "item_selection_fun")
+    if (length(unused) > 0) {
+      notes <- c(notes, sprintf(
+        "%s has no effect while fast_item_selection = TRUE; set fast_item_selection = FALSE to use it.",
+        paste(unused, collapse = " and ")))
+    }
+  }
+  if (estimation_method == "WLE") {
+    notes <- c(notes, "estimation_method = \"WLE\" has no effect: ability is always estimated by EAP.")
+  }
+  if (is.numeric(theta_grid) && length(theta_grid) >= 2 && all(is.finite(theta_grid))) {
+    covered <- theta_prior[1] + c(-3, 3) * theta_prior[2]
+    if (min(theta_grid) > covered[1] || max(theta_grid) < covered[2]) {
+      notes <- c(notes, sprintf(
+        "theta_grid (%.1f to %.1f) does not cover theta_prior by 3 SD (%.1f to %.1f); extreme estimates are pulled towards the middle.",
+        min(theta_grid), max(theta_grid), covered[1], covered[2]))
+    }
+  }
+  notes
+}
