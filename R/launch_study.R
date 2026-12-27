@@ -4329,6 +4329,9 @@ launch_study <- function(
       on.exit(if (isTRUE(rv$current_page == start_page)) nav_release() else nav_changed(), add = TRUE)
       if (nav_click_is_stale("back")) return()
       if (rv$stage == "custom_page_flow" && rv$current_page > 1) {
+        # Keep what was answered so far; nothing is checked when going back
+        collect_page_answers(config$custom_page_flow[[rv$current_page]])
+
         # Clear any validation errors when going back
         output$validation_errors <- shiny::renderUI({ NULL })
         
