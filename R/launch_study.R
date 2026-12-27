@@ -4250,263 +4250,167 @@ launch_study <- function(
       session$userData$inrep_nav_changed_at <- Sys.time()
     }
 
+    # Validation, collection and storage of a page's answers, shared by "next"
+    # and the final submit.
+
+    # Built-in validation, then config$validation_function. Shows the messages
+    # and returns FALSE when something is missing.
+    page_is_valid <- function() {
+      # Pass item_bank and current language in config for validation
+      config_with_items <- config
+      config_with_items$item_bank <- item_bank
+      config_with_items$current_language <- rv$language
+      validation <- validate_page_progression(rv$current_page, input, config_with_items)
+      if (!validation$valid) {
+        output$validation_errors <- shiny::renderUI({
+          show_validation_errors(validation$errors, language = rv$language %||% config$language %||% "de")
+        })
+        return(FALSE)
+      }
+
+      valid <- TRUE
+      if (is.function(config$validation_function)) {
+        tryCatch({
+          current_page <- config$custom_page_flow[[rv$current_page]]
+          page_id <- current_page$id %||% paste0("page_", rv$current_page)
+          custom_validation <- config$validation_function(page_id, input, rv)
+
+          if (!is.null(custom_validation) && !custom_validation$valid) {
+            output$validation_errors <- shiny::renderUI({
+              current_lang <- rv$language %||% config$language %||% "de"
+              show_validation_errors(
+                custom_validation$message %||% get_validation_fallback_message(current_lang),
+                language = current_lang
+              )
+            })
+            valid <- FALSE
+          }
+        }, error = function(e) {
+          # An error in the study's own function does not hold participants up
+          logger(sprintf("Error in custom validation function: %s", e$message), level = "WARNING")
+        })
+      }
+      valid
+    }
+
+    record_page_data <- function(section, page_data, page_id = NULL) {
+      if (length(page_data) == 0) return(invisible(NULL))
+      tryCatch({
+        update_session_dataset(section, page_data, page_id = page_id, stage = rv$stage,
+                               current_page = rv$current_page, session = session)
+        logger(sprintf("Updated session dataset (%s)", section), level = "DEBUG")
+      }, error = function(e) {
+        logger(sprintf("Failed to update session dataset (%s): %s", section, e$message), level = "WARNING")
+      })
+      invisible(NULL)
+    }
+
+    collect_page_answers <- function(current_page) {
+      page_id <- current_page$id %||% paste0("page_", rv$current_page)
+      switch(current_page$type,
+        "demographics" = collect_demographics(current_page),
+        "items" = if (!is.null(item_bank)) collect_item_responses(current_page, page_id),
+        collect_custom_fields(current_page, page_id)
+      )
+      invisible(NULL)
+    }
+
+    collect_demographics <- function(current_page) {
+      page_data <- list()
+      for (dem in current_page$demographics %||% config$demographics) {
+        # value may be a vector (checkbox group)
+        value <- input[[paste0("demo_", dem)]]
+        if (.inrep_has_answer(value)) {
+          rv$demo_data[[dem]] <- value
+          page_data[[dem]] <- value
+          logger(sprintf("Saved demographic %s: %s", dem, paste(substr(as.character(value), 1, 20), collapse = ", ")))
+        }
+      }
+      record_page_data("demographics", page_data)
+    }
+
+    collect_item_responses <- function(current_page, page_id) {
+      rows <- .inrep_page_item_rows(current_page, page_id, config, rv, session, nrow(item_bank))
+      logger(sprintf("Collecting page %s: items %s", page_id, paste(rows, collapse = ", ")))
+      if (length(rows) == 0) logger(sprintf("No items found for page %s", page_id), level = "WARNING")
+
+      # Items shown on adaptive pages are recorded in session$userData at
+      # render time; the results use rv$administered
+      administered <- union(rv$administered, session$userData$administered)
+
+      page_data <- list()
+      for (idx in rows) {
+        # Same item id as in render_items_page()
+        item_id <- item_bank[idx, ]$id %||% paste0("item_", idx)
+        response_key <- .inrep_make_page_item_response_key(page_id, item_id)
+        value <- input[[.inrep_make_page_item_input_id(page_id, item_id)]]
+
+        if (.inrep_has_answer(value)) {
+          rv$item_responses[[response_key]] <- value
+          rv$item_responses[[item_id]] <- value
+          rv$responses[idx] <- as.numeric(value)
+          page_data[[response_key]] <- as.numeric(value)
+          administered <- union(administered, idx)
+          logger(sprintf("Saved item response %d (id: %s): %s", idx, item_id, value))
+        }
+      }
+      if (length(administered) > 0) rv$administered <- administered
+      record_page_data("items", page_data)
+    }
+
+    # Inputs listed in current_page$input_fields (id custom_<page>_<field>)
+    collect_custom_fields <- function(current_page, page_id) {
+      page_data <- list()
+      for (field in current_page$input_fields) {
+        value <- input[[paste0("custom_", page_id, "_", field)]]
+        if (.inrep_has_answer(value)) page_data[[field]] <- value
+      }
+      record_page_data("custom_page", page_data, page_id = page_id)
+    }
+
+    # Copy demo_<name> inputs on custom pages into rv$demo_data while the field
+    # is still empty (for pages whose completion_handler does not store them).
+    copy_missing_demographics <- function() {
+      if (length(config$demographics) == 0) return(invisible(NULL))
+      if (!is.list(rv$demo_data)) {
+        rv$demo_data <- stats::setNames(as.list(rep(NA, length(config$demographics))), config$demographics)
+      }
+      for (dem in config$demographics) {
+        value <- trimws(as.character(input[[paste0("demo_", dem)]]))
+        if (.inrep_has_answer(value) && !.inrep_has_answer(rv$demo_data[[dem]])) {
+          rv$demo_data[[dem]] <- value
+          logger(sprintf("Collected demo field '%s' from its input", dem), level = "DEBUG")
+        }
+      }
+      # Participant code from the common field names
+      for (code_field in c("Teilnahme_Code", "participant_code", "code", "Code")) {
+        if (.inrep_has_answer(rv$demo_data[[code_field]])) {
+          rv$participant_code <- trimws(as.character(rv$demo_data[[code_field]]))
+          break
+        }
+      }
+      invisible(NULL)
+    }
+
     # Custom page flow navigation observers
     shiny::observeEvent(input$next_page, {
       start_page <- rv$current_page
       on.exit(if (isTRUE(rv$current_page == start_page)) nav_release() else nav_changed(), add = TRUE)
       if (nav_click_is_stale("next")) return()
       if (rv$stage == "custom_page_flow" && rv$current_page < rv$total_pages) {
-        # Validate current page before progression
-        validation_passed <- TRUE
-        
-        # First check built-in validation
-        if (exists("validate_page_progression")) {
-          # Pass item_bank and current language in config for validation
-          config_with_items <- config
-          config_with_items$item_bank <- item_bank
-          config_with_items$current_language <- rv$language
-          validation <- validate_page_progression(rv$current_page, input, config_with_items)
-          if (!validation$valid) {
-            # Show error messages
-            output$validation_errors <- shiny::renderUI({
-              current_lang <- rv$language %||% config$language %||% "de"
-              show_validation_errors(validation$errors, language = current_lang)
-            })
-            
-            # Field highlighting disabled for performance
-            # (shinyjs was causing lag in page transitions)
-            
-            validation_passed <- FALSE
-          }
-        }
-        
-        # Then check custom validation function if provided
-        if (validation_passed && !is.null(config$validation_function) && is.function(config$validation_function)) {
-          tryCatch({
-            # Get current page info for custom validation
-            current_page <- config$custom_page_flow[[rv$current_page]]
-            page_id <- current_page$id %||% paste0("page_", rv$current_page)
-            
-            # Call custom validation function
-            custom_validation <- config$validation_function(page_id, input, rv)
-            
-            if (!is.null(custom_validation) && !custom_validation$valid) {
-              # Show custom validation error messages
-              output$validation_errors <- shiny::renderUI({
-                current_lang <- rv$language %||% config$language %||% "de"
-                # Use language-aware fallback message
-                error_message <- custom_validation$message %||% get_validation_fallback_message(current_lang)
-                show_validation_errors(error_message, language = current_lang)
-              })
-              
-              validation_passed <- FALSE
-            }
-          }, error = function(e) {
-            logger(sprintf("Error in custom validation function: %s", e$message), level = "WARNING")
-            # Continue with validation passed if custom validation fails
-          })
-        }
-        
-        if (!validation_passed) {
-          return()  # Don't proceed if validation fails
-        }
-        
+        if (!page_is_valid()) return()  # Don't proceed if validation fails
+
         # Clear any previous validation errors
         output$validation_errors <- shiny::renderUI({ NULL })
-        
-        # Clear error highlighting from all fields (removed shinyjs for performance)
-        
-        # Save current page data
+
+        # Save the answers of this page
         current_page <- config$custom_page_flow[[rv$current_page]]
-        
-        # Collect demographics from current page
-        if (current_page$type == "demographics") {
-          demo_vars <- current_page$demographics %||% config$demographics
-          page_data <- list()
-          for (dem in demo_vars) {
-            input_id <- paste0("demo_", dem)
-            value <- input[[input_id]]
-            # value may be a vector (checkbox group)
-            if (!is.null(value) && length(value) > 0 && !all(value == "")) {
-              rv$demo_data[[dem]] <- value
-              page_data[[dem]] <- value
-              logger(sprintf("Saved demographic %s: %s", dem, substr(as.character(value), 1, 20)))
-            }
-          }
-          
-          # Update session dataset (if function is available)
-          if (length(page_data) > 0 && exists("update_session_dataset", mode = "function")) {
-            tryCatch({
-              update_session_dataset("demographics", page_data, stage = rv$stage, current_page = rv$current_page, session = session)
-              logger("Updated session dataset with demographic data", level = "DEBUG")
-            }, error = function(e) {
-              logger(sprintf("Failed to update session dataset with demographics: %s", e$message), level = "WARNING")
-            })
-          }
-        }
-        
-        # Collect item responses from current page
-        if (current_page$type == "items") {
-          if (!is.null(item_bank)) {
-            page_data <- list()
-            current_page_num <- rv$current_page %||% 1
-            page_id <- current_page$id %||% paste0("page_", current_page_num)
-            # Pages whose items were chosen at render time (adaptive, or a
-            # function such as a booklet draw) are read from the page cache
-            if (is.null(current_page$item_indices) ||
-                is.function(current_page$item_indices) ||
-                identical(current_page$item_indices, "adaptive")) {
-              if (isTRUE(getOption("inrep.debug", FALSE))) cat("RESPONSE COLLECTION DEBUG: Adaptive page", page_id, "\n")
-              if (isTRUE(getOption("inrep.debug", FALSE))) cat("RESPONSE COLLECTION DEBUG: page_selected_items available:", !is.null(session$userData$page_selected_items), "\n")
-              if (!is.null(session$userData$page_selected_items)) {
-                if (isTRUE(getOption("inrep.debug", FALSE))) cat("RESPONSE COLLECTION DEBUG: Cached pages:", names(session$userData$page_selected_items), "\n")
-                if (isTRUE(getOption("inrep.debug", FALSE))) cat("RESPONSE COLLECTION DEBUG: page_id cache:", session$userData$page_selected_items[[page_id]], "\n")
-              }
-              
-              if (!is.null(session$userData$page_selected_items) && !is.null(session$userData$page_selected_items[[page_id]])) {
-                item_indices_to_collect <- session$userData$page_selected_items[[page_id]]
-                if (isTRUE(getOption("inrep.debug", FALSE))) cat("RESPONSE COLLECTION: Using cached item selection for page", page_id, "-> item", item_indices_to_collect, "\n")
-                logger(sprintf("Using cached item selection for page %s: items %s", page_id, paste(item_indices_to_collect, collapse = ", ")))
-              } else if (!is.null(rv$administered) && length(rv$administered) > 0) {
-                # Fallback: get the last administered item
-                item_indices_to_collect <- tail(rv$administered, 1)
-                if (isTRUE(getOption("inrep.debug", FALSE))) cat("RESPONSE COLLECTION: Using last administered item as fallback:", item_indices_to_collect, "\n")
-                logger(sprintf("Using last administered item as fallback: item %d", item_indices_to_collect))
-              } else {
-                item_indices_to_collect <- integer(0)
-                if (isTRUE(getOption("inrep.debug", FALSE))) cat("RESPONSE COLLECTION: ERROR - No item found for adaptive page!\n")
-                logger("WARNING: No item found to collect response for adaptive page")
-              }
-            } else {
-              item_indices_to_collect <- current_page$item_indices
-              if (isTRUE(getOption("inrep.debug", FALSE))) cat("RESPONSE COLLECTION: Using fixed item_indices:", paste(item_indices_to_collect, collapse=", "), "\n")
-            }
-            
-            if (isTRUE(getOption("inrep.debug", FALSE))) cat("RESPONSE COLLECTION: Items to collect:", paste(item_indices_to_collect, collapse=", "), "\n")
-            
-            # Copy items recorded in session$userData$administered (at render
-            # time) into rv$administered, which the results use
-            if (!is.null(session$userData$administered) && length(session$userData$administered) > 0) {
-              if (is.null(rv$administered)) rv$administered <- integer(0)
-              # Add any items from session that aren't in rv yet
-              new_items <- setdiff(session$userData$administered, rv$administered)
-              if (length(new_items) > 0) {
-                rv$administered <- c(rv$administered, new_items)
-                if (isTRUE(getOption("inrep.debug", FALSE))) cat("RESPONSE COLLECTION: Synced", length(new_items), "items from session$userData to rv$administered\n")
-              }
-            }
-            
-            for (idx in item_indices_to_collect) {
-              # MUST match UI rendering logic: item_id <- item$id %||% paste0("item_", actual_idx)
-              item <- item_bank[idx, ]
-              item_id <- item$id %||% paste0("item_", idx)
-              input_id <- .inrep_make_page_item_input_id(page_id, item_id)
-              response_key <- .inrep_make_page_item_response_key(page_id, item_id)
-              value <- input[[input_id]]
-              
-              if (isTRUE(getOption("inrep.debug", FALSE))) cat("RESPONSE COLLECTION: Checking idx", idx, "item_id", item_id, "input_id", input_id, "value", value, "\n")
-              
-              if (!is.null(value) && value != "") {
-                rv$item_responses[[response_key]] <- value
-                rv$item_responses[[item_id]] <- value
-                rv$responses[idx] <- as.numeric(value)
-                page_data[[response_key]] <- as.numeric(value)
-                
-                # Update rv$administered during response collection (not during rendering)
-                if (is.null(rv$administered)) rv$administered <- integer(0)
-                if (!idx %in% rv$administered) {
-                  rv$administered <- c(rv$administered, idx)
-                }
-                
-                logger(sprintf("Saved item response %d: %s", idx, value))
-              } else {
-                if (isTRUE(getOption("inrep.debug", FALSE))) cat("RESPONSE COLLECTION: No value found for input_id", item_id, "\n")
-              }
-            }
-            
-            # Update session dataset
-            if (length(page_data) > 0) {
-                              if (exists("update_session_dataset", mode = "function")) {
-                  tryCatch({
-                    update_session_dataset("items", page_data, stage = rv$stage, current_page = rv$current_page, session = session)
-                    logger("Updated session dataset with item responses", level = "DEBUG")
-                  }, error = function(e) {
-                    logger(sprintf("Failed to update session dataset with item responses: %s", e$message), level = "WARNING")
-                  })
-                }
-            }
-          }
-        }
-        
-        # Collect data from other custom page types
-        if (current_page$type != "demographics" && current_page$type != "items") {
-          page_data <- list()
-          page_id <- current_page$id %||% paste0("page_", rv$current_page)
-          
-          # Inputs listed in current_page$input_fields (id custom_<page>_<field>)
-          if (!is.null(current_page$input_fields)) {
-            for (field in current_page$input_fields) {
-              field_id <- paste0("custom_", page_id, "_", field)
-              value <- input[[field_id]]
-              # value may be a vector (checkbox group); `value != ""` alone
-              # fails in if() for length > 1
-              if (!is.null(value) && length(value) > 0 && !all(value == "")) {
-                page_data[[field]] <- value
-              }
-            }
-          }
-          
-          # Update session dataset
-          if (length(page_data) > 0) {
-                          if (exists("update_session_dataset", mode = "function")) {
-                tryCatch({
-                  update_session_dataset("custom_page", page_data, page_id = page_id, stage = rv$stage, current_page = rv$current_page, session = session)
-                  logger("Updated session dataset with custom page data", level = "DEBUG")
-                }, error = function(e) {
-                  logger(sprintf("Failed to update session dataset with custom page data: %s", e$message), level = "WARNING")
-                })
-              }
-          }
-        }
-        
+        collect_page_answers(current_page)
+
         # Call completion handler for ALL page types (custom, demographics, items, etc.)
         run_page_completion_handler(current_page)
+        copy_missing_demographics()
 
-        # Copy demo_<name> inputs on custom pages into rv$demo_data when the
-        # field is still empty (for pages whose completion_handler does not
-        # store them).
-        if (!is.null(config$demographics) && length(config$demographics) > 0) {
-          if (is.null(rv$demo_data) || !is.list(rv$demo_data)) {
-            rv$demo_data <- stats::setNames(
-              as.list(rep(NA, length(config$demographics))),
-              config$demographics
-            )
-          }
-          for (dem_name in config$demographics) {
-            input_id <- paste0("demo_", dem_name)
-            val <- tryCatch(input[[input_id]], error = function(e) NULL)
-            if (!is.null(val) && !identical(val, "")) {
-              current_val <- rv$demo_data[[dem_name]]
-              # Only overwrite if the current value is missing / empty
-              is_current_empty <- is.null(current_val) ||
-                (length(current_val) == 1 && (is.na(current_val) || trimws(as.character(current_val)) == ""))
-              if (is_current_empty) {
-                rv$demo_data[[dem_name]] <- trimws(as.character(val))
-                logger(sprintf("Auto-collected demo field '%s' = '%s' from input", dem_name, trimws(as.character(val))), level = "DEBUG")
-              }
-            }
-          }
-          # Also sync participant_code from common demographic fields
-          for (code_field in c("Teilnahme_Code", "participant_code", "code", "Code")) {
-            if (!is.null(rv$demo_data[[code_field]]) &&
-                !is.na(rv$demo_data[[code_field]]) &&
-                nchar(trimws(as.character(rv$demo_data[[code_field]]))) > 0) {
-              rv$participant_code <- trimws(as.character(rv$demo_data[[code_field]]))
-              break
-            }
-          }
-        }
-        
                   # Log page time before moving
           if (exists("log_page_time") && exists("update_page_start_time")) {
             tryCatch({
@@ -4634,146 +4538,12 @@ launch_study <- function(
         first_results_idx <- if (length(results_indices) > 0) results_indices[1] else length(config$custom_page_flow)
         last_results_idx <- if (length(results_indices) > 0) results_indices[length(results_indices)] else length(config$custom_page_flow)
 
-        # Validate final page before submission
-        validation_passed <- TRUE
-        
-        # First check built-in validation
-        if (exists("validate_page_progression")) {
-          # Pass item_bank and current language in config for validation
-          config_with_items <- config
-          config_with_items$item_bank <- item_bank
-          config_with_items$current_language <- rv$language
-          validation <- validate_page_progression(rv$current_page, input, config_with_items)
-          if (!validation$valid) {
-            output$validation_errors <- shiny::renderUI({
-              current_lang <- rv$language %||% config$language %||% "de"
-              show_validation_errors(validation$errors, language = current_lang)
-            })
-            validation_passed <- FALSE
-          }
-        }
-        
-        # Then check custom validation function if provided
-        if (validation_passed && !is.null(config$validation_function) && is.function(config$validation_function)) {
-          tryCatch({
-            # Get current page info for custom validation
-            current_page <- config$custom_page_flow[[rv$current_page]]
-            page_id <- current_page$id %||% paste0("page_", rv$current_page)
-            
-            # Call custom validation function
-            custom_validation <- config$validation_function(page_id, input, rv)
-            
-            if (!is.null(custom_validation) && !custom_validation$valid) {
-              # Show custom validation error messages
-              output$validation_errors <- shiny::renderUI({
-                current_lang <- rv$language %||% config$language %||% "de"
-                # Use language-aware fallback message
-                error_message <- custom_validation$message %||% get_validation_fallback_message(current_lang)
-                show_validation_errors(error_message, language = current_lang)
-              })
-              
-              validation_passed <- FALSE
-            }
-          }, error = function(e) {
-            logger(sprintf("Error in custom validation function: %s", e$message), level = "WARNING")
-            # Continue with validation passed if custom validation fails
-          })
-        }
-        
-        if (!validation_passed) {
-          return()  # Don't proceed if validation fails
-        }
-        
-        # Collect current page data (could be demographics or items)
+        if (!page_is_valid()) return()  # Don't proceed if validation fails
+
+        # Save the answers of this page
         current_page <- config$custom_page_flow[[rv$current_page]]
-        
-        if (current_page$type == "demographics") {
-          # Same rule as for "next": page fields, else config$demographics
-          demo_vars <- current_page$demographics %||% config$demographics
-          page_data <- list()
-          for (dem in demo_vars) {
-            input_id <- paste0("demo_", dem)
-            value <- input[[input_id]]
-            if (!is.null(value) && length(value) > 0 && !all(value == "")) {
-              rv$demo_data[[dem]] <- value
-              page_data[[dem]] <- value
-            }
-          }
-          
-          # Update session dataset with final demographic data
-          if (length(page_data) > 0 && exists("update_session_dataset", mode = "function")) {
-            tryCatch({
-              update_session_dataset("demographics", page_data, stage = rv$stage, current_page = rv$current_page, session = session)
-            }, error = function(e) {
-              logger(sprintf("Failed to update session dataset with final demographics: %s", e$message), level = "WARNING")
-            })
-          }
-        } else if (current_page$type == "items") {
-          # Collect item responses from final page
-          if (!is.null(item_bank)) {
-            page_data <- list()
-            current_page_num <- rv$current_page %||% 1
-            page_id <- current_page$id %||% paste0("page_", current_page_num)
-            # Pages whose items were chosen at render time (adaptive, or a
-            # function such as a booklet draw) are read from the page cache
-            if (is.null(current_page$item_indices) ||
-                is.function(current_page$item_indices) ||
-                identical(current_page$item_indices, "adaptive")) {
-              if (!is.null(session$userData$page_selected_items) && !is.null(session$userData$page_selected_items[[page_id]])) {
-                item_indices_to_collect <- session$userData$page_selected_items[[page_id]]
-                logger(sprintf("Using cached item selection for final page %s: items %s", page_id, paste(item_indices_to_collect, collapse = ", ")))
-              } else if (!is.null(rv$administered) && length(rv$administered) > 0) {
-                # Fallback: get the last administered item
-                item_indices_to_collect <- tail(rv$administered, 1)
-                logger(sprintf("Using last administered item as fallback for final page: item %d", item_indices_to_collect))
-              } else {
-                item_indices_to_collect <- integer(0)
-                logger("WARNING: No item found to collect response for final adaptive page")
-              }
-            } else {
-              item_indices_to_collect <- current_page$item_indices
-            }
-            
-            for (idx in item_indices_to_collect) {
-              if (idx <= nrow(item_bank)) {
-                item <- item_bank[idx, ]
-                item_id <- item$id %||% paste0("item_", idx)
-                input_id <- .inrep_make_page_item_input_id(page_id, item_id)
-                input_candidates <- c(input_id, item_id, paste0("item_", item_id))
-                value <- NULL
-                found_input <- NA_character_
-                for (iid in input_candidates) {
-                  if (!is.null(input[[iid]]) && input[[iid]] != "") {
-                    value <- input[[iid]]
-                    found_input <- iid
-                    break
-                  }
-                }
-                if (!is.null(value) && value != "") {
-                  response_key <- .inrep_make_page_item_response_key(page_id, item_id)
-                  rv$responses[idx] <- as.numeric(value)
-                  page_data[[response_key]] <- as.numeric(value)
-                  # also store legacy/keyed entry
-                  rv$item_responses[[response_key]] <- value
-                  rv$item_responses[[paste0("item_", item_id)]] <- value
-                  rv$item_responses[[item_id]] <- value
-                  
-                  logger(sprintf("Saved final page item response %d (id: %s) from input %s: %s", idx, item_id, found_input, value))
-                }
-              }
-            }
-            
-            # Update session dataset with final item responses
-            if (length(page_data) > 0 && exists("update_session_dataset", mode = "function")) {
-              tryCatch({
-                update_session_dataset("items", page_data, stage = rv$stage, current_page = rv$current_page, session = session)
-              }, error = function(e) {
-                logger(sprintf("Failed to update session dataset with final item responses: %s", e$message), level = "WARNING")
-              })
-            }
-          }
-        }
-        
+        collect_page_answers(current_page)
+
         # Final page before the results: run its completion_handler as "next" does
         if (!identical(current_page$type, "results")) run_page_completion_handler(current_page)
 
@@ -4811,28 +4581,9 @@ launch_study <- function(
         }
 
         # Build rv$cat_result for the results pages (also when a
-        # results_processor is given). First copy any demo_<name> inputs that
-        # are still missing from rv$demo_data.
+        # results_processor is given)
+        copy_missing_demographics()
         if (!is.null(config$demographics) && length(config$demographics) > 0) {
-          if (is.null(rv$demo_data) || !is.list(rv$demo_data)) {
-            rv$demo_data <- stats::setNames(
-              as.list(rep(NA, length(config$demographics))),
-              config$demographics
-            )
-          }
-          for (dem_name in config$demographics) {
-            input_id <- paste0("demo_", dem_name)
-            val <- tryCatch(input[[input_id]], error = function(e) NULL)
-            if (!is.null(val) && !identical(trimws(as.character(val)), "")) {
-              current_val <- rv$demo_data[[dem_name]]
-              is_current_empty <- is.null(current_val) ||
-                (length(current_val) == 1 && (is.na(current_val) || trimws(as.character(current_val)) == ""))
-              if (is_current_empty) {
-                rv$demo_data[[dem_name]] <- trimws(as.character(val))
-                logger(sprintf("Collected demo field '%s' = '%s' at submit", dem_name, trimws(as.character(val))), level = "INFO")
-              }
-            }
-          }
           # Warn about any still-missing demographics (respecting exclude_from_recording)
           excluded_fields <- config$exclude_from_recording %||% character(0)
           for (dem_name in config$demographics) {
@@ -5719,4 +5470,35 @@ launch_study <- function(
     logger(sprintf("Study ready. Run shiny::runApp(app) or access at http://%s:%d", host, port), level = "INFO")
     return(app)
   }
+}
+
+# TRUE if an input holds an answer. Blank fields arrive as NULL (radio,
+# checkbox), "" (text, select) or NA (number).
+#' @noRd
+.inrep_has_answer <- function(value) {
+  if (is.null(value) || length(value) == 0) return(FALSE)
+  value <- as.character(unlist(value))
+  any(!is.na(value) & value != "")
+}
+
+# Item bank rows shown on an item page, as chosen by render_items_page().
+#' @noRd
+.inrep_page_item_rows <- function(page, page_id, config, rv, session, n_items) {
+  indices <- page$item_indices
+  chosen_at_render <- is.function(indices) || identical(indices, "adaptive") ||
+    (is.null(indices) && is.null(page$item_range) && isTRUE(config$adaptive))
+
+  rows <- if (chosen_at_render) {
+    # Adaptive pages and functions (such as a booklet draw): page cache, else
+    # the last administered item
+    session$userData$page_selected_items[[page_id]] %||% utils::tail(rv$administered, 1)
+  } else if (!is.null(indices)) {
+    indices
+  } else if (!is.null(page$item_range)) {
+    page$item_range[1]:page$item_range[2]
+  } else {
+    items_per_page <- page$items_per_page %||% config$items_per_page %||% 5
+    seq_len(items_per_page) + ((rv$item_page %||% 1) - 1) * items_per_page
+  }
+  rows[rows <= n_items]
 }
