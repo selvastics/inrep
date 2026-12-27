@@ -64,7 +64,9 @@
 #' @param input_types Named list specifying input types for demographic fields.
 #'   Options: \code{"text"}, \code{"numeric"}, \code{"select"}, \code{"radio"}, \code{"checkbox"}.
 #' @param scoring_fun Function to score item responses, or \code{NULL} for default scoring.
-#'   Should accept response and correct answer, return numeric score.
+#'   Should accept response and correct answer, return numeric score. For the GRM
+#'   the score must be the category number 1, 2, .... The default scoring takes
+#'   the answers from \code{ResponseCategories}, which may start at 1 or at 0.
 #' @param adaptive_start Integer item number at which adaptive (Fisher-information)
 #'   selection begins. Items before it are selected at random. Defaults to
 #'   \code{min_items} (5 by default, so items 1 to 4 are random). Set to 1 for

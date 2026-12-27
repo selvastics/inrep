@@ -4745,7 +4745,10 @@ launch_study <- function(
 
       if (config$adaptive) {
         base::tryCatch({
-          ability <- inrep::estimate_ability(rv, item_bank, config)
+          ability <- inrep::estimate_ability(
+            list(responses = graded_responses(rv$responses, rv$administered, item_bank, config),
+                 administered = rv$administered),
+            item_bank, config)
           rv$current_ability <- ability$theta
           rv$current_se <- ability$se
           logger(base::sprintf("Estimated ability: theta=%.2f, se=%.3f", ability$theta, ability$se))

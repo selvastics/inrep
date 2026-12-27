@@ -30,7 +30,10 @@
 #'
 #' Response coding: dichotomous models expect 0/1. The GRM expects categories
 #' \code{1, ..., K + 1} for \code{K} thresholds \code{b1 < ... < bK}
-#' (Samejima, 1969). Responses that are \code{NA}, outside this range or
+#' (Samejima, 1969). In a live study, answers to items with
+#' \code{ResponseCategories = "0,1,2,..."} are recoded to this before scoring
+#' (the data keep the answers as given); when calling this function yourself, add 1 to
+#' such answers. Responses that are \code{NA}, outside this range or
 #' without an item in the bank are skipped. The logistic metric is used without the scaling constant 1.7.
 #'
 #' Missing parameters are filled with fixed defaults (for example \code{a = 1.2}
@@ -40,8 +43,8 @@
 #' before use. In a GRM bank with items of different length, \code{NA} in the
 #' last threshold columns is not a missing parameter if
 #' \code{ResponseCategories} lists the item's categories: an item with
-#' \code{"1,2,3,4"} uses \code{b1} to \code{b3}. For 1PL, a column \code{a} is used if present, so it should be
-#' constant across items.
+#' \code{"1,2,3,4"} uses \code{b1} to \code{b3}. For 1PL, a column \code{a} is used if present (the common
+#' slope of the calibration), so it should be constant across items; without it the slope is 1.
 #'
 #' @export
 #'
@@ -206,6 +209,30 @@ item_parameters <- function(item_bank, items, model) {
     c_par[is.na(c_par)] <- 0.15
   }
   list(a = a, b = b, c = c_par)
+}
+
+# Answers of a GRM study as categories 1, 2, ... of the model. Items whose
+# ResponseCategories start at 0 are moved up by one. Answers scored by the
+# study's own scoring_fun are left as they are, and so are items with more
+# categories than the thresholds allow, where 0 may stand for "don't know".
+graded_responses <- function(responses, administered, item_bank, config) {
+  categories <- item_bank[["ResponseCategories"]]
+  as_given <- is.null(config$scoring_fun) ||
+    identical(body(config$scoring_fun), quote(as.numeric(response)))
+  if (config$model != "GRM" || !as_given || is.null(categories)) return(responses)
+  items <- administered[seq_along(responses)]
+  n_thresholds <- lengths(item_parameters(item_bank, items, "GRM")$b)
+  from_zero <- coded_from_zero(categories[items], n_thresholds)
+  responses + as.integer(from_zero)
+}
+
+# TRUE for "0,1,2,3,4" with four thresholds, in any order
+coded_from_zero <- function(categories, n_thresholds) {
+  codes <- strsplit(as.character(categories), ",")
+  vapply(seq_along(codes), function(i) {
+    x <- suppressWarnings(as.numeric(codes[[i]]))
+    length(x) > 1 && !anyNA(x) && min(x) == 0 && max(x) <= n_thresholds[i]
+  }, logical(1))
 }
 
 # Number of categories listed in ResponseCategories, NA if there is none

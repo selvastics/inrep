@@ -186,12 +186,12 @@ parameter_notes <- function(item_bank, model) {
     add(vapply(seq_along(own), function(i) {
       any(diff(own[[i]]) * sign(slope[i]) < 0, na.rm = TRUE)
     }, logical(1)), "have thresholds that are not in order")
-    codes <- strsplit(as.character(value("ResponseCategories") %||% character(0)), ",")
-    add(vapply(codes, function(x) {
+    categories <- as.character(value("ResponseCategories") %||% character(0))
+    add(vapply(strsplit(categories, ","), function(x) {
       x <- suppressWarnings(as.numeric(x))
       length(x) > 1 && !anyNA(x) && !identical(as.numeric(sort(x)), as.numeric(seq_along(x)))
-    }, logical(1)), paste(
-      "have response categories that are not coded 1, 2, 3, ...; the GRM expects",
+    }, logical(1)) & !coded_from_zero(categories, lengths(own)), paste(
+      "have response categories that are not coded 1, 2, 3, ... (or from 0); the GRM expects",
       "this coding, so recode the responses with scoring_fun"))
   } else {
     b <- value("b", "difficulty")
