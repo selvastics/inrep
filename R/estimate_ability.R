@@ -105,51 +105,30 @@ estimate_ability <- function(rv, item_bank, config) {
     seq(-4, 4, length.out = 100)
   }
   
-  # Same column aliases as select_next_item() and launch_study()
-  nms <- names(item_bank)
-  if (!"a" %in% nms && "discrimination" %in% nms) item_bank$a <- item_bank$discrimination
-  if (!"b" %in% nms && "difficulty" %in% nms) item_bank$b <- item_bank$difficulty
-  if (!"a" %in% names(item_bank)) item_bank$a <- NA_real_
-  
   n_theta <- length(theta_grid)
   prior <- dnorm(theta_grid, config$theta_prior[1], config$theta_prior[2])
   prior <- prior / sum(prior)
   
-  default_a <- switch(config$model, "1PL" = 1.0, "2PL" = 1.2, "3PL" = 1.0, "GRM" = 1.5, 1.0)
-  b_cols <- grep("^b[0-9]+$", names(item_bank), value = TRUE)
+  par <- item_parameters(item_bank, administered, config$model)
   is_grm <- config$model == "GRM"
-  has_c <- config$model == "3PL" && "c" %in% names(item_bank)
   
   log_likelihood <- numeric(n_theta)
   
   for (j in seq_along(responses)) {
-    item_idx <- administered[j]
-    a <- item_bank$a[item_idx]
-    if (is.na(a)) a <- default_a
+    a <- par$a[j]
     resp <- as.integer(responses[j])
     
     if (is_grm) {
-      b <- as.numeric(item_bank[item_idx, b_cols])
+      b <- par$b[[j]]
       if (length(b) == 0) return(list(theta = config$theta_prior[1], se = config$theta_prior[2]))
-      if (any(is.na(b))) {
-        na_idx <- which(is.na(b))
-        for (k in na_idx) b[k] <- (k - (length(b) + 1) / 2) * 1.2
-        b <- sort(b)
-        for (k in 2:length(b)) if (b[k] <= b[k-1]) b[k] <- b[k-1] + 0.1
-      }
       n_cat <- length(b) + 1
       if (is.na(resp) || resp < 1 || resp > n_cat) next
-      P_star_mid <- vapply(b, function(bk) 1 / (1 + exp(-a * (theta_grid - bk))), numeric(n_theta))
-      if (length(b) == 1) P_star_mid <- matrix(P_star_mid, ncol = 1)
-      P_star <- cbind(1, P_star_mid, 0)
-      P_cat <- pmax(P_star[, resp] - P_star[, resp + 1L], 1e-10)
-      log_likelihood <- log_likelihood + log(P_cat)
+      upper <- if (resp == 1L) 1 else 1 / (1 + exp(-a * (theta_grid - b[resp - 1L])))
+      lower <- if (resp == n_cat) 0 else 1 / (1 + exp(-a * (theta_grid - b[resp])))
+      log_likelihood <- log_likelihood + log(pmax(upper - lower, 1e-10))
     } else {
       if (is.na(resp) || !resp %in% c(0L, 1L)) next
-      b_val <- item_bank$b[item_idx] %||% 0
-      if (is.na(b_val)) b_val <- 0
-      c_param <- if (has_c) { cv <- item_bank$c[item_idx]; if (is.na(cv)) 0.15 else cv } else 0
-      p <- c_param + (1 - c_param) / (1 + exp(-a * (theta_grid - b_val)))
+      p <- par$c[j] + (1 - par$c[j]) / (1 + exp(-a * (theta_grid - par$b[j])))
       # Bound away from 0 and 1: p rounds to exactly 1 for large a * (theta - b),
       # and 0 * log(0) would then give NaN at those grid points.
       p <- pmin(pmax(p, 1e-10), 1 - 1e-10)
@@ -173,4 +152,57 @@ estimate_ability <- function(rv, item_bank, config) {
   }
   
   return(list(theta = theta_est, se = se_est))
+}
+
+#' Item Parameters as Used for Scoring, Item Selection and Simulation
+#'
+#' Reads the parameters of the given items from the bank: column aliases,
+#' threshold columns and the default values for missing parameters. All
+#' functions that need item parameters call this one.
+#'
+#' @param item_bank Data frame with item parameters.
+#' @param items Row indices into \code{item_bank}.
+#' @param model "1PL", "2PL", "3PL" or "GRM".
+#' @return List with \code{a} (numeric vector), \code{b} (GRM: list of
+#'   threshold vectors; otherwise numeric vector) and \code{c} (numeric
+#'   vector, 0 except for 3PL), one entry per element of \code{items}.
+#' @noRd
+item_parameters <- function(item_bank, items, model) {
+  n <- length(items)
+  column <- function(name, alias = name) {
+    v <- item_bank[[name]] %||% item_bank[[alias]]
+    if (is.factor(v)) v <- as.character(v)
+    if (is.null(v)) rep(NA_real_, n) else as.numeric(v[items])
+  }
+  
+  a <- column("a", "discrimination")
+  a[is.na(a)] <- switch(model, "1PL" = 1.0, "2PL" = 1.2, "3PL" = 1.0, "GRM" = 1.5, 1.0)
+  
+  if (model == "GRM") {
+    b_cols <- grep("^b[0-9]+$", names(item_bank), value = TRUE)
+    thresholds <- vapply(b_cols, column, numeric(n))
+    dim(thresholds) <- c(n, length(b_cols))
+    b <- lapply(seq_len(n), function(j) fill_thresholds(thresholds[j, ]))
+    return(list(a = a, b = b, c = rep(0, n)))
+  }
+  
+  b <- column("b", "difficulty")
+  b[is.na(b)] <- 0
+  c_par <- rep(0, n)
+  if (model == "3PL" && "c" %in% names(item_bank)) {
+    c_par <- column("c")
+    c_par[is.na(c_par)] <- 0.15
+  }
+  list(a = a, b = b, c = c_par)
+}
+
+# Missing GRM thresholds: evenly spaced defaults, then sorted with a minimum
+# distance of 0.1 so that every category has a positive probability.
+fill_thresholds <- function(b) {
+  missing <- which(is.na(b))
+  if (length(missing) == 0) return(b)
+  b[missing] <- (missing - (length(b) + 1) / 2) * 1.2
+  b <- sort(b)
+  for (k in seq_along(b)[-1]) if (b[k] <= b[k - 1]) b[k] <- b[k - 1] + 0.1
+  b
 }

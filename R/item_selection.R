@@ -26,9 +26,8 @@
 #' @param config Study configuration from \code{\link{create_study_config}}.
 #'   Fields used: \code{criteria}, \code{model}, \code{adaptive},
 #'   \code{adaptive_start}, \code{fixed_items}, \code{item_groups},
-#'   \code{max_items}, \code{min_items}, \code{max_session_duration},
-#'   \code{theta_prior}, \code{theta_grid}, and optionally
-#'   \code{item_selection_fun} and \code{admin_dashboard_hook}.
+#'   \code{max_items}, \code{max_session_duration}, \code{theta_prior}, and
+#'   optionally \code{item_selection_fun} and \code{admin_dashboard_hook}.
 #'
 #' @return Integer index of the selected item, or \code{NULL} if the session
 #'   time limit (\code{max_session_duration}, in minutes) is exceeded,
@@ -154,11 +153,6 @@ select_next_item <- function(rv, item_bank, config) {
     return(NULL)
   }
 
-  if (config$min_items > nrow(item_bank)) {
-    message("min_items exceeds item bank size, adjusting to item bank size")
-    config$min_items <- nrow(item_bank)
-  }
-
   if (!is.null(config$fixed_items) && item_number <= length(config$fixed_items)) {
     if (!is.numeric(config$fixed_items) || any(config$fixed_items < 1) || any(config$fixed_items > nrow(item_bank))) {
       message("Invalid fixed_items configuration")
@@ -230,30 +224,14 @@ select_next_item <- function(rv, item_bank, config) {
     return(item)
   }
 
-  if (is.null(config$theta_grid) || !is.numeric(config$theta_grid) || length(config$theta_grid) < 2) {
-    message("Invalid theta_grid, using default grid (-4, 4, 100)")
-    config$theta_grid <- seq(-4, 4, length.out = 100)
-  }
-
-  if ("content" %in% names(item_bank) && !"Question" %in% names(item_bank)) item_bank$Question <- item_bank$content
-  if ("discrimination" %in% names(item_bank) && !"a" %in% names(item_bank)) item_bank$a <- item_bank$discrimination
-  if ("difficulty" %in% names(item_bank) && !"b" %in% names(item_bank)) item_bank$b <- item_bank$difficulty
+  nms <- names(item_bank)
+  if ("discrimination" %in% nms) nms <- c(nms, "a")
+  if ("difficulty" %in% nms) nms <- c(nms, "b")
   required_cols <- if (config$model == "GRM") c("a", "b1") else if (config$model == "3PL") c("a", "b", "c") else c("a", "b")
-  if (!all(required_cols %in% names(item_bank))) {
+  if (!all(required_cols %in% nms)) {
     message(sprintf("Item bank missing required columns for %s model: %s", config$model, paste(required_cols, collapse = ", ")))
     return(NULL)
   }
-
-  group_of <- function(i) {
-    for (g in names(config$item_groups)) if (i %in% config$item_groups[[g]]) return(g)
-    "Other"
-  }
-  group_weights <- if (!is.null(config$item_groups)) {
-    group_counts <- table(factor(vapply(administered, group_of, character(1)),
-                                 levels = c(names(config$item_groups), "Other")))
-    weights <- 1 / (1 + (group_counts / max(1, length(administered))))
-    setNames(as.numeric(weights[names(config$item_groups)]), names(config$item_groups))
-  } else rep(1, length(available))
 
   current_theta <- rv$current_ability %||% config$theta_prior[1] %||% 0
   if (!is.numeric(current_theta) || length(current_theta) == 0 || !is.finite(current_theta)) {
@@ -262,30 +240,23 @@ select_next_item <- function(rv, item_bank, config) {
   }
 
   # Fisher information at the point estimate; "MEI" computes its own values below.
-  info <- vapply(available, function(i) {
-    compute_item_info_single(current_theta, i, item_bank, config)
+  par <- item_parameters(item_bank, available, config$model)
+  info <- vapply(seq_along(available), function(j) {
+    item_information(current_theta, par, j, config$model)
   }, numeric(1))
 
   # sample(x, 1) draws from 1:x when x is a single number, so index explicitly.
   pick1 <- function(v) v[sample.int(length(v), 1L)]
 
-  if (length(info) == 0 || all(is.na(info) | info <= 0)) {
+  if (all(info <= 0)) {
     message("No valid information values, selecting random item")
     return(pick1(available))
   }
 
-  item <- if (config$criteria == "RANDOM") {
+  criteria <- config$criteria %||% "MI"
+  item <- if (criteria == "RANDOM") {
     pick1(available)
-  } else if (config$criteria == "MI") {
-    max_info <- max(info, na.rm = TRUE)
-    top_items <- available[info >= max_info]
-    if (length(top_items) == 0) {
-      message("No items meet MI criteria, selecting random item")
-      pick1(available)
-    } else {
-      pick1(top_items)
-    }
-  } else if (config$criteria == "MEI") {
+  } else if (criteria == "MEI") {
     # Posterior-weighted Fisher information. The posterior is approximated by
     # N(theta_hat, SE^2); with an IRT likelihood the true posterior is not
     # normal, so this is an approximation.
@@ -297,65 +268,38 @@ select_next_item <- function(rv, item_bank, config) {
                        length.out = 21)
     mei_weights <- dnorm(mei_grid, current_theta, se_post)
     mei_weights <- mei_weights / sum(mei_weights)
-    info_mei <- vapply(available, function(i) {
-      sum(mei_weights * vapply(mei_grid, function(t)
-        compute_item_info_single(t, i, item_bank, config), numeric(1)))
+    info_mei <- vapply(seq_along(available), function(j) {
+      sum(mei_weights * item_information(mei_grid, par, j, config$model))
     }, numeric(1))
-    if (all(is.na(info_mei) | info_mei <= 0)) {
+    if (all(info_mei <= 0)) {
       message("No valid MEI values, falling back to random selection")
       pick1(available)
     } else {
-      top_items <- available[info_mei >= max(info_mei, na.rm = TRUE)]
-      if (length(top_items) == 0L) pick1(available) else pick1(top_items)
+      pick1(available[info_mei >= max(info_mei)])
     }
-  } else if (config$criteria == "WEIGHTED") {
-    group_indices <- vapply(available, group_of, character(1))
-    weight_values <- group_weights[group_indices]
-    weight_values[is.na(weight_values)] <- 1
-    probs <- info * weight_values
-    if (length(probs) == 0 || all(is.na(probs) | probs <= 0)) {
-      message("Invalid probabilities for WEIGHTED criteria, selecting random item")
-      return(pick1(available))
+  } else if (criteria == "WEIGHTED") {
+    # Weight 1 / (1 + share of the administered items in the item's group);
+    # items in no group have weight 1.
+    group_of <- function(i) {
+      for (g in names(config$item_groups)) if (i %in% config$item_groups[[g]]) return(g)
+      NA_character_
     }
-    probs <- probs / sum(probs, na.rm = TRUE)
+    groups_used <- vapply(administered, group_of, character(1))
+    weights <- vapply(available, function(i) {
+      g <- group_of(i)
+      if (is.na(g)) 1 else 1 / (1 + sum(groups_used == g, na.rm = TRUE) / max(1, length(administered)))
+    }, numeric(1))
+    probs <- info * weights
+    probs <- probs / sum(probs)
     available[sample.int(length(available), 1L, prob = probs)]
-  } else if (config$criteria == "MFI") {
-    top_items <- available[info >= 0.95 * max(info, na.rm = TRUE)]
-    if (length(top_items) == 0L) {
-      message("No items meet MFI criteria, selecting random item")
-      pick1(available)
-    } else {
-      pick1(top_items)
-    }
+  } else if (criteria == "MFI") {
+    pick1(available[info >= 0.95 * max(info)])
   } else {
-    # Unrecognised criteria: maximum information
-    top_items <- available[info >= max(info, na.rm = TRUE)]
-    if (length(top_items) == 0L) {
-      message("No items meet default criteria, selecting random item")
-      pick1(available)
-    } else {
-      pick1(top_items)
-    }
+    # "MI", also for an unrecognised criterion
+    pick1(available[info >= max(info)])
   }
 
-  # Guard against returning an administered item (only reachable if the
-  # domain fallback or a criterion above misbehaves).
-  if (!is.null(item) && (item %in% administered)) {
-    orig_item <- item
-    fallback_pool <- setdiff(seq_len(nrow(item_bank)), administered)
-    if (length(fallback_pool) == 0L) {
-      message("Duplicate guard: no items remaining after dedup")
-      return(NULL)
-    }
-    fb_info <- vapply(fallback_pool,
-      function(j) compute_item_info_single(current_theta, j, item_bank, config),
-      numeric(1L))
-    item <- fallback_pool[which.max(fb_info)]
-    message(sprintf("Duplicate guard: item %d already administered; redirected to item %d",
-                    orig_item, item))
-  }
-
-  message(sprintf("Selected item %d (maximum information among available items: %f)", item, max(info, na.rm = TRUE)))
+  message(sprintf("Selected item %d (maximum information among available items: %f)", item, max(info)))
   if (!is.null(config$admin_dashboard_hook) && is.function(config$admin_dashboard_hook)) {
     config$admin_dashboard_hook(list(
       item = item,
@@ -436,18 +380,15 @@ fast_select_next_item <- function(rv, item_bank, config, max_compute = 15) {
   current_theta <- rv$current_ability %||% config$theta_prior[1] %||% 0
   if (!is.finite(current_theta)) current_theta <- 0
 
-  info <- vapply(available, function(i) {
-    compute_item_info_single(current_theta, i, item_bank, config)
+  par <- item_parameters(item_bank, available, config$model)
+  info <- vapply(seq_along(available), function(j) {
+    item_information(current_theta, par, j, config$model)
   }, numeric(1))
 
-  if (all(is.na(info) | info <= 0)) {
+  if (all(info <= 0)) {
     return(available[sample.int(length(available), 1L)])
   }
 
-  best_items <- available[info >= 0.9 * max(info, na.rm = TRUE)]
-  if (length(best_items) == 0) {
-    best_items <- available[which.max(info)]
-  }
-
+  best_items <- available[info >= 0.9 * max(info)]
   return(best_items[sample.int(length(best_items), 1L)])
 }
