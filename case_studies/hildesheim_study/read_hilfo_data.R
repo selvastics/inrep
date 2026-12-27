@@ -2,7 +2,7 @@
 # Reads the CSV files of the HilFo study
 # =============================================================================
 # 
-# This script reads CSV files from the study_data folder, processes the data,
+# This script reads CSV files from the study_data/hilfo_results folder, processes the data,
 # applies reverse coding, computes scale scores, adds variable and value labels,
 # and exports the data to SPSS (.sav) and Excel (.xlsx) formats.
 #
@@ -13,22 +13,23 @@
 # scale for psychometric analysis.
 #
 # FOLDER STRUCTURE:
-#   The script should be in a folder, with a "study_data" subfolder containing CSV files:
+#   The script should be in a folder with the subfolder study_data/hilfo_results:
 #   
 #   your_folder/
 #     read_hilfo_data.R
 #     study_data/
-#       file1.csv
-#       file2.csv
-#       ...
+#       hilfo_results/
+#         file1.csv
+#         file2.csv
+#         ...
 #     output/          (created automatically)
 #       hilfo_combined.sav
 #       hilfo_combined.xlsx
 #       hilfo_combined.sps
 #
 # USAGE:
-#   1. Place your CSV files in a folder named "study_data" (in the same directory as this script)
-#   2. Run: process_all_csv_files(input_dir = "study_data", output_dir = "output")
+#   1. Place your CSV files in study_data/hilfo_results (in the same directory as this script)
+#   2. Run this script, or: process_all_csv_files(input_dir = "study_data/hilfo_results", output_dir = "output")
 #   3. Find processed files in the "output" folder (or your specified output_dir)
 #
 # OUTPUT:
