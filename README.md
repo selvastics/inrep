@@ -148,9 +148,9 @@ launch_study(config, bfi_items)
 
 ## Example Datasets
 
-* `bfi_items`: 30 Big Five style items with simulated GRM parameters
+* `bfi_items`: 30 Big Five style items with invented GRM parameters
 * `math_items`: 40 placeholder items (no real item text) with simulated GRM parameters
-* `cognitive_items`: 50 items with simulated 2PL values, without answer options or a key; meant for trying out `run_simulation()`
+* `cognitive_items`: 50 informal items with simulated 2PL values, without answer options or a key; meant for trying out `run_simulation()`
 
 ## Configuration
 

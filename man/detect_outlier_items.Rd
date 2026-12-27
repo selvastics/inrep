@@ -34,13 +34,13 @@ if (nrow(outliers) > 0) {
   cat("Items flagged for review:\n")
   print(outliers[, c("Question", "a")])
 } else {
-  cat("All items meet quality standards\n")
+  cat("No item has a discrimination below 0.2\n")
 }
 
 # Example 2: Higher cut-off
 strict_outliers <- detect_outlier_items(bfi_items, discrimination_threshold = 0.7)
 
-cat("Items below strict threshold (0.7):\n")
+cat("Items with a discrimination below 0.7:\n")
 print(strict_outliers[, c("Question", "a")])
 
 # Example 3: Drop flagged items

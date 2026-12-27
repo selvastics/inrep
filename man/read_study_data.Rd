@@ -51,9 +51,12 @@ Each file has one row with these columns:
     records it (built-in adaptive flow).}
 }
 
-The item columns can be passed to \code{TAM::tam.mml()} as they are. The
-missing-by-design pattern is kept, and the background variables are in the
-same data frame for conditioning or imputation models.
+The item columns can be used for a calibration, for example with
+\code{TAM::tam.mml()}. TAM expects the lowest category to be 0, so subtract 1
+from responses stored as 1, 2, ... Reverse-keyed items have to be recoded, and
+multiple-choice answers (positions of the chosen option) scored against the
+key, before that. The missing-by-design pattern is kept, and the background
+variables are in the same data frame for conditioning or imputation models.
 
 Files are not encrypted. Where they are stored, and for how long, is the
 researcher's responsibility.
@@ -64,7 +67,7 @@ launch_study(config, item_bank, save_data = TRUE)
 
 dat <- read_study_data("ICAR_booklets")
 resp <- dat[, item_bank$id]
-mod <- TAM::tam.mml(resp)
+mod <- TAM::tam.mml(resp - 1)   # rating items stored as 1, 2, ...
 }
 
 }

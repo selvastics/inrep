@@ -419,22 +419,22 @@ validate_session <- function(rv, config, webdav_url = NULL, password = NULL, sha
 #'   total_time = 450
 #' )
 #' 
-#' # Save to institutional cloud storage
+#' # Upload with a password
 #' success <- save_session_to_cloud(
 #'   rv, config,
-#'   webdav_url = "https://research.university.edu/webdav/",
-#'   password = "institutional_password"
+#'   webdav_url = "https://cloud.example.org/remote.php/webdav/",
+#'   password = Sys.getenv("WEBDAV_PASSWORD")
 #' )
 #' 
 #' if (success) {
-#'   message("Session data successfully archived")
+#'   message("Session data uploaded")
 #' } else {
-#'   warning("Cloud storage failed - implement backup strategy")
+#'   warning("Upload failed; keep the local copy")
 #' }
 #' 
-#' # Anonymous cloud storage
+#' # Folder that accepts uploads without a password
 #' save_session_to_cloud(rv, config, 
-#'   webdav_url = "https://public.cloud.com/webdav/", 
+#'   webdav_url = "https://cloud.example.org/public.php/webdav/", 
 #'   password = NULL)
 #' }
 #'

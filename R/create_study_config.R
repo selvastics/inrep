@@ -8,7 +8,8 @@
 #'   or \code{NULL} for no demographic data collection.
 #' @param study_key Character string providing unique identifier for the study. 
 #'   Defaults to auto-generated UUID for session tracking.
-#' @param min_SEM Numeric value specifying minimum standard error for stopping criterion.
+#' @param min_SEM Numeric value for the stopping rule: the test
+#'   stops once the standard error is at or below this value.
 #'   The standard error is the posterior standard deviation of inrep's EAP estimate.
 #'   Typical values: 0.2-0.4.
 #' @param min_items Integer minimum number of items to administer before stopping rules apply.
@@ -109,8 +110,12 @@
 #'   \code{"Midnight"}, \code{"Sunset"}, \code{"Forest"}, \code{"Ocean"}, \code{"Berry"}, \code{"Professional"}.
 #' @param language Character string specifying interface language. 
 #'   Options: \code{"en"}, \code{"de"}, \code{"es"}, \code{"fr"}.
-#' @param item_translations Named list of item translations by language code, 
-#'   or \code{NULL} for single-language studies.
+#' @param item_translations Named list by language code, or \code{NULL} for
+#'   single-language studies. Each entry is a data frame with one row per item, in the
+#'   order of the item bank, and the column \code{Question} (for right/wrong items also
+#'   \code{Option1} to \code{Option4} and \code{Answer}). It is used by the built-in item
+#'   pages; in a \code{custom_page_flow}, give the English texts in a \code{Question_EN}
+#'   column of the item bank.
 #' @param report_formats Character vector, a subset of \code{"rds"}, \code{"csv"},
 #'   \code{"json"}, \code{"pdf"}. Validated and stored; currently not read
 #'   elsewhere in inrep.
@@ -232,7 +237,7 @@
 #' \dontrun{
 #' # Example 1: Adaptive GRM study
 #' basic_config <- create_study_config(
-#'   name = "Big Five Example",
+#'   name = "Adaptive Example",
 #'   model = "GRM",
 #'   demographics = c("Age", "Gender", "Education"),
 #'   max_items = 15,
@@ -295,23 +300,17 @@
 #'   language = "en"
 #' )
 #' 
-#' # Example 4: Item translations
+#' # Example 4: Item translations, one row per item in the order of the item bank
 #' multilingual_config <- create_study_config(
-#'   name = "Cross-Cultural Personality Study",
-#'   model = "GRM",
-#'   min_items = 20,
-#'   max_items = 40,
-#'   min_SEM = 0.25,
+#'   name = "Two Languages",
+#'   adaptive = FALSE,
+#'   max_items = 2,
 #'   language = "en",
 #'   item_translations = list(
-#'     "de" = list(
-#'       "I see myself as someone who is talkative" = "Ich sehe mich als jemanden, der gesprächig ist",
-#'       "I see myself as someone who is reserved" = "Ich sehe mich als jemanden, der reserviert ist"
-#'     ),
-#'     "es" = list(
-#'       "I see myself as someone who is talkative" = "Me veo como alguien que es hablador",
-#'       "I see myself as someone who is reserved" = "Me veo como alguien que es reservado"
-#'     )
+#'     de = data.frame(Question = c("Ich schließe leicht Freundschaften.",
+#'                                  "Ich rede nicht viel.")),
+#'     es = data.frame(Question = c("Hago amigos con facilidad.",
+#'                                  "No hablo mucho."))
 #'   ),
 #'   demographics = c("Age", "Gender", "Country"),
 #'   session_save = TRUE

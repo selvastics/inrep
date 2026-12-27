@@ -47,11 +47,10 @@
 #' Built-in example item banks:
 #'
 #' \itemize{
-#'   \item \code{bfi_items}: 30 Big Five style personality items with simulated GRM parameters
+#'   \item \code{bfi_items}: 30 Big Five style personality items with invented GRM parameters
 #'   \item \code{math_items}: 40 placeholder mathematics items (no real item text) with simulated GRM parameters
-#'   \item \code{cognitive_items}: 50 cognitive items with simulated difficulty and
-#'     discrimination values (columns \code{content}, \code{difficulty}, \code{discrimination},
-#'     not in the format \code{launch_study()} expects)
+#'   \item \code{cognitive_items}: 50 informal cognitive items with simulated 2PL
+#'     parameters, without answer options or a key; for trying out \code{run_simulation()}
 #' }
 #'
 #' @section Support:

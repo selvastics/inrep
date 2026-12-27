@@ -2,8 +2,7 @@
 #'
 #' Builds the Shiny application for a study and either returns it or runs it.
 #' The study is either a fixed-form questionnaire or a computerized adaptive
-#' test (CAT), as set in \code{config}. The function is currently one large
-#' function and is meant to be split into smaller internal helpers.
+#' test (CAT), as set in \code{config}.
 #'
 #' @export
 #' @param config A study configuration list created by
@@ -199,9 +198,10 @@
 #' library(inrep)
 #' data(bfi_items)
 #'
-#' # Example 1: adaptive personality assessment with the GRM
+#' # Example 1: adaptive test with the GRM. The parameters of bfi_items are
+#' # invented and the items cover five traits, so the score has no meaning.
 #' basic_config <- create_study_config(
-#'   name = "Big Five Personality Assessment",
+#'   name = "Adaptive Example",
 #'   model = "GRM",
 #'   max_items = 15,
 #'   min_SEM = 0.3,
@@ -211,8 +211,9 @@
 #' )
 #' launch_study(basic_config, bfi_items)
 #'
-#' # Example 2: adaptive cognitive test with the 2PL and a monitoring hook
-#' data(cognitive_items)
+#' # Example 2: adaptive multiple-choice test with the 2PL and a monitoring hook.
+#' # my_items is your calibrated bank with Question, Option1 to Option4, Answer,
+#' # a and b.
 #' cog_config <- create_study_config(
 #'   name = "Cognitive Ability Assessment",
 #'   model = "2PL",
@@ -225,7 +226,7 @@
 #' )
 #' launch_study(
 #'   config = cog_config,
-#'   item_bank = cognitive_items,
+#'   item_bank = my_items,
 #'   admin_dashboard_hook = function(session_data) {
 #'     cat("Participant ID:", session_data$participant_id, "\n")
 #'     cat("Progress:", session_data$progress, "%\n")
@@ -4733,8 +4734,6 @@ launch_study <- function(
           })
         }
 
-        # The old message ("Your response has been saved") was shown also
-        # when the response had not been stored.
         if (!response_recorded) {
           rv$error_message <- "Your response could not be processed. Please answer this question again."
         }
@@ -4779,10 +4778,8 @@ launch_study <- function(
             })
           }
         }, error = function(e) {
-          # Keep the previous theta and SE. The former fallback used the mean
-          # of the raw item scores as theta and their SD / sqrt(n) as SE,
-          # which are not on the theta scale and were then compared with
-          # min_SEM by the stopping rule.
+          # Keep the previous theta and SE: a mean of raw scores would not be
+          # on the theta scale that the stopping rule needs.
           logger(base::sprintf("Ability estimation failed; keeping the previous estimate: %s", e$message), level = "WARNING")
         })
       }
