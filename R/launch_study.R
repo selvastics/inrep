@@ -58,7 +58,6 @@
 #'   and item selection with a list containing \code{participant_id},
 #'   \code{progress} (percent of \code{max_items}), \code{theta}, \code{se},
 #'   \code{items_administered} and \code{responses}.
-#' @param accessibility Currently ignored.
 #' @param study_key Character string identifying the study. Overrides
 #'   \code{config$study_key}. Local session files are stored under
 #'   \code{study_data/<study_key>/}.
@@ -74,20 +73,13 @@
 #'   holds the responses by item \code{id} (\code{NA} where not shown), the
 #'   items in the order shown, demographics and times. Read all files with
 #'   \code{\link{read_study_data}()}. Default \code{FALSE}.
-#' @param data_preservation_interval Passed to the internal session state
-#'   (seconds, default 30).
-#' @param keep_alive_interval Passed to the internal session state (seconds,
-#'   default 10).
-#' @param enable_error_recovery Logical, stored in the internal
-#'   error-handling state. \code{launch_study()} does not install the global
-#'   error handler that reads it, so it currently has no visible effect.
+#' @param accessibility,data_preservation_interval,keep_alive_interval,enable_error_recovery,ui_render_delay,package_loading_delay,session_init_delay,show_loading_screen
+#'   Deprecated, no effect.
 #' @param debug_mode Logical (default \code{FALSE}). If \code{TRUE}, a debug
 #'   panel is shown and keyboard shortcuts are enabled: Ctrl+A fills the
 #'   current page, Ctrl+Q fills and advances through all pages until the
 #'   results, Ctrl+Y does the same with shorter delays. For development and
 #'   testing only.
-#' @param ui_render_delay,package_loading_delay,session_init_delay,show_loading_screen
-#'   Currently ignored.
 #' @param immediate_ui Logical (default \code{FALSE}). If \code{TRUE}, the
 #'   optional packages \pkg{ggplot2}, \pkg{DT} and \pkg{shinyWidgets} are
 #'   treated as unavailable, so plots, interactive tables and button-style
@@ -292,7 +284,11 @@ launch_study <- function(
     host = "127.0.0.1",
     ...
 ) {
-  
+  .inrep_no_effect("launch_study", intersect(names(match.call()), c(
+    "accessibility", "data_preservation_interval", "keep_alive_interval",
+    "enable_error_recovery", "ui_render_delay", "package_loading_delay",
+    "session_init_delay", "show_loading_screen")))
+
   # Helper function for language-aware validation messages
   get_validation_fallback_message <- function(current_lang) {
     if (current_lang == "en") {

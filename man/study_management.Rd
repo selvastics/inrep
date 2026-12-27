@@ -8,7 +8,7 @@
 .inrep_is_debug()
 }
 \description{
-Default text templates for study pages, demographic inputs, the custom
-page flow renderer, response-label helpers and page validation.
+Demographic inputs, the custom page flow renderer, response-label helpers
+and page validation.
 }
 \keyword{internal}

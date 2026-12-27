@@ -1,6 +1,8 @@
-#' Create a deployment folder for hosting a study
+#' Create a deployment folder for hosting a study (deprecated)
 #'
 #' @description
+#' Deprecated: use \code{\link{prepare_shinyapps_deploy}}.
+#'
 #' Writes a folder with the study configuration, the item bank, a minimal
 #' \code{app.R} and Markdown notes for hosting the study on a Shiny server.
 #'
@@ -86,6 +88,7 @@ launch_to_inrep_platform <- function(study_config,
                                        security_settings = NULL,
                                        backup_settings = NULL,
                                        validate_deployment = TRUE) {
+  .inrep_deprecated("launch_to_inrep_platform()", "Use prepare_shinyapps_deploy().")
 
   if (missing(study_config) || !is.list(study_config)) {
     stop("study_config must be a valid configuration object created with create_study_config()")

@@ -15,15 +15,13 @@
 #'   \item Study configuration and UI: \code{create_study_config()}, \code{launch_study()}
 #'   \item Fixed and adaptive workflows: \code{estimate_ability()}, \code{select_next_item()}
 #'   \item Item bank checks: \code{validate_item_bank()}
-#'   \item Optional session persistence: \code{session_save}, \code{resume_session()}
+#'   \item One data file per participant: \code{launch_study(save_data = TRUE)}, \code{read_study_data()}
 #' }
 #'
 #' @section Interactive Configuration (inrep-studio):
 #' \href{https://selvastics.shinyapps.io/inrep-studio/}{inrep-studio} is an interactive
 #' Shiny app for building study configurations via a GUI. It generates ready-to-run
-#' \code{inrep} R code. This replaces the earlier LLM prompt generation workflow
-#' (\code{enable_llm_assistance()} and \code{generate_llm_prompt()}), which is now
-#' soft-deprecated.
+#' \code{inrep} R code.
 #'
 #' @section Core Assessment Functions:
 #'

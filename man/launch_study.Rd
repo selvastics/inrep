@@ -102,7 +102,7 @@ The default passes every message, including debug messages, to
 \code{config$study_key}. Local session files are stored under
 \code{study_data/<study_key>/}.}
 
-\item{accessibility}{Currently ignored.}
+\item{accessibility, data_preservation_interval, keep_alive_interval, enable_error_recovery, ui_render_delay, package_loading_delay, session_init_delay, show_loading_screen}{Deprecated, no effect.}
 
 \item{admin_dashboard_hook}{Optional function. In the built-in assessment
 flow (not in a \code{custom_page_flow}) it is called after each response
@@ -125,23 +125,11 @@ holds the responses by item \code{id} (\code{NA} where not shown), the
 items in the order shown, demographics and times. Read all files with
 \code{\link{read_study_data}()}. Default \code{FALSE}.}
 
-\item{data_preservation_interval}{Passed to the internal session state
-(seconds, default 30).}
-
-\item{keep_alive_interval}{Passed to the internal session state (seconds,
-default 10).}
-
-\item{enable_error_recovery}{Logical, stored in the internal
-error-handling state. \code{launch_study()} does not install the global
-error handler that reads it, so it currently has no visible effect.}
-
 \item{debug_mode}{Logical (default \code{FALSE}). If \code{TRUE}, a debug
 panel is shown and keyboard shortcuts are enabled: Ctrl+A fills the
 current page, Ctrl+Q fills and advances through all pages until the
 results, Ctrl+Y does the same with shorter delays. For development and
 testing only.}
-
-\item{ui_render_delay, package_loading_delay, session_init_delay, show_loading_screen}{Currently ignored.}
 
 \item{immediate_ui}{Logical (default \code{FALSE}). If \code{TRUE}, the
 optional packages \pkg{ggplot2}, \pkg{DT} and \pkg{shinyWidgets} are

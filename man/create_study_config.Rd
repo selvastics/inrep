@@ -81,7 +81,7 @@ or \code{NULL} for no demographic data collection.}
 Defaults to auto-generated UUID for session tracking.}
 
 \item{min_SEM}{Numeric value for the stopping rule: the test
-  stops once the standard error is at or below this value.
+stops once the standard error is at or below this value.
 The standard error is the posterior standard deviation of inrep's EAP estimate.
 Typical values: 0.2-0.4.}
 
@@ -207,15 +207,14 @@ in the top-right corner. Defaults to FALSE for cleaner interface.}
 Options: \code{"en"}, \code{"de"}, \code{"es"}, \code{"fr"}.}
 
 \item{item_translations}{Named list by language code, or \code{NULL} for
-  single-language studies. Each entry is a data frame with one row per item, in the
-  order of the item bank, and the column \code{Question} (for right/wrong items also
-  \code{Option1} to \code{Option4} and \code{Answer}). It is used by the built-in item
-  pages; in a \code{custom_page_flow}, give the English texts in a \code{Question_EN}
-  column of the item bank.}
+single-language studies. Each entry is a data frame with one row per item, in the
+order of the item bank, and the column \code{Question} (for right/wrong items also
+\code{Option1} to \code{Option4} and \code{Answer}). It is used by the built-in item
+pages; in a \code{custom_page_flow}, give the English texts in a \code{Question_EN}
+column of the item bank.}
 
-\item{report_formats}{Character vector, a subset of \code{"rds"}, \code{"csv"},
-\code{"json"}, \code{"pdf"}. Validated and stored; currently not read
-elsewhere in inrep.}
+\item{report_formats}{Deprecated, no effect. \code{save_format} of
+\code{\link{launch_study}} sets the format of the report download.}
 
 \item{show_scale_scores}{Logical. If \code{FALSE}, results pages act as a
 plain thank-you page: the \code{results_processor} still runs on the final
@@ -241,75 +240,22 @@ after each item response.}
 for its EAP estimate. It should cover \code{theta_prior} by at least 3 standard
 deviations on both sides.}
 
-\item{show_introduction}{Logical indicating whether to display introduction page
-with study overview and briefing information.}
+\item{show_introduction}{Logical. If \code{TRUE} (default), a study without
+\code{custom_page_flow} starts with the instructions page.}
 
-\item{introduction_content}{Character string containing HTML content for 
-introduction page, or \code{NULL} for default content.}
-
-\item{show_briefing}{Logical indicating whether to display detailed briefing
-about study procedures, ethics, and expectations.}
-
-\item{briefing_content}{Character string containing HTML content for briefing,
-or \code{NULL} for default academic briefing.}
-
-\item{show_consent}{Logical indicating whether to display an informed consent page.}
-
-\item{consent_content}{Character string containing HTML consent form content,
-or \code{NULL} for a default template (review and edit for your study).}
-
-\item{show_gdpr_compliance}{Logical indicating whether to include a GDPR/DSGVO
-data protection information page/template.}
-
-\item{gdpr_content}{Character string containing GDPR/DSGVO information text,
-or \code{NULL} for a default template (review and edit for your study).}
-
-\item{show_debriefing}{Logical indicating whether to display debriefing page
-after study completion with study purpose and resources.}
-
-\item{debriefing_content}{Character string containing HTML debriefing content,
-or \code{NULL} for default debriefing.}
+\item{introduction_content, show_briefing, briefing_content, show_consent, consent_content, show_gdpr_compliance, gdpr_content, show_debriefing, debriefing_content}{Deprecated, no effect: participants do not see these texts. Put
+introduction, consent, data protection information and debriefing on pages
+of their own in \code{custom_page_flow}, for example
+\code{list(id = "consent", type = "custom", title = "Consent", content = "<p>...</p>")}.}
 
 \item{demographic_configs}{Named list providing full control over demographic
 questions, including custom labels, response options, validation rules,
 and display formatting.}
 
-\item{custom_demographic_ui}{Function to generate custom demographic UI,
-or \code{NULL} for default demographic interface.}
+\item{custom_demographic_ui, custom_page_configs, study_pages, page_contents, advanced_demographics, ui_config, language_config, data_config, quality_config, analytics_config, integration_config, custom_functions}{Deprecated, no effect. Pages belong in \code{custom_page_flow}.}
 
-\item{custom_study_flow}{Named list defining custom study flow for specific studies
-(e.g., Hildesheim study). Allows specification of exact page order and content.
-Example: \code{list(start_with = "instructions", page_sequence = c("instructions", "demographics", "assessment", "results"))}.
-Defaults to NULL for standard flow.}
-
-\item{custom_page_configs}{Named list providing configuration for each custom page,
-including content, validation rules, and navigation logic.
-Example: \code{list(instructions = list(content = "Custom instructions", validation = "required"))}.
-Defaults to NULL for standard flow.}
-
-\item{enable_custom_navigation}{Logical indicating whether to enable custom page navigation
-for studies requiring specific flow control. Defaults to FALSE for backward compatibility.}
-
-\item{study_pages}{Optional list defining an explicit page structure.}
-
-\item{page_contents}{Optional list of per-page content definitions.}
-
-\item{advanced_demographics}{Optional list providing advanced demographic collection
-configuration.}
-
-\item{ui_config}{Optional list of UI-related configuration.}
-
-\item{language_config}{Optional list of language-related configuration.}
-
-\item{data_config}{Optional list of data export/storage configuration.}
-
-\item{quality_config}{Optional list of quality checks configuration.}
-
-\item{analytics_config}{Optional list of analytics configuration.}
-
-\item{integration_config}{Optional list of integration settings.}
-
-\item{custom_functions}{Optional named list of custom hooks/callbacks.}
+\item{custom_study_flow, enable_custom_navigation}{Deprecated. Use
+\code{custom_page_flow}, which sets the pages and their order.}
 
 \item{study_metadata}{Optional named list of metadata to attach to the configuration.}
 

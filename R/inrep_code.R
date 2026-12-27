@@ -276,8 +276,6 @@ generate_complete_script <- function(user_code, auto_run, console_ready = FALSE,
     "create_study_config",
     "validate_model",
     "validate_item_bank",
-    "validate_session",
-    "validate_demographic_config",
     "validate_theme",
     
     # Assessment engine
@@ -296,13 +294,6 @@ generate_complete_script <- function(user_code, auto_run, console_ready = FALSE,
     "parameter_notes",
     "adaptive_setting_notes",
     
-    # UI components
-    "generate_theme_css",
-    "get_theme_config",
-    "create_response_ui",
-    "create_demographics_ui",
-    "inrep_ui",
-    
     # Session management  
     "init_reactive_values",
     "save_session_to_cloud",
@@ -314,12 +305,9 @@ generate_complete_script <- function(user_code, auto_run, console_ready = FALSE,
     ".webdav_user_kind",
     ".webdav_reason",
     ".webdav_status_hint",
-    "resume_session",
     
     # Utilities
     "generate_uuid",
-    "initialize_logging",
-    "log_open",
 
     # Optional hooks used by launch_study (safe no-ops unless enabled)
     "update_page_start_time",
@@ -330,13 +318,7 @@ generate_complete_script <- function(user_code, auto_run, console_ready = FALSE,
     "update_session_dataset",
     
     # Study flow helpers
-    "create_default_introduction_content",
-    "create_default_briefing_content", 
-    "create_default_consent_content",
-    "create_default_gdpr_content",
-    "create_default_debriefing_content",
     "create_default_demographic_configs",
-    "create_custom_demographic_ui",
     
     # Validation and response mapping
     "validate_response_mapping",

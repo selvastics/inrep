@@ -4,7 +4,7 @@
 \alias{theme_system}
 \title{Theme functions}
 \description{
-Theme definitions as R lists, loading of the CSS theme files in
-\code{inst/themes}, and font rules added to every theme.
+Loading of the CSS theme files in \code{inst/themes} and font rules added to
+every theme.
 }
 \keyword{internal}

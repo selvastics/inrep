@@ -116,9 +116,8 @@
 #'   \code{Option1} to \code{Option4} and \code{Answer}). It is used by the built-in item
 #'   pages; in a \code{custom_page_flow}, give the English texts in a \code{Question_EN}
 #'   column of the item bank.
-#' @param report_formats Character vector, a subset of \code{"rds"}, \code{"csv"},
-#'   \code{"json"}, \code{"pdf"}. Validated and stored; currently not read
-#'   elsewhere in inrep.
+#' @param report_formats Deprecated, no effect. \code{save_format} of
+#'   \code{\link{launch_study}} sets the format of the report download.
 #' @param show_scale_scores Logical. If \code{FALSE}, results pages act as a
 #'   plain thank-you page: the \code{results_processor} still runs on the final
 #'   results page for its side effects (e.g. uploads), but its report is not shown.
@@ -138,51 +137,20 @@
 #' @param theta_grid Numeric vector, the grid on which inrep evaluates the posterior
 #'   for its EAP estimate. It should cover \code{theta_prior} by at least 3 standard
 #'   deviations on both sides.
-#' @param show_introduction Logical indicating whether to display introduction page
-#'   with study overview and briefing information.
-#' @param introduction_content Character string containing HTML content for 
-#'   introduction page, or \code{NULL} for default content.
-#' @param show_briefing Logical indicating whether to display detailed briefing
-#'   about study procedures, ethics, and expectations.
-#' @param briefing_content Character string containing HTML content for briefing,
-#'   or \code{NULL} for default academic briefing.
-#' @param show_consent Logical indicating whether to display an informed consent page.
-#' @param consent_content Character string containing HTML consent form content,
-#'   or \code{NULL} for a default template (review and edit for your study).
-#' @param show_gdpr_compliance Logical indicating whether to include a GDPR/DSGVO
-#'   data protection information page/template.
-#' @param gdpr_content Character string containing GDPR/DSGVO information text,
-#'   or \code{NULL} for a default template (review and edit for your study).
-#' @param show_debriefing Logical indicating whether to display debriefing page
-#'   after study completion with study purpose and resources.
-#' @param debriefing_content Character string containing HTML debriefing content,
-#'   or \code{NULL} for default debriefing.
+#' @param show_introduction Logical. If \code{TRUE} (default), a study without
+#'   \code{custom_page_flow} starts with the instructions page.
+#' @param introduction_content,show_briefing,briefing_content,show_consent,consent_content,show_gdpr_compliance,gdpr_content,show_debriefing,debriefing_content
+#'   Deprecated, no effect: participants do not see these texts. Put
+#'   introduction, consent, data protection information and debriefing on pages
+#'   of their own in \code{custom_page_flow}, for example
+#'   \code{list(id = "consent", type = "custom", title = "Consent", content = "<p>...</p>")}.
 #' @param demographic_configs Named list providing full control over demographic
 #'   questions, including custom labels, response options, validation rules,
 #'   and display formatting.
-#' @param custom_demographic_ui Function to generate custom demographic UI,
-#'   or \code{NULL} for default demographic interface.
-#' @param custom_study_flow Named list defining custom study flow for specific studies
-#'   (e.g., Hildesheim study). Allows specification of exact page order and content.
-#'   Example: \code{list(start_with = "instructions", page_sequence = c("instructions", "demographics", "assessment", "results"))}.
-#'   Defaults to NULL for standard flow.
-#' @param custom_page_configs Named list providing configuration for each custom page,
-#'   including content, validation rules, and navigation logic.
-#'   Example: \code{list(instructions = list(content = "Custom instructions", validation = "required"))}.
-#'   Defaults to NULL for standard flow.
-#' @param enable_custom_navigation Logical indicating whether to enable custom page navigation
-#'   for studies requiring specific flow control. Defaults to FALSE for backward compatibility.
-#' @param study_pages Optional list defining an explicit page structure.
-#' @param page_contents Optional list of per-page content definitions.
-#' @param advanced_demographics Optional list providing advanced demographic collection
-#'   configuration.
-#' @param ui_config Optional list of UI-related configuration.
-#' @param language_config Optional list of language-related configuration.
-#' @param data_config Optional list of data export/storage configuration.
-#' @param quality_config Optional list of quality checks configuration.
-#' @param analytics_config Optional list of analytics configuration.
-#' @param integration_config Optional list of integration settings.
-#' @param custom_functions Optional named list of custom hooks/callbacks.
+#' @param custom_study_flow,enable_custom_navigation Deprecated. Use
+#'   \code{custom_page_flow}, which sets the pages and their order.
+#' @param custom_demographic_ui,custom_page_configs,study_pages,page_contents,advanced_demographics,ui_config,language_config,data_config,quality_config,analytics_config,integration_config,custom_functions
+#'   Deprecated, no effect. Pages belong in \code{custom_page_flow}.
 #' @param study_metadata Optional named list of metadata to attach to the configuration.
 #' @param participant_report Optional configuration controlling participant-facing
 #'   report generation.
@@ -406,12 +374,40 @@ create_study_config <- function(
     exclude_from_recording = NULL,
     ...
 ) {
+  given <- names(match.call())
+  no_effect <- c(
+    intersect(given, "report_formats"),
+    if (isTRUE(show_briefing)) intersect(given, "show_briefing"),
+    if (isTRUE(show_consent)) intersect(given, "show_consent"),
+    if (isTRUE(show_gdpr_compliance)) intersect(given, "show_gdpr_compliance"),
+    if (isTRUE(show_debriefing)) intersect(given, "show_debriefing"),
+    if (!is.null(introduction_content)) "introduction_content",
+    if (!is.null(briefing_content)) "briefing_content",
+    if (!is.null(consent_content)) "consent_content",
+    if (!is.null(gdpr_content)) "gdpr_content",
+    if (!is.null(debriefing_content)) "debriefing_content",
+    if (!is.null(custom_demographic_ui)) "custom_demographic_ui",
+    if (!is.null(custom_page_configs)) "custom_page_configs",
+    if (!is.null(study_pages)) "study_pages",
+    if (!is.null(page_contents)) "page_contents",
+    if (!is.null(advanced_demographics)) "advanced_demographics",
+    if (!is.null(ui_config)) "ui_config",
+    if (!is.null(language_config)) "language_config",
+    if (!is.null(data_config)) "data_config",
+    if (!is.null(quality_config)) "quality_config",
+    if (!is.null(analytics_config)) "analytics_config",
+    if (!is.null(integration_config)) "integration_config",
+    if (!is.null(custom_functions)) "custom_functions"
+  )
+  .inrep_no_effect("create_study_config", no_effect,
+                   "Participants see the pages in custom_page_flow.")
+  if (!is.null(custom_study_flow)) {
+    .inrep_deprecated("custom_study_flow", "Use custom_page_flow, which sets the pages and their order.")
+  }
+
   # Set default options to avoid inrep package reference issues
   if (is.null(getOption("inrep.verbose"))) {
     options(inrep.verbose = TRUE)
-  }
-  if (is.null(getOption("inrep.llm_assistance"))) {
-    options(inrep.llm_assistance = FALSE)
   }
   
   if (getOption("inrep.verbose", TRUE)) {
@@ -683,16 +679,16 @@ create_study_config <- function(
       
       # Study flow pages
       show_introduction = show_introduction,
-      introduction_content = introduction_content %||% create_default_introduction_content(get_language_labels(language)),
+      introduction_content = introduction_content,
       show_briefing = show_briefing,
-              briefing_content = briefing_content %||% create_default_briefing_content(get_language_labels(language)),
+      briefing_content = briefing_content,
       show_consent = show_consent,
-              consent_content = consent_content %||% create_default_consent_content(get_language_labels(language)),
+      consent_content = consent_content,
       show_gdpr_compliance = show_gdpr_compliance,
-              gdpr_content = gdpr_content %||% create_default_gdpr_content(get_language_labels(language)),
+      gdpr_content = gdpr_content,
       show_debriefing = show_debriefing,
-              debriefing_content = debriefing_content %||% create_default_debriefing_content(get_language_labels(language)),
-              demographic_configs = demographic_configs %||% create_default_demographic_configs(demographics, input_types, get_language_labels(language)),
+      debriefing_content = debriefing_content,
+      demographic_configs = demographic_configs %||% create_default_demographic_configs(demographics, input_types, get_language_labels(language)),
       custom_demographic_ui = custom_demographic_ui,
       
       # Custom study flow support for specific studies (e.g., Hildesheim)

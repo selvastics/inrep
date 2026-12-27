@@ -2,7 +2,7 @@
 % Please edit documentation in R/platform_deployment.R
 \name{launch_to_inrep_platform}
 \alias{launch_to_inrep_platform}
-\title{Create a deployment folder for hosting a study}
+\title{Create a deployment folder for hosting a study (deprecated)}
 \usage{
 launch_to_inrep_platform(
   study_config,
@@ -51,6 +51,8 @@ A list containing:
 }
 }
 \description{
+Deprecated: use \code{\link{prepare_shinyapps_deploy}}.
+
 Writes a folder with the study configuration, the item bank, a minimal
 \code{app.R} and Markdown notes for hosting the study on a Shiny server.
 }

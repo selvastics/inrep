@@ -116,8 +116,6 @@ save_session_to_cloud(rv, config,
 
 }
 \seealso{
-\code{\link{validate_session}} for session validation,
-\code{\link{resume_session}} for session restoration,
 \code{\link{init_reactive_values}} for session initialization,
 \code{\link{create_study_config}} for configuration with storage parameters
 }

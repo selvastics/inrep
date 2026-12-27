@@ -79,7 +79,5 @@ rv_basic$demographics  # NULL
 }
 \seealso{
 \code{\link{create_study_config}} for creating configuration objects,
-\code{\link{validate_session}} for session validation,
-\code{\link{resume_session}} for session restoration,
 \code{\link{save_session_to_cloud}} for cloud storage
 }

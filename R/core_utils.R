@@ -30,106 +30,6 @@ generate_uuid <- function() {
   )
 }
 
-#' Initialize Logging System
-#'
-#' Checks that the log file can be written and sets \code{log_print()} to
-#' append lines to it.
-#'
-#' @param path Optional character string specifying the log file path.
-#'   If NULL, creates a temporary log file in the system temp directory.
-#' @param assign_global Deprecated. Previously assigned \code{log_print} into \code{.GlobalEnv}.
-#'   This is no longer performed; use \code{log_print()} instead.
-#'
-#' @return A list containing:
-#'   \itemize{
-#'     \item success: logical indicating if logging was initialized successfully
-#'     \item path: character string with the log file path
-#'     \item message: character string with status message
-#'   }
-#'
-#' @export
-#' @examples
-#' \dontrun{
-#' # Initialize basic logging
-#' log_success <- initialize_logging()
-#'
-#' # Initialize with custom file path
-#' log_file <- file.path(tempdir(), "my_assessment.log")
-#' initialize_logging(path = log_file)
-#'
-#' # Write a test message
-#' log_print("Test message", level = "INFO")
-#' }
-initialize_logging <- function(path = NULL, assign_global = FALSE) {
-  new_path <- if (is.null(path)) {
-    file.path(tempdir(), "adaptive_test_default.log")
-  } else {
-    path
-  }
-
-  if (isTRUE(assign_global)) {
-    warning("initialize_logging(assign_global=TRUE) is deprecated and ignored; use log_print() instead.")
-  }
-
-  if (!log_open(new_path)) {
-    message("Failed to initialize logging, using console output.")
-    .inrep_env$log_path <- NULL
-    .inrep_env$log_print <- function(msg, level = "INFO") {
-      message(sprintf("[%s] %s", level, msg))
-    }
-    return(list(success = FALSE, path = NULL, message = "Failed to initialize logging"))
-  }
-  .inrep_env$log_path <- new_path
-  .inrep_env$log_print <- function(msg, level = "INFO") {
-    cat(sprintf("[%s] %s\n", level, msg), file = .inrep_env$log_path, append = TRUE)
-  }
-  message("Logging initialized successfully")
-  list(success = TRUE, path = new_path, message = "Logging initialized successfully")
-}
-
-#' Write a Log Entry
-#'
-#' Writes a log entry using inrep's configured logger. If logging has not been
-#' initialized, this falls back to console output.
-#'
-#' @param msg Character scalar. Message to write.
-#' @param level Character scalar. Log level label (for example, \code{"INFO"}, \code{"WARNING"}, \code{"ERROR"}).
-#'
-#' @export
-log_print <- function(msg, level = "INFO") {
-  if (!exists(".inrep_env", envir = asNamespace("inrep"), inherits = FALSE)) {
-    message(sprintf("[%s] %s", level, msg))
-    return(invisible(FALSE))
-  }
-
-  lp <- tryCatch(.inrep_env$log_print, error = function(e) NULL)
-  if (is.null(lp) || !is.function(lp)) {
-    message(sprintf("[%s] %s", level, msg))
-    return(invisible(FALSE))
-  }
-
-  lp(msg, level = level)
-  invisible(TRUE)
-}
-#' Log Open
-#'
-#' Opens a log file connection.
-#'
-#' @param path File path for the log.
-#' @return TRUE if successful, FALSE otherwise.
-log_open <- function(path) {
-  con <- try(file(path, open = "a"), silent = TRUE)
-  if (inherits(con, "try-error")) return(FALSE)
-  success <- try({
-    writeLines(sprintf("[LOG START] %s", Sys.time()), con)
-    close(con)
-    TRUE
-  }, silent = TRUE)
-  if (inherits(success, "try-error")) return(FALSE)
-  return(TRUE)
-}
-
-
 # Operators ----
 
 # Null-coalescing operator. Base R has %||% only from R 4.4.0, so the
@@ -221,8 +121,6 @@ NULL
 #'
 #' @seealso 
 #' \code{\link{create_study_config}} for creating configuration objects,
-#' \code{\link{validate_session}} for session validation,
-#' \code{\link{resume_session}} for session restoration,
 #' \code{\link{save_session_to_cloud}} for cloud storage
 #'
 #' @export
@@ -257,111 +155,6 @@ init_reactive_values <- function(config) {
   )
   
   message("Initialized reactive values")
-  return(rv)
-}
-
-#' Validate Assessment Session State and Handle Cloud Storage
-#'
-#' @description
-#' Normalizes the session state object (adds missing fields, applies timeout
-#' reset) and optionally uploads completed sessions to WebDAV.
-#'
-#' @param rv A reactive values object containing current session state, typically
-#'   created by \code{\link{init_reactive_values}}.
-#' @param config A study configuration object created by \code{\link{create_study_config}}
-#'   containing assessment parameters and validation rules.
-#' @param webdav_url WebDAV address(es) for cloud storage, or \code{NULL} to
-#'   disable cloud saving. Any form accepted by \code{\link{webdav_upload}}.
-#' @param password Character string containing password for WebDAV authentication,
-#'   or \code{NULL} if authentication is not required.
-#' @param share_token Token of a public Nextcloud/ownCloud share. Only needed
-#'   when \code{webdav_url} is a bare \code{.../public.php/webdav/} address;
-#'   share links contain the token already. See \code{\link{webdav_upload}}.
-#'
-#' @details
-#' If \code{rv} or \code{config} is invalid, a fresh object is created via
-#' \code{init_reactive_values()}. If the session has lasted longer than
-#' \code{config$max_session_duration} minutes, it is reset, and the responses
-#' collected so far are dropped from the returned object.
-#' The upload runs only when \code{rv$cat_result} is set and
-#' \code{config$session_save} is \code{TRUE}.
-#'
-#' @return An updated reactive values object.
-#'
-#' @examples
-#' \dontrun{
-#' # Basic session validation
-#' config <- create_study_config(
-#'   name = "Validation Test",
-#'   model = "2PL",
-#'   max_items = 15,
-#'   max_session_duration = 60  # minutes
-#' )
-#'
-#' rv <- init_reactive_values(config)
-#' rv$responses <- list(c(1, 0, 1, 1, 0))  # Add some responses
-#' rv$administered <- c(1, 5, 10, 15, 20)
-#'
-#' # Validate without cloud storage
-#' rv_validated <- validate_session(rv, config, NULL, NULL)
-#'
-#' # Optional WebDAV upload (requires httr/jsonlite)
-#' validate_session(
-#'   rv, config,
-#'   webdav_url = "https://cloud.example.com/webdav/",
-#'   password = Sys.getenv("WEBDAV_PASSWORD")
-#' )
-#' }
-#'
-#' @seealso
-#' \code{\link{init_reactive_values}} for session initialization,
-#' \code{\link{resume_session}} for session restoration,
-#' \code{\link{save_session_to_cloud}} for manual cloud storage,
-#' \code{\link{create_study_config}} for configuration parameters
-#'
-#' @export
-validate_session <- function(rv, config, webdav_url = NULL, password = NULL, share_token = NULL) {
-  if (!is.list(rv) || !is.list(config)) {
-    message("Invalid rv or config, initializing new reactive values")
-    return(inrep::init_reactive_values(config))
-  }
-  
-  # Check session timeout
-  if (!is.null(rv$session_start) && is.numeric(config$max_session_duration)) {
-    session_duration <- as.numeric(difftime(Sys.time(), rv$session_start, units = "mins"))
-    if (session_duration > config$max_session_duration) {
-      message("Session timed out, resetting reactive values")
-      return(inrep::init_reactive_values(config))
-    }
-  }
-  
-  # Validate rv structure
-  if (is.null(rv$administered)) rv$administered <- integer(0)
-  if (is.null(rv$responses)) rv$responses <- list()
-  if (is.null(rv$current_ability) || !is.numeric(rv$current_ability) || is.na(rv$current_ability)) {
-    rv$current_ability <- config$theta_prior[1] %||% 0
-  }
-  if (is.null(rv$current_se) || !is.numeric(rv$current_se) || is.na(rv$current_se)) {
-    rv$current_se <- config$theta_prior[2] %||% 1
-  }
-  if (is.null(rv$item_info_cache)) rv$item_info_cache <- list()
-  if (is.null(rv$item_counter)) rv$item_counter <- 0
-  if (!is.null(config$demographics) && is.null(rv$demographics)) {
-    rv$demographics <- setNames(vector("list", length(config$demographics)), config$demographics)
-  }
-  if (is.null(rv$session_start)) rv$session_start <- Sys.time()
-  if (is.null(rv$stage)) rv$stage <- if (is.null(config$demographics)) "assessment" else "demographics"
-  if (is.null(rv$response_times)) rv$response_times <- numeric(0)
-  if (is.null(rv$theta_history)) rv$theta_history <- numeric(0)
-  if (is.null(rv$se_history)) rv$se_history <- numeric(0)
-  if (is.null(rv$loading)) rv$loading <- FALSE
-  
-  # Save to cloud if session is complete
-  if (!is.null(rv$cat_result) && isTRUE(config$session_save)) {
-    inrep::save_session_to_cloud(rv, config, webdav_url, password, share_token = share_token)
-  }
-  
-  message("Session validated successfully")
   return(rv)
 }
 
@@ -456,8 +249,6 @@ validate_session <- function(rv, config, webdav_url = NULL, password = NULL, sha
 #' encrypt before writing/uploading.
 #'
 #' @seealso 
-#' \code{\link{validate_session}} for session validation,
-#' \code{\link{resume_session}} for session restoration,
 #' \code{\link{init_reactive_values}} for session initialization,
 #' \code{\link{create_study_config}} for configuration with storage parameters
 #'
@@ -548,95 +339,6 @@ save_session_to_cloud <- function(rv, config, webdav_url = NULL, password = NULL
     return(FALSE)
   })
 
-}
-
-#' Read a saved session file
-#'
-#' @description
-#' Reads session data from a JSON file as written by
-#' \code{save_session_to_cloud()}. Supports plain JSON and (legacy)
-#' base64-encoded JSON. It returns the data only; it does not restart or
-#' continue a Shiny session.
-#'
-#' @param file_path Character string specifying the path to a JSON file.
-#'   The file may also contain base64-encoded JSON for legacy backups.
-#'
-#' @details
-#' The function first tries to parse the file as JSON. If that fails, it falls
-#' back to base64-decoding the file contents (requires the \code{base64enc}
-#' package) and parsing the decoded text as JSON.
-#'
-#' @return The parsed JSON as a list, or \code{NULL} if reading or parsing
-#'   fails. For files from \code{save_session_to_cloud()} it contains
-#'   \code{study_key}, \code{timestamp}, \code{cat_result},
-#'   \code{demographics}, \code{response_times}, \code{theta_history} and
-#'   \code{se_history}. The content is not checked.
-#'
-#' @examples
-#' \dontrun{
-#' # Resume from local file
-#' session_data <- resume_session("path/to/STUDY2024_001_20241201_143022.json")
-#' 
-#' if (!is.null(session_data)) {
-#'   # Successful restoration
-#'   cat("Study:", session_data$study_key, "\n")
-#'   cat("Original session:", session_data$timestamp, "\n")
-#'   cat("Final ability:", session_data$cat_result$final_theta, "\n")
-#'   cat("Items administered:", length(session_data$theta_history), "\n")
-#' } else {
-#'   warning("Session restoration failed - check file integrity")
-#' }
-#' 
-#' # Resume from downloaded cloud file
-#' cloud_file <- "downloads/research_session_backup.json"
-#' restored_session <- resume_session(cloud_file)
-#' 
-#' # Validate restored data before proceeding
-#' if (!is.null(restored_session) && 
-#'     !is.null(restored_session$theta_history) &&
-#'     length(restored_session$theta_history) > 0) {
-#'   message("Valid session data restored - proceeding with analysis")
-#' }
-#' }
-#'
-#' @section File Format:
-#' Supported file formats:
-#' \itemize{
-#'   \item Plain JSON (recommended)
-#'   \item Base64-encoded JSON (legacy)
-#' }
-#'
-#' @section Error Handling:
-#' If the file cannot be read or parsed, the error message is printed with
-#' \code{message()} and \code{NULL} is returned.
-#'
-#' @seealso
-#' \code{\link{save_session_to_cloud}} for creating session backup files,
-#' \code{\link{validate_session}} for session validation,
-#' \code{\link{init_reactive_values}} for new session initialization,
-#' \code{\link{create_study_config}} for configuration setup
-#'
-#' @export
-resume_session <- function(file_path) {
-  tryCatch({
-    raw_text <- paste(readLines(file_path, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
-
-    # Prefer plain JSON; fall back to base64-decoding for legacy files.
-    session_data <- tryCatch({
-      jsonlite::fromJSON(raw_text)
-    }, error = function(e) {
-      if (!requireNamespace("base64enc", quietly = TRUE)) {
-        stop("Failed to parse as JSON and 'base64enc' is not available for legacy decoding")
-      }
-      json_data <- rawToChar(base64enc::base64decode(raw_text))
-      jsonlite::fromJSON(json_data)
-    })
-    message("Session successfully restored.")
-    session_data
-  }, error = function(e) {
-    message(sprintf("Error restoring session: %s", e$message))
-    NULL
-  })
 }
 
 #' End one participant's session
