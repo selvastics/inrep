@@ -116,7 +116,7 @@ For anything beyond that, we suggest working with an AI assistant that has the w
 
 inrep is written and maintained by Clievins Selva. Since 2025, maintenance is done with the help of Claude (Anthropic). All changes are supervised by the author, who is responsible for the package.
 
-Changes are listed in [NEWS.md](NEWS.md). Please report problems in the [issue tracker](https://github.com/selvastics/inrep/issues). `citation("inrep")` shows how to cite the package.
+Please report problems in the [issue tracker](https://github.com/selvastics/inrep/issues). `citation("inrep")` shows how to cite the package.
 
 ## License
 
