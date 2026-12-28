@@ -13,7 +13,7 @@
 #'   The standard error is the posterior standard deviation of inrep's EAP estimate.
 #'   Typical values: 0.2-0.4.
 #' @param min_items Integer minimum number of items to administer before stopping rules apply.
-#'   With \code{fixed_items}, it is lowered to the number of fixed items if it is larger.
+#'   With \code{fixed_items}, the test goes on adaptively after them until \code{min_items} is reached.
 #' @param max_items Integer maximum number of items to administer, or \code{NULL} to use
 #'   full item bank size. Prevents excessive test length.
 #' @param criteria Character string specifying item selection criterion. Options:
@@ -89,8 +89,9 @@
 #'   Options: \code{"bar"}, \code{"circle"}, \code{"modern-circle"}, \code{"enhanced-bar"}, \code{"segmented"}, \code{"minimal"}, \code{"card"}, \code{"none"} (hidden).
 #' @param response_validation_fun Function to validate participant responses,
 #'   or \code{NULL} for default validation. Should return logical.
-#' @param response_ui_type Character string specifying response input interface.
-#'   Options: \code{"radio"}, \code{"slider"}, \code{"dropdown"}.
+#' @param response_ui_type Input for the item responses in the built-in study:
+#'   \code{"radio"}, \code{"slider"} or \code{"dropdown"}. Item pages of a
+#'   \code{custom_page_flow} always use radio buttons.
 #' @param response_layout Character string specifying how radio button choices are
 #'   displayed. \code{"vertical"} (default) stacks each option on its own line,
 #'   matching standard Shiny output. \code{"horizontal"} places all options side by
@@ -349,7 +350,6 @@ create_study_config <- function(
   fast_item_selection = FALSE,
   feedback_enabled = FALSE,
   theta_grid = seq(-4, 4, length.out = 100),
-  # Study flow pages
   show_introduction = TRUE,
   introduction_content = NULL,
   show_briefing = TRUE,
@@ -362,11 +362,9 @@ create_study_config <- function(
   debriefing_content = NULL,
   demographic_configs = NULL,
   custom_demographic_ui = NULL,
-  # Custom study flow support for specific studies (e.g., Hildesheim)
   custom_study_flow = NULL,
   custom_page_configs = NULL,
   enable_custom_navigation = FALSE,
-  # Optional customization lists
   study_pages = NULL,
   page_contents = NULL,
   advanced_demographics = NULL,
@@ -417,7 +415,6 @@ create_study_config <- function(
     .inrep_deprecated("custom_study_flow", "Use custom_page_flow, which sets the pages and their order.")
   }
 
-  # Set default options to avoid inrep package reference issues
   if (is.null(getOption("inrep.verbose"))) {
     options(inrep.verbose = TRUE)
   }
@@ -426,15 +423,12 @@ create_study_config <- function(
     message("Creating study configuration for: ", name)
   }
 
-  # Capture extra parameters
   extra_params <- list(...)
 
   tryCatch(
     {
-      # Input validation
       validation_errors <- c()
 
-      # Validate required parameters
       if (!is.character(name) || nchar(name) == 0) {
         validation_errors <- c(validation_errors, "name must be a non-empty character string")
       }
@@ -524,7 +518,6 @@ create_study_config <- function(
       }
 
 
-      # Check for validation errors
       if (length(validation_errors) > 0) {
         stop("Configuration validation failed:\n", paste("  -", validation_errors, collapse = "\n"))
       }
@@ -560,7 +553,6 @@ create_study_config <- function(
       # Validate demographics and input_types
       if (!is.null(demographics)) {
         if (is.null(input_types)) {
-          # Set sensible defaults
           input_types <- setNames(rep("text", length(demographics)), demographics)
           if ("Age" %in% demographics) input_types["Age"] <- "numeric"
           if ("Gender" %in% demographics) input_types["Gender"] <- "select"
@@ -593,13 +585,11 @@ create_study_config <- function(
           function(response, correct_answer) as.numeric(response)
         } else {
           function(response, correct_answer) {
-            # Graceful fallback when correct answers are not available
             if (is.null(correct_answer) || length(correct_answer) == 0 || is.na(correct_answer)) {
               if (is.numeric(response)) {
-                # If already numeric (0/1), return as-is
                 if (length(response) == 0) NA_real_ else as.numeric(response)
               } else {
-                # Treat first option ("1") as correct when no key is available
+                # Without a key, option "1" counts as correct
                 as.numeric(as.character(response) == "1")
               }
             } else {
@@ -636,7 +626,6 @@ create_study_config <- function(
         }
       }
 
-      # Create core configuration
       config <- list(
         name = name,
         demographics = demographics,
@@ -690,7 +679,6 @@ create_study_config <- function(
         exclude_from_recording = exclude_from_recording,
         log_data = isTRUE(log_data),
 
-        # Study flow pages
         show_introduction = show_introduction,
         introduction_content = introduction_content,
         show_briefing = show_briefing,
@@ -704,17 +692,11 @@ create_study_config <- function(
         demographic_configs = demographic_configs %||% create_default_demographic_configs(demographics, input_types, language = language),
         custom_demographic_ui = custom_demographic_ui,
 
-        # Custom study flow support for specific studies (e.g., Hildesheim)
         custom_study_flow = custom_study_flow,
         custom_page_configs = custom_page_configs,
         enable_custom_navigation = enable_custom_navigation
       )
 
-      # Options such as multidimensional, advanced_selection, quality_monitoring,
-      # enterprise_security or accessibility_enhanced passed through `...` are
-      # stored as given (below); inrep implements none of these features.
-
-      # Optional customization lists
       if (!is.null(study_pages)) config$study_pages <- study_pages
       if (!is.null(page_contents)) config$page_contents <- page_contents
       if (!is.null(advanced_demographics)) config$advanced_demographics <- advanced_demographics
@@ -726,31 +708,17 @@ create_study_config <- function(
       if (!is.null(integration_config)) config$integration_config <- integration_config
       if (!is.null(custom_functions)) config$custom_functions <- custom_functions
 
-      # Add study metadata
       if (!is.null(study_metadata)) {
         config$study_metadata <- study_metadata
       } else {
         config$study_metadata <- list(
           creation_date = Sys.Date(),
           last_modified = Sys.time(),
-          config_version = "2.0",
-          package_version = if (requireNamespace("inrep", quietly = TRUE)) utils::packageVersion("inrep") else "unknown"
+          package_version = utils::packageVersion("inrep")
         )
       }
 
-      # Mark as advanced configuration if advanced features are used
-      advanced_features_used <- !is.null(study_pages) || !is.null(page_contents) ||
-        !is.null(advanced_demographics) || !is.null(ui_config)
-
-      if (advanced_features_used) {
-        config$is_advanced_config <- TRUE
-        config$config_version <- "2.0"
-        if (getOption("inrep.verbose", TRUE)) {
-          message("Custom page or UI configuration supplied")
-        }
-      }
-
-      # Add extra parameters to config
+      # Arguments in ... are stored in the configuration as given
       if (length(extra_params) > 0) {
         config <- c(config, extra_params)
         if (getOption("inrep.verbose", TRUE)) {
@@ -759,12 +727,10 @@ create_study_config <- function(
       }
 
       if (getOption("inrep.verbose", TRUE)) {
-        message("Study configuration created successfully for: ", name)
+        message("Study configuration created for: ", name)
       }
 
-
-      return(config)
-
+      config
     },
     error = function(e) {
       stop("Configuration creation failed: ", e$message, call. = FALSE)

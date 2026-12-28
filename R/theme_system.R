@@ -11,7 +11,8 @@ NULL
 
 #' Get Theme CSS
 #'
-#' Loads theme CSS from file system
+#' Reads the style sheet of a theme from \code{inst/themes} and adds the rules that
+#' all themes share.
 #'
 #' @param theme Theme name or configuration
 #' @param custom_css Additional custom CSS
@@ -19,23 +20,17 @@ NULL
 #' @return CSS string
 #' @export
 get_theme_css <- function(theme = "Light", custom_css = NULL, theme_config = NULL) {
-  # Normalize theme name to lowercase for file lookup
   theme_lower <- tolower(as.character(theme))
 
-  # Check if theme is a built-in theme or custom configuration
   if (is.list(theme)) {
-    # Custom theme configuration provided
     theme_css <- generate_theme_css_from_config(theme)
   } else {
-    # Load from file system
-    # Build path to theme CSS file
     theme_file <- system.file(
       "themes",
       paste0(theme_lower, ".css"),
       package = "inrep"
     )
 
-    # Check if theme file exists
     if (!file.exists(theme_file)) {
       warning(sprintf("Theme '%s' not found, using 'light' theme", theme))
       theme_file <- system.file("themes", "light.css", package = "inrep")
@@ -54,15 +49,12 @@ get_theme_css <- function(theme = "Light", custom_css = NULL, theme_config = NUL
     }
   }
 
-  # Add theme_config overrides if provided
   if (!is.null(theme_config)) {
     theme_css <- add_theme_config_overrides(theme_css, theme_config)
   }
 
-  # Ensure font consistency
   theme_css <- ensure_font_consistency(theme_css)
 
-  # Add custom CSS if provided
   if (!is.null(custom_css)) {
     theme_css <- paste(theme_css, custom_css, sep = "\n")
   }
@@ -150,9 +142,9 @@ add_theme_config_overrides <- function(css, config) {
   paste(css, paste0(":root {\n", paste(declarations, collapse = "\n"), "\n}"), sep = "\n")
 }
 
-#' Generate fallback CSS
+#' CSS used when no theme file is found
 #'
-#' @return Basic CSS fallback
+#' @return CSS string
 #' @keywords internal
 #' @export
 generate_fallback_css <- function() {
@@ -207,7 +199,7 @@ get_available_themes <- function() {
 
 # Font rules ----
 
-#' Ensure Font Consistency in Theme CSS
+#' Add the rules shared by all themes
 #'
 #' Appends rules that apply the theme's body font to all text elements, and
 #' rules that map both CSS variable naming schemes (\code{--primary-color} and
@@ -218,74 +210,26 @@ get_available_themes <- function() {
 #' @keywords internal
 #' @export
 ensure_font_consistency <- function(theme_css) {
-  # Check if the theme already defines a font-family variable
-  has_font_family <- grepl("--font-family:", theme_css)
-
-  # Add font consistency rules with fallback support
-  font_consistency_css <- sprintf('
-    /* Ensure font consistency across all elements */
-    body,
-    input,
-    select,
-    textarea,
-    button,
-    .btn,
-    .shiny-input-container,
-    .shiny-input-container label,
-    .radio label,
-    .checkbox label,
-    .control-label,
-    h1, h2, h3, h4, h5, h6,
-    p, span, div, a,
-    .selectize-input,
-    .selectize-dropdown,
-    .form-control,
-    .question-text,
-    .response-option,
-    .answer-option,
-    .progress-text,
-    .card-title,
-    .card-text {
+  shared_css <- '
+    body, input, select, textarea, button,
+    h1, h2, h3, h4, h5, h6, p, span, div, a,
+    input[type="radio"] + span, input[type="checkbox"] + span,
+    input[type="submit"], input[type="button"],
+    .btn, .action-button,
+    .shiny-input-container, .shiny-input-container label,
+    .radio label, .checkbox label, .radio-inline, .checkbox-inline, .control-label,
+    .selectize-input, .selectize-dropdown, .form-control,
+    .shiny-text-output, .shiny-html-output, .shiny-plot-output, .shiny-table-output,
+    .question-text, .response-option, .answer-option,
+    .progress-bar, .progress-text, .question-counter,
+    .card-title, .card-text {
       font-family: var(--font-body, var(--font-family, system-ui, sans-serif)) !important;
     }
 
-    /* Ensure consistent font rendering */
     body {
       -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
       text-rendering: optimizeLegibility;
-    }
-
-    /* Fix font in specific Shiny elements */
-    .shiny-text-output,
-    .shiny-html-output,
-    .shiny-plot-output,
-    .shiny-table-output {
-      font-family: var(--font-body, var(--font-family, system-ui, sans-serif)) !important;
-    }
-
-    /* Fix font in radio buttons and checkboxes */
-    input[type="radio"] + span,
-    input[type="checkbox"] + span,
-    .radio-inline,
-    .checkbox-inline {
-      font-family: var(--font-body, var(--font-family, system-ui, sans-serif)) !important;
-    }
-
-    /* Fix font in progress indicators */
-    .progress-bar,
-    .progress-text,
-    .question-counter {
-      font-family: var(--font-body, var(--font-family, system-ui, sans-serif)) !important;
-    }
-
-    /* Fix font in buttons */
-    .btn,
-    button,
-    input[type="submit"],
-    input[type="button"],
-    .action-button {
-      font-family: var(--font-body, var(--font-family, system-ui, sans-serif)) !important;
     }
 
     /* Visible keyboard focus */
@@ -300,7 +244,7 @@ ensure_font_consistency <- function(theme_css) {
       box-shadow: 0 0 0 4px rgba(0, 123, 255, 0.2);
     }
 
-    /* Support for both naming conventions */
+    /* Themes name their variables --primary-color or --color-primary */
     .btn-primary, .btn-klee {
       background-color: var(--primary-color, var(--color-primary, #007bff)) !important;
       border-color: var(--primary-color, var(--color-primary, #007bff)) !important;
@@ -336,14 +280,12 @@ ensure_font_consistency <- function(theme_css) {
       color: var(--info-color, var(--color-info, #17a2b8)) !important;
     }
 
-    /* Card styles with dual support */
     .card, .assessment-card {
       background-color: var(--surface-color, var(--color-surface, #f8f9fa)) !important;
       border: var(--border-width, 1px) solid var(--border-color, var(--color-border, #dee2e6)) !important;
       border-radius: var(--border-radius, 8px) !important;
     }
 
-    /* Form elements with dual support */
     input, select, textarea {
       border: var(--border-width, 1px) solid var(--border-color, var(--color-border, #dee2e6)) !important;
       border-radius: var(--border-radius, 8px) !important;
@@ -354,17 +296,17 @@ ensure_font_consistency <- function(theme_css) {
     input:focus, select:focus, textarea:focus {
       border-color: var(--primary-color, var(--color-primary, #007bff)) !important;
       box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.1) !important;
-    }%s', if (has_font_family) {
-    "\n\n    /* Font family already defined in theme */"
-  } else {
-    "\n\n    /* Define fallback font family */
+    }'
+
+  if (!grepl("--font-family:", theme_css)) {
+    shared_css <- paste0(shared_css, "
+
     :root {
       --font-family: var(--font-body, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif);
-    }"
-  })
+    }")
+  }
 
-  # Combine the CSS
-  paste0(theme_css, "\n", font_consistency_css)
+  paste0(theme_css, "\n", shared_css)
 }
 
 # Primary color of a built-in theme for elements that are colored in R (progress

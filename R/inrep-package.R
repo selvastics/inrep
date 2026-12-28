@@ -63,7 +63,7 @@
 #' inrep is free to use, modify and share for research, teaching and other
 #' non-commercial purposes, with credit to the project and its author. Commercial
 #' use needs written permission. The full terms are in the \code{LICENSE} file.
-
+#'
 #' @author Clievins Selva <selva@uni-hildesheim.de>
 #' @keywords package
 #' @seealso

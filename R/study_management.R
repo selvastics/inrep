@@ -99,12 +99,10 @@ create_default_demographic_configs <- function(demographics, input_types, ui_lab
 #' @keywords internal
 #' @export
 process_page_flow <- function(config, rv, input, output, session, item_bank, ui_labels, logger, auto_close_time = 300, auto_close_time_unit = "seconds", disable_auto_close = FALSE) {
-  # Check if custom page flow is defined
   if (is.null(config$custom_page_flow)) {
     return(NULL)
   }
 
-  # Get current page
   current_page_idx <- rv$current_page %||% 1
   current_page <- config$custom_page_flow[[current_page_idx]]
   total_pages <- length(config$custom_page_flow)
@@ -116,7 +114,6 @@ process_page_flow <- function(config, rv, input, output, session, item_bank, ui_
 
   .inrep_check_results_revisit(current_page$type, config, rv, session)
 
-  # Render page based on type
   page_ui <- switch(current_page$type,
 
     "instructions" = render_instructions_page(current_page, config, ui_labels),
@@ -147,7 +144,6 @@ process_page_flow <- function(config, rv, input, output, session, item_bank, ui_
       )
     },
 
-    # Default fallback
     shiny::div(
       class = "assessment-card",
       style = "margin: 0 auto !important; position: relative !important; left: auto !important; right: auto !important;",
@@ -159,35 +155,29 @@ process_page_flow <- function(config, rv, input, output, session, item_bank, ui_
   # Apply HTML customization if present (simple check)
   if (!is.null(current_page$custom_css) || !is.null(current_page$html_prefix) || !is.null(current_page$html_suffix) ||
     !is.null(current_page$wrapper_class) || !is.null(current_page$wrapper_style)) {
-    # Get current language for _en variants
     current_lang <- rv$language %||% config$language %||% "de"
     is_english <- current_lang == "en"
 
     components <- list()
 
-    # Add CSS if provided
     css <- if (is_english && !is.null(current_page$custom_css_en)) current_page$custom_css_en else current_page$custom_css
     if (!is.null(css)) components <- append(components, list(shiny::tags$style(shiny::HTML(css))))
 
-    # Add prefix if provided
     prefix <- if (is_english && !is.null(current_page$html_prefix_en)) current_page$html_prefix_en else current_page$html_prefix
     if (!is.null(prefix)) components <- append(components, list(shiny::HTML(prefix)))
 
-    # Wrap content if wrapper specified
     if (!is.null(current_page$wrapper_class) || !is.null(current_page$wrapper_style)) {
       page_ui <- shiny::div(class = current_page$wrapper_class, style = current_page$wrapper_style, page_ui)
     }
 
     components <- append(components, list(page_ui))
 
-    # Add suffix if provided
     suffix <- if (is_english && !is.null(current_page$html_suffix_en)) current_page$html_suffix_en else current_page$html_suffix
     if (!is.null(suffix)) components <- append(components, list(shiny::HTML(suffix)))
 
     page_ui <- do.call(shiny::tagList, components)
   }
 
-  # Add navigation
   nav_ui <- render_page_navigation(rv, config, current_page_idx)
 
   shiny::tagList(
@@ -222,14 +212,12 @@ render_instructions_page <- function(page, config, ui_labels) {
 
 #' @noRd
 render_demographics_page <- function(page, config, rv, ui_labels) {
-  # Get demographics for this page
   demo_vars <- page$demographics %||% config$demographics
 
   if (is.null(demo_vars)) {
     return(shiny::div("No demographics configured for this page"))
   }
 
-  # Get current language
   current_lang <- rv$language %||% config$language %||% "de"
 
   demo_inputs <- lapply(demo_vars, function(dem) {
@@ -370,7 +358,6 @@ number_limit_error <- function(value, demo_config, language) {
 
 #' @noRd
 render_items_page <- function(page, config, rv, item_bank, ui_labels, session) {
-  # Get current language
   current_lang <- rv$language %||% config$language %||% "de"
 
   # Rows of the item bank shown on this page
@@ -430,14 +417,12 @@ render_items_page <- function(page, config, rv, item_bank, ui_labels, session) {
 
     .inrep_debug_cat("UI DEBUG: Creating input element - loop i:", i, "actual_idx:", actual_idx, "item$id:", item$id, "final item_id:", item_id, "input_id:", input_id, "\n")
 
-    # Get question text based on language
     question_text <- if (current_lang == "en" && !is.null(item$Question_EN)) {
       item$Question_EN
     } else {
       item$Question %||% item$content %||% paste("Item", actual_idx)
     }
 
-    # Get response options
     if (!is.null(item$ResponseCategories)) {
       choices <- as.numeric(unlist(strsplit(as.character(item$ResponseCategories), ",")))
     } else {
@@ -543,13 +528,6 @@ convert_markdown_to_html <- function(text) {
 
 #' @noRd
 render_custom_page <- function(page, config, rv, ui_labels, input = NULL) {
-  # An empty page with id "page3" or title "Filter" gets the filter page of the
-  # Hildesheim study
-  if (is.null(page$content) && is.null(page$render_function) && !is.null(input) &&
-    (identical(page$id, "page3") || identical(page$title, "Filter"))) {
-    return(render_filter_page(input, rv$language %||% config$language %||% "de"))
-  }
-
   if (!is.null(page$render_function) && is.function(page$render_function)) {
     # The render function receives rv and is responsible for language switching
     tryCatch(
@@ -557,7 +535,6 @@ render_custom_page <- function(page, config, rv, ui_labels, input = NULL) {
         page$render_function(input, NULL, NULL, rv)
       },
       error = function(e) {
-        # Fallback to content if render function fails
         shiny::div(
           class = "assessment-card",
           style = "margin: 0 auto !important; position: relative !important; left: auto !important; right: auto !important;",
@@ -962,7 +939,6 @@ render_page_navigation <- function(rv, config, current_page_idx) {
   next_page <- if (current_page_idx < total_pages) config$custom_page_flow[[current_page_idx + 1]] else NULL
   next_is_results <- !is.null(next_page$type) && identical(next_page$type, "results")
 
-  # Get current language
   current_lang <- rv$language %||% config$language %||% "de"
   labels <- get_language_labels(current_lang)
 
@@ -1276,7 +1252,6 @@ get_response_labels <- function(scale_type, choices, language = "de", custom_lab
     "frequency" = generate_frequency_labels(n_choices, language),
     "numeric" = as.character(choices),
     "custom" = as.character(choices),
-    # Default fallback
     as.character(choices)
   )
 
@@ -1427,7 +1402,6 @@ generate_difficulty_labels <- function(n_choices, language = "de") {
         labels
       }
     },
-    # Default to English
     generate_difficulty_labels(n_choices, "en")
   )
 }
@@ -1462,7 +1436,6 @@ generate_frequency_labels <- function(n_choices, language = "de") {
         labels
       }
     },
-    # Default to English
     generate_frequency_labels(n_choices, "en")
   )
 }
@@ -1519,7 +1492,6 @@ update_item_bank_scale <- function(item_bank, n_points, start_value = 1) {
   # Generate the ResponseCategories string
   response_categories <- generate_response_categories(n_points, start_value)
 
-  # Update the item bank
   item_bank$ResponseCategories <- response_categories
 
   return(item_bank)
@@ -1562,7 +1534,6 @@ validate_page_progression <- function(current_page, input, config) {
     page_type <- "custom"  # Default to custom page type
   }
 
-  # Check based on page type
   if (page_type == "instructions" && isTRUE(page$consent)) {
     # Check consent checkbox - ensure single logical result
     consent_checked <- isTRUE(input$consent_checkbox)
@@ -1572,12 +1543,10 @@ validate_page_progression <- function(current_page, input, config) {
       errors <- c(errors, consent_msg)
     }
   } else if (page_type == "demographics") {
-    # Check all required demographics
     demo_vars <- page$demographics %||% config$demographics
     if (!is.null(demo_vars) && length(demo_vars) > 0) {
-      # One page-level message, as in the "items" branch below: repeating each field's full question text back in the
-      # error list reads as redundant (the question is already right there
-      # on the page) and gets unwieldy on pages with long questions/options.
+      # One message for the page, as for item pages; the questions are on the
+      # page and the missing ones are highlighted
       demo_page_error_added <- FALSE
       for (dem in demo_vars) {
         demo_config <- config$demographic_configs[[dem]]
@@ -1591,7 +1560,6 @@ validate_page_progression <- function(current_page, input, config) {
             (is.character(value) && all(value == "" | is.na(value))) ||
             (is.character(value) && length(value) == 1 && !is.na(value) && nchar(trimws(value)) == 0)
 
-          # Ensure is_empty is a single logical value
           is_empty <- isTRUE(is_empty)
 
           if (is_empty) {
@@ -1614,14 +1582,12 @@ validate_page_progression <- function(current_page, input, config) {
   } else if (page_type == "items") {
     # Check all items have responses (only if page$required is not explicitly FALSE)
     if (!isFALSE(page$required)) {
-      # Try to get item_bank from config or parent environment
       item_bank <- config$item_bank
       if (is.null(item_bank) && exists("item_bank", envir = parent.frame())) {
         item_bank <- get("item_bank", envir = parent.frame())
       }
 
       if (!is.null(item_bank)) {
-        # Determine which items to check
         items_to_check <- NULL
 
         if (!is.null(page$item_indices) && !is.function(page$item_indices) &&
@@ -1649,7 +1615,6 @@ validate_page_progression <- function(current_page, input, config) {
           item_page_error_added <- FALSE
           page_id <- page$id %||% paste0("page_", current_page)
           for (i in items_to_check) {
-            # Skip invalid indices
             if (is.na(i) || i < 1 || i > nrow(item_bank)) {
               next
             }
@@ -1681,7 +1646,6 @@ validate_page_progression <- function(current_page, input, config) {
       }
     }
   } else if (page_type == "custom" && isTRUE(page$required)) {
-    # Handle custom pages with required fields
     # Check for specific required fields if defined
     if (!is.null(page$required_fields) && length(page$required_fields) > 0) {
       for (field in page$required_fields) {
@@ -1698,12 +1662,9 @@ validate_page_progression <- function(current_page, input, config) {
         }
       }
     } else {
-      # Custom pages without required_fields but required=TRUE are allowed through
-      # (prevents false positives for pages with no explicit input requirements), but
-      # this is almost always a config mistake: it means NOTHING on this page is
-      # actually enforced, so a blank text/textarea field (e.g. a matching code)
-      # can silently pass through unrecorded. Warn loudly so this is caught while
-      # testing, not after real participant data is lost.
+      # required = TRUE without required_fields enforces nothing, which is
+      # nearly always a mistake in the page flow. The page is let through, with
+      # a warning that shows up while the study is being tested.
       logger(sprintf(
         "Custom page '%s' has required=TRUE but no required_fields set - no input on this page is actually validated. Set required_fields = c(\"input_id\", ...) to enforce required fields.",
         page$id %||% paste0("page_", current_page)
@@ -1718,58 +1679,6 @@ validate_page_progression <- function(current_page, input, config) {
     show_header = length(errors) > 0,
     missing_fields = missing_fields
   ))
-}
-
-# Filter page of the Hildesheim study (Bachelor or Master in psychology); reads
-# input$demo_Studiengang ("1" = Bachelor)
-render_filter_page <- function(input, language) {
-  # Get the selected study program
-  studiengang <- input$demo_Studiengang
-
-  if (is.null(studiengang) || studiengang == "") {
-    labels <- get_language_labels(language)
-    return(shiny::div(
-      class = "assessment-card",
-      shiny::h3("Filter", class = "card-header"),
-      shiny::p(labels$please_select,
-        style = "padding: 20px; color: #dc3545;")
-    ))
-  }
-
-  # Create different content based on Bachelor/Master
-  content <- if (studiengang == "1") {  # Bachelor
-    shiny::div(
-      style = "padding: 20px;",
-      shiny::h4("Bachelor Psychologie", style = "color: #003366;"),
-      shiny::p("Als Bachelor-Studierende/r werden Ihnen nun Fragen zu Ihrem Bildungshintergrund gestellt."),
-      shiny::p("Diese Informationen helfen uns, die Heterogenit\u00E4t der Studierendenschaft besser zu verstehen."),
-      shiny::div(
-        class = "alert alert-info",
-        style = "margin-top: 20px;",
-
-        " Die folgenden Fragen beziehen sich auf Ihre schulischen Leistungen."
-      )
-    )
-  } else {  # Master
-    shiny::div(
-      style = "padding: 20px;",
-      shiny::h4("Master Psychologie", style = "color: #003366;"),
-      shiny::p("Als Master-Studierende/r werden Ihnen nun Fragen zu Ihrem Bildungshintergrund gestellt."),
-      shiny::p("Ihre vorherigen akademischen Erfahrungen sind f\u00FCr unsere Forschung von besonderem Interesse."),
-      shiny::div(
-        class = "alert alert-info",
-        style = "margin-top: 20px;",
-
-        " Die folgenden Fragen beziehen sich auf Ihre akademischen Leistungen."
-      )
-    )
-  }
-
-  shiny::div(
-    class = "assessment-card",
-    shiny::h3("Filter", class = "card-header"),
-    content
-  )
 }
 
 #' Show Validation Errors in UI

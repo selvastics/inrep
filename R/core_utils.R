@@ -126,7 +126,6 @@ NULL
 #' @keywords internal
 #' @export
 init_reactive_values <- function(config) {
-  # Validate config
   if (!is.list(config)) {
     message("Invalid config for reactive values initialization")
     stop("Invalid config for reactive values initialization")
@@ -234,6 +233,7 @@ init_reactive_values <- function(config) {
 #'   password = NULL)
 #' }
 #'
+#' @details
 #' The file name is \code{<study_key>_<date>_<time>_<id>.json}, where the last
 #' part is the end of the participant's session ID.
 #'

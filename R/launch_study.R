@@ -293,8 +293,8 @@ launch_study <- function(
     "enable_error_recovery", "ui_render_delay", "package_loading_delay",
     "session_init_delay", "show_loading_screen")))
 
-  # Helper function for language-aware validation messages
-  get_validation_fallback_message <- function(current_lang) {
+  # Message for a page with missing answers
+  missing_answers_message <- function(current_lang) {
     if (current_lang == "en") {
       return("Please complete all required fields.\nPlease answer all questions on this page.")
     } else {
@@ -322,7 +322,6 @@ launch_study <- function(
     {
       config <- validate_and_fix_config(config, item_bank)
 
-      # Show warnings if any
       if (!is.null(config$validation_warnings)) {
         for (warning_name in names(config$validation_warnings)) {
           logger(paste("Config warning:", config$validation_warnings[[warning_name]]))
@@ -399,7 +398,6 @@ launch_study <- function(
       logger("WebDAV URL without password - uploading anonymously", level = "INFO")
     }
     if (!is.null(webdav_url)) {
-      # Validate URL format
       if (!all(grepl("^https?://", webdav_url))) {
         logger("Invalid WebDAV URL format", level = "ERROR")
         stop("WebDAV URL must start with 'http://' or 'https://'\n",
@@ -442,7 +440,6 @@ launch_study <- function(
   if ("discrimination" %in% names(item_bank) && !"a" %in% names(item_bank)) item_bank$a <- item_bank$discrimination
   if ("difficulty" %in% names(item_bank) && !"b" %in% names(item_bank)) item_bank$b <- item_bank$difficulty
 
-  # Validate item bank; stop if critical mismatch detected.
   # IRT column checks are skipped for non-adaptive studies (adaptive = FALSE).
   validation <- inrep::validate_item_bank(item_bank, config$model, adaptive = isTRUE(config$adaptive))
   if (is.list(validation) && !isTRUE(validation$is_valid)) {
@@ -450,7 +447,7 @@ launch_study <- function(
       call. = FALSE)
   }
 
-  # Validate custom page flow early with a direct, actionable error.
+  # Errors in the page flow stop here, before the study starts
   if (!is.null(config$custom_page_flow) && length(config$custom_page_flow) > 0) {
     page_types <- vapply(config$custom_page_flow, function(p) p$type %||% NA_character_, character(1))
     if (!any(page_types == "results", na.rm = TRUE)) {
@@ -544,84 +541,63 @@ launch_study <- function(
       )
     })
 
-    # Single language observer - handles language switching efficiently
+    # Language switch
     shiny::observeEvent(input$study_language, {
       if (!is.null(input$study_language)) {
         new_lang <- input$study_language
 
-        # Only update if actually different to prevent toggle loops
+        # The same language again changes nothing
         if (!is.null(rv$language) && rv$language == new_lang) {
           return()
         }
 
         current_language(new_lang)
 
-        # Update UI labels
         new_labels <- get_language_labels(new_lang)
         # Keep what is already entered on the demographics page
         if (identical(rv$stage, "demographics")) rv$demo_data <- read_demographics()
         reactive_ui_labels(new_labels)
 
-        # Store in session
         session$userData$language <- new_lang
 
-        # Store in rv for access by render functions
         rv$language <- new_lang
 
-        # Update config language
         config$language <<- new_lang
 
-        # Store in session only
         session$userData$study_language_preference <- new_lang
 
-        # Log the change
-        cat("Language switched to:", new_lang, "\n")
-
-        # DO NOT force UI refresh - let JavaScript handle the switching
-        # This prevents the page_content rendering loop
+        logger(sprintf("Language: %s", new_lang))
       }
     })
 
-    # Observe store_language_globally for any study that needs it
-    # Guard against rapid repeats and initial firing to avoid render loops
+    # Language chosen by a page's own script (input$store_language_globally).
+    # On page 1 the page switches its texts itself, so the choice is only stored
+    # and applied when the participant goes on.
     shiny::observeEvent(input$store_language_globally,
       {
-        # ignore NULLs and empty values early
         if (is.null(input$store_language_globally) || input$store_language_globally == "") return()
 
-        # Simple de-duplication: skip if identical to last value within short window
+        # The same value again within a second is ignored
         last_val <- session$userData$last_store_language %||% NULL
         last_time <- session$userData$last_store_language_time %||% as.POSIXct(0)
         now_time <- Sys.time()
-        # If same value and last seen less than 1 second ago, ignore to break event storms
         if (!is.null(last_val) && identical(last_val, input$store_language_globally) && difftime(now_time, last_time, units = "secs") < 1) {
-          # Silently ignore near-duplicate events
           return()
         }
 
-        # Record last seen value/time
         session$userData$last_store_language <- input$store_language_globally
         session$userData$last_store_language_time <- now_time
 
-        # Store in session only
         session$userData$study_language_preference <- input$store_language_globally
-        cat("Stored language globally:", input$store_language_globally, "\n")
-
-        # Update language for FUTURE pages only (not current page to prevent loops)
         new_lang <- input$store_language_globally
         if (new_lang %in% c("en", "de")) {
-          # Only update if we're NOT on page 1 to prevent re-rendering loops
           current_page <- rv$current_page %||% 1
           if (current_page != 1) {
             current_language(new_lang)
             rv$language <- new_lang
-            session$userData$language <- new_lang
-            cat("Language switched to:", new_lang, "\n")
-          } else {
-            # For page 1, just store for future use without triggering re-render
-            session$userData$language <- new_lang
-            cat("Language preference stored for future pages:", new_lang, "\n")
           }
+          session$userData$language <- new_lang
+          logger(sprintf("Language: %s", new_lang))
         }
       },
       ignoreInit = TRUE)
@@ -639,8 +615,6 @@ launch_study <- function(
 
     # CSV export of the participant's data, triggered from page JavaScript
     shiny::observeEvent(input$download_csv_trigger, {
-      if (isTRUE(getOption("inrep.debug", FALSE))) cat("CSV download triggered\n")
-
       shiny::showNotification("Generating CSV export...", type = "message", duration = 2)
 
       tryCatch(
@@ -652,15 +626,13 @@ launch_study <- function(
             study_language = rv$language %||% "en"
           )
 
-          # Add demographics (with last-chance input fallback)
+          # Demographics; fields that are still empty are read from the page
           if (!is.null(rv$demo_data)) {
-            # Last-chance: fill any still-empty demo fields from Shiny input
             if (!is.null(config$demographics)) {
               for (dem_name in config$demographics) {
-                fallback <- trimws(as.character(input[[paste0("demo_", dem_name)]]))
-                if (!.inrep_has_answer(rv$demo_data[[dem_name]]) && .inrep_has_answer(fallback)) {
-                  rv$demo_data[[dem_name]] <- fallback
-                  cat("CSV FALLBACK: Recovered demo field", dem_name, "from input\n")
+                shown <- trimws(as.character(input[[paste0("demo_", dem_name)]]))
+                if (!.inrep_has_answer(rv$demo_data[[dem_name]]) && .inrep_has_answer(shown)) {
+                  rv$demo_data[[dem_name]] <- shown
                 }
               }
             }
@@ -708,10 +680,9 @@ launch_study <- function(
             tryCatch(
               {
                 csv_data <- config$csv_processor(csv_data, bank_responses, rv$demo_data, item_bank)
-                cat("Applied custom CSV processor\n")
               },
               error = function(e) {
-                cat("Warning: Custom CSV processor failed:", e$message, "\n")
+                logger(sprintf("csv_processor failed: %s", e$message), level = "ERROR")
               })
           }
 
@@ -721,7 +692,7 @@ launch_study <- function(
           csv_content <- readLines(temp_csv, warn = FALSE)
           unlink(temp_csv)
 
-          # Trigger download via JavaScript
+          # The browser saves the file
           if (requireNamespace("shinyjs", quietly = TRUE)) {
             timestamp <- format(Sys.time(), "%Y%m%d_%H%M%S")
             study_name <- gsub("[^a-zA-Z0-9_]", "_", config$name %||% "study")
@@ -740,15 +711,15 @@ launch_study <- function(
             window.URL.revokeObjectURL(url);
           ", jsonlite::toJSON(paste(csv_content, collapse = "\n")), filename))
 
-            shiny::showNotification("CSV downloaded successfully!", type = "message", duration = 3)
+            shiny::showNotification("CSV file downloaded.", type = "message", duration = 3)
           } else {
-            cat("shinyjs not available for CSV download\n")
+            logger("The CSV download needs the shinyjs package", level = "WARNING")
             shiny::showNotification("CSV download not available", type = "error")
           }
 
         },
         error = function(e) {
-          cat("Error generating CSV:", e$message, "\n")
+          logger(sprintf("CSV export failed: %s", e$message), level = "ERROR")
           shiny::showNotification(paste("Error generating CSV:", e$message), type = "error", duration = 5)
         })
     })
@@ -796,14 +767,11 @@ launch_study <- function(
     shiny::observe({
       req(rv$current_page)
 
-      # Check if current page is in skip list
       if (!is.null(rv$skipped_pages) && length(rv$skipped_pages) > 0) {
         if (rv$current_page %in% rv$skipped_pages) {
-          # Current page should be skipped - auto-advance
           logger(sprintf("AUTO-SKIP: Page %d is marked as skipped, auto-advancing", rv$current_page))
 
           new_page <- rv$current_page + 1
-          # Keep skipping until we find a non-skipped page
           while (new_page %in% rv$skipped_pages && new_page <= rv$total_pages) {
             new_page <- new_page + 1
           }
@@ -1022,7 +990,6 @@ launch_study <- function(
       }
 
       if (is.null(config$item_translations) || is.null(config$item_translations[[lang]])) {
-        # Ensure minimal fields exist
         if (!"Question" %in% names(item_bank) && "content" %in% names(item_bank)) item_bank$Question <- item_bank$content
         return(item_bank[item_idx, ])
       }
@@ -1087,7 +1054,6 @@ launch_study <- function(
         style = "width: 100% !important; max-width: 1200px !important; margin: 0 auto !important; position: relative !important; left: 0 !important; right: 0 !important; top: 0 !important; transform: none !important; display: block !important;",
         switch(stage,
           "custom_page_flow" = {
-            # Process and render custom page flow
             shiny::tagList(
               process_page_flow(config, rv, input, output, session, item_bank, ui_labels, logger, auto_close_time, auto_close_time_unit, disable_auto_close),
               # Page number read by the click guard (see study_ui)
@@ -1160,7 +1126,6 @@ launch_study <- function(
             )
           },
           "assessment" = {
-            # Debug: Log item display state
             logger(sprintf("Rendering assessment UI - stage: %s, current_item: %s", rv$stage, rv$current_item))
 
             if (is.null(rv$current_item)) {
@@ -1188,7 +1153,6 @@ launch_study <- function(
             response_ui <- if (config$model == "GRM") {
               choices <- as.numeric(unlist(strsplit(item$ResponseCategories, ",")))
 
-              # Ensure we have valid choices
               if (length(choices) == 0 || all(is.na(choices))) {
                 choices <- 1:5
               }
@@ -1372,7 +1336,6 @@ launch_study <- function(
               ))
             }
 
-            # Response table (enhanced or basic)
             if (!isFALSE(pr$show_response_table)) {
               results_content <- c(results_content, list(
                 shiny::div(class = "results-section",
@@ -1382,7 +1345,6 @@ launch_study <- function(
               ))
             }
 
-            # Recommendations
             if (!isFALSE(pr$show_recommendations)) {
               results_content <- c(results_content, list(
                 shiny::div(class = "results-section",
@@ -1416,7 +1378,6 @@ launch_study <- function(
               )
             ))
 
-            # Footer and controls
             results_content <- c(results_content, list(
               shiny::div(class = "footer",
                 shiny::p(config$name),
@@ -1424,8 +1385,7 @@ launch_study <- function(
               )
             ))
 
-            # Optional legacy download/restart buttons (disabled by default)
-            # Can be enabled via participant_report$show_legacy_buttons = TRUE
+            # Download and restart buttons, with participant_report$show_legacy_buttons = TRUE
             if (isTRUE(pr$show_legacy_buttons)) {
               results_content <- c(results_content, list(
                 shiny::div(class = "nav-buttons",
@@ -1455,7 +1415,7 @@ launch_study <- function(
     })
 
     # Auto-close countdown observer (runs only when enabled).
-    # Stored in session$userData to prevent duplicate observers.
+    # Kept in session$userData, so that there is only one per participant.
     if (is.null(session$userData$countdown_observer)) {
       countdown_observer <- shiny::observe({
         if (!isTRUE(rv$auto_close_timer_active)) {
@@ -1474,7 +1434,7 @@ launch_study <- function(
           return(NULL)
         }
 
-        # Time's up - close the app/tab/browser
+        # Close the window and end the session
         logger("Auto-close timer expired - closing app/tab/browser", level = "INFO")
         rv$auto_close_timer_active <- FALSE
 
@@ -1638,7 +1598,6 @@ launch_study <- function(
             if ("config"  %in% handler_args) call_args$config  <- config
             do.call(handler, call_args)
           } else {
-            # Fallback: pass all four positionally (legacy behaviour)
             handler(session, rv, input, config)
           }
           logger(sprintf("Called completion handler for %s page", current_page$type), level = "DEBUG")
@@ -1712,7 +1671,7 @@ launch_study <- function(
               output$validation_errors <- shiny::renderUI({
                 current_lang <- rv$language %||% config$language %||% "de"
                 show_validation_errors(
-                  custom_validation$message %||% get_validation_fallback_message(current_lang),
+                  custom_validation$message %||% missing_answers_message(current_lang),
                   language = current_lang
                 )
               })
@@ -1896,7 +1855,6 @@ launch_study <- function(
         demo_data = rv$demo_data
       )
 
-      # Update session dataset with final results
       tryCatch(
         {
           results_data <- list(
@@ -1925,24 +1883,21 @@ launch_study <- function(
       if (rv$stage == "custom_page_flow" && rv$current_page < rv$total_pages) {
         if (!page_is_valid()) return()  # Don't proceed if validation fails
 
-        # Clear any previous validation errors
         output$validation_errors <- shiny::renderUI({
           NULL
         })
 
-        # Save the answers of this page
         current_page <- config$custom_page_flow[[rv$current_page]]
         collect_page_answers(current_page)
 
-        # Call completion handler for ALL page types (custom, demographics, items, etc.)
+        # Every page type can have a completion_handler
         run_page_completion_handler(current_page)
         copy_missing_demographics()
 
-        # Move to next page immediately - CSS handles the transition
         old_page <- rv$current_page
         rv$current_page <- rv$current_page + 1
 
-        # Skip over any pages marked as skipped (e.g., adaptive pages when prerequisites not met)
+        # Pages in rv$skipped_pages are left out
         if (!is.null(rv$skipped_pages) && length(rv$skipped_pages) > 0) {
           while (rv$current_page %in% rv$skipped_pages && rv$current_page <= rv$total_pages) {
             rv$current_page <- rv$current_page + 1
@@ -1953,20 +1908,16 @@ launch_study <- function(
         logger(sprintf("Moving to page %d of %d", rv$current_page, rv$total_pages))
         if (goes_to_results(old_page, rv$current_page)) build_results()
 
-        # Apply language preference when moving FROM page 1 (language selection page)
-        # ONLY if user clicked a language button in THIS session (not from old sessions)
-        # DO NOT call current_language() as it triggers page re-render
+        # Apply the language chosen on page 1. current_language() is not called,
+        # because it would draw the page again.
         if (old_page == 1 && !is.null(session$userData$language)) {
           stored_lang <- session$userData$language
 
           if (stored_lang %in% c("en", "de") && !identical(rv$language, stored_lang)) {
-            # Only update rv$language when it actually changes to avoid double re-render
             rv$language <- stored_lang
-            cat("Applied language preference when leaving page 1:", stored_lang, "\n")
           }
         }
 
-        # Scroll to top of page when navigating to next page
         scroll_to_top()
 
       }
@@ -1980,16 +1931,14 @@ launch_study <- function(
         # Keep what was answered so far; nothing is checked when going back
         collect_page_answers(config$custom_page_flow[[rv$current_page]])
 
-        # Clear any validation errors when going back
         output$validation_errors <- shiny::renderUI({
           NULL
         })
 
-        # Move to previous page immediately - CSS handles the transition
         old_page <- rv$current_page
         new_page <- rv$current_page - 1
 
-        # Skip over any pages marked as skipped (e.g., adaptive pages when prerequisites not met)
+        # Pages in rv$skipped_pages are left out
         if (!is.null(rv$skipped_pages) && length(rv$skipped_pages) > 0) {
           while (new_page %in% rv$skipped_pages && new_page > 1) {
             logger(sprintf("Skipping backwards over page %d (was skipped during forward navigation)", new_page))
@@ -2000,12 +1949,6 @@ launch_study <- function(
         rv$current_page <- new_page
         logger(sprintf("Moving back to page %d of %d", rv$current_page, rv$total_pages))
 
-        # When moving TO page 1, don't apply language changes to prevent loops
-        if (rv$current_page == 1) {
-          cat("Moved back to page 1 - language switching handled by page itself\n")
-        }
-
-        # Scroll to top of page when navigating to previous page
         scroll_to_top()
 
       }
@@ -2016,7 +1959,7 @@ launch_study <- function(
       on.exit(if (isTRUE(rv$current_page == start_page)) nav_release() else nav_changed(), add = TRUE)
       if (nav_click_is_stale("submit")) return()
       if (rv$stage == "custom_page_flow") {
-        # Prevent duplicate submission loops on final pages.
+        # A second click on a final page is ignored.
         if (isTRUE(rv$submission_in_progress)) {
           logger("Duplicate custom-flow submit detected; ignoring.", level = "WARNING")
           return()
@@ -2035,7 +1978,6 @@ launch_study <- function(
 
         if (!page_is_valid()) return()  # Don't proceed if validation fails
 
-        # Save the answers of this page
         current_page <- config$custom_page_flow[[rv$current_page]]
         collect_page_answers(current_page)
 
@@ -2060,11 +2002,10 @@ launch_study <- function(
 
         build_results()
 
-        # Route into the FIRST results page (supports multiple results pages)
+        # Go to the first results page (there can be several)
         rv$current_page <- first_results_idx
         rv$stage <- "custom_page_flow"  # Stay in custom flow to show results pages
 
-        # Scroll to top of page when showing results
         scroll_to_top()
 
         # Auto-close timer is started on the last results page when the user finishes.
@@ -2097,7 +2038,6 @@ launch_study <- function(
     }
 
     shiny::observeEvent(input$start_test, {
-      # Log demographic submission
       if (session_save) {
         log_session_event(
           event_type = "demographics_submitted",
@@ -2124,10 +2064,8 @@ launch_study <- function(
         }
       }
 
-      # Update session dataset with demographic data
       tryCatch(
         {
-          # Convert to list format for session dataset
           demo_list <- as.list(rv$demo_data)
           update_session_dataset("demographics", demo_list, stage = rv$stage, current_page = rv$current_page, session = session)
           logger("Updated session dataset with demographic data", level = "DEBUG")
@@ -2136,7 +2074,7 @@ launch_study <- function(
           logger(sprintf("Failed to update session dataset with demographics: %s", e$message), level = "WARNING")
         })
 
-      # More flexible demographic validation - allow some empty fields
+      # With min_required_non_age_demographics some fields may stay empty
       non_age_dems <- setdiff(config$demographics, "Age")
       if (length(non_age_dems) > 0) {
         # Check if at least N non-age demographics are filled
@@ -2172,7 +2110,6 @@ launch_study <- function(
     })
 
     shiny::observeEvent(input$begin_test, {
-      # Log test start
       if (session_save) {
         log_session_event(
           event_type = "test_started",
@@ -2188,7 +2125,6 @@ launch_study <- function(
       # After introduction, go to demographics if provided, otherwise start assessment
       rv$stage <- if (length(config$demographics) > 0) "demographics" else "assessment"
 
-      # Scroll to top of page when transitioning
       scroll_to_top()
 
       start_assessment()
@@ -2414,7 +2350,6 @@ launch_study <- function(
             rv$stage <- "results"
             logger("Test completed, proceeding to results")
 
-            # Log test completion
             if (session_save) {
               log_session_event(
                 event_type = "test_completed",
@@ -2464,7 +2399,6 @@ launch_study <- function(
               rv$stage = "results"
               logger("No more items available, proceeding to results")
 
-              # Update session dataset with final results
               tryCatch(
                 {
                   results_data <- list(
@@ -2479,10 +2413,8 @@ launch_study <- function(
                   logger(sprintf("Failed to update session dataset with assessment results: %s", e$message), level = "WARNING")
                 })
 
-              # Scroll to top of page when showing results
               scroll_to_top()
 
-              # Log test completion
               if (session_save) {
                 log_session_event(
                   event_type = "test_completed",

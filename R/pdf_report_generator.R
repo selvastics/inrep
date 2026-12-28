@@ -1,5 +1,3 @@
-# File: pdf_report_generator.R
-
 #' Generate PDF Report for inrep Studies
 #'
 #' Writes an R Markdown file with the study name, number of items, the ability
@@ -36,16 +34,13 @@ generate_inrep_pdf_report <- function(study_data, study_config, output_file,
   report_dir <- file.path(temp_dir, "inrep_report")
   dir.create(report_dir, showWarnings = FALSE)
   
-  # Generate plots if requested
   plot_files <- list()
   if (include_images) {
     plot_files <- generate_report_plots(study_data, study_config, report_dir)
   }
   
-  # Create R Markdown content
   rmd_content <- create_rmd_content(study_data, study_config, plot_files, language)
   
-  # Write R Markdown file
   rmd_file <- file.path(report_dir, "report.Rmd")
   writeLines(enc2utf8(rmd_content), rmd_file, useBytes = TRUE)
   
@@ -65,13 +60,11 @@ generate_inrep_pdf_report <- function(study_data, study_config, output_file,
       quiet = TRUE
     )
     
-    # Clean up temporary files
     unlink(report_dir, recursive = TRUE)
     
     return(output_file)
     
   }, error = function(e) {
-    # Clean up on error
     unlink(report_dir, recursive = TRUE)
     stop("PDF generation failed: ", e$message)
   })
@@ -88,7 +81,6 @@ generate_inrep_pdf_report <- function(study_data, study_config, output_file,
 generate_report_plots <- function(study_data, study_config, output_dir) {
   plots <- list()
   
-  # Extract data
   responses <- study_data$responses %||% numeric(0)
   theta_history <- study_data$theta_history %||% numeric(0)
   demographics <- study_data$demographics %||% list()
@@ -139,10 +131,8 @@ generate_report_plots <- function(study_data, study_config, output_dir) {
 #' @export
 create_rmd_content <- function(study_data, study_config, plot_files, language = "en") {
   
-  # Language settings
   is_english <- language == "en"
   
-  # Extract data
   study_name <- study_config$name %||% "inrep Study"
   responses <- study_data$responses %||% numeric(0)
   # No default values: the ability lines are only written when an estimate exists
@@ -187,7 +177,6 @@ create_rmd_content <- function(study_data, study_config, plot_files, language = 
     ""
   )
   
-  # Add plots section
   if (length(plot_files) > 0) {
     content <- c(content,
       "",
@@ -195,7 +184,6 @@ create_rmd_content <- function(study_data, study_config, plot_files, language = 
       ""
     )
     
-    # Add each plot
     for (plot_name in names(plot_files)) {
       plot_file <- plot_files[[plot_name]]
       if (file.exists(plot_file)) {

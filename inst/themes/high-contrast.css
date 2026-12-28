@@ -79,7 +79,7 @@ body {
   box-shadow: 0 0 0 4px var(--background-color), 0 0 0 8px var(--primary-color);
 }
 
-/* Enhanced progress indicators */
+/* Progress indicators */
 .progress-bar-fill {
   background-image: repeating-linear-gradient(
     90deg,

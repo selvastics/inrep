@@ -70,7 +70,7 @@
   );
 }
 
-/* Enhanced focus states */
+/* Focus states */
 *:focus {
   outline: 3px solid var(--primary-color);
   outline-offset: 3px;

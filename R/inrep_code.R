@@ -32,7 +32,7 @@
 #' # Basic usage - returns script as string
 #' config <- create_study_config(name = "My Study", model = "GRM")
 #' script <- inrep_code(launch_study(config, bfi_items))
-#' 
+#'
 #' # Compact script (separate simple app, see Details)
 #' console_script <- inrep_code(launch_study(config, bfi_items),
 #'                              console_ready = TRUE)
@@ -49,23 +49,21 @@
 inrep_code <- function(expr, output_file = NULL, auto_run = FALSE, console_ready = FALSE, minimal = FALSE) {
   # Capture the user's launch_study call
   user_code <- deparse(substitute(expr))
-  
-  # Smart file naming if output_file is just a name without extension
+
+  # Add the extension and the current folder if they are missing
   if (!is.null(output_file)) {
     if (!grepl("\\.", basename(output_file))) {
       output_file <- paste0(output_file, ".R")
     }
     if (!grepl("[/\\\\]", output_file)) {
-      # Just a filename, save to current directory
       output_file <- file.path(getwd(), output_file)
     }
   }
-  
-  # CONSOLE-READY MODE: Generate compact, executable code
+
   if (console_ready) {
     compact_script <- generate_compact_script(user_code, auto_run, minimal)
     script_length <- nchar(compact_script)
-    
+
     if (!is.null(output_file)) {
       writeLines(compact_script, output_file)
       message("Compact script saved to: ", basename(output_file))
@@ -83,28 +81,27 @@ inrep_code <- function(expr, output_file = NULL, auto_run = FALSE, console_ready
   if (script_length > 50000) {
     message("Note: the generated script has ", script_length, " characters.")
   }
-  
+
   if (!is.null(output_file)) {
     # Create directory if it doesn't exist
     output_dir <- dirname(output_file)
     if (!dir.exists(output_dir)) {
       dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
     }
-    
+
     # Write the script to file
     tryCatch({
       writeLines(complete_script, output_file)
       message("Script saved to: ", basename(output_file))
       message("Script size: ", nchar(complete_script), " characters")
-      message("Auto-run enabled: ", auto_run)
     }, error = function(e) {
       warning("Failed to write file: ", e$message)
       return(complete_script)
     })
-    
+
     return(invisible(complete_script))
   }
-  
+
   return(complete_script)
 }
 
@@ -117,22 +114,20 @@ optional_libraries_code <- function(packages) {
   )
 }
 
-# Generate compact script for console deployment
+# Script with a small separate questionnaire app (console_ready = TRUE)
 generate_compact_script <- function(user_code, auto_run, minimal) {
-  
-  # Minimal essential libraries
+
   libs <- if (minimal) {
     c("library(shiny)", optional_libraries_code(c("TAM", "magrittr")))
   } else {
     c("library(shiny)", optional_libraries_code(c("shinyjs", "shinyWidgets", "DT", "magrittr", "TAM", "jsonlite", "ggplot2")))
   }
-  
-  # Compact utility functions
+
   utils <- "
 `%||%`<-function(x,y)if(is.null(x))y else x
 logger<-function(m,l='INFO'){try(message(sprintf('[%s] %s: %s',Sys.time(),l,m)), silent=TRUE)}
 "
-  
+
   essential_code <- '
 # Simple fixed-order questionnaire app (no adaptive selection, no ability
 # estimation, no data saving). Not the same as inrep::launch_study().
@@ -154,11 +149,11 @@ launch_study_compact<-function(config,item_bank,webdav_url=NULL,password=NULL,sa
         uiOutput("main_ui")
     )
   )
-  
+
   # Simple server
   server<-function(input,output,session){
     values<-reactiveValues(stage="demo",current_item=1,responses=c(),demo_data=list())
-    
+
     output$main_ui<-renderUI({
       if(values$stage=="demo"){
         div(
@@ -171,8 +166,7 @@ launch_study_compact<-function(config,item_bank,webdav_url=NULL,password=NULL,sa
       }else if(values$stage=="assessment"){
         if(values$current_item<=min(config$max_items,nrow(item_bank))){
           item<-item_bank[values$current_item,]
-          
-          # Ensure choices are always defined with fallback
+
           choices <- if("ResponseCategories"%in%names(item) && !is.na(item$ResponseCategories) && item$ResponseCategories != ""){
             cats<-as.numeric(strsplit(item$ResponseCategories,",")[[1]])
             if(length(cats) > 0 && !any(is.na(cats))) {
@@ -183,12 +177,7 @@ launch_study_compact<-function(config,item_bank,webdav_url=NULL,password=NULL,sa
           } else {
             c("Strongly Disagree"=1,"Disagree"=2,"Neutral"=3,"Agree"=4,"Strongly Agree"=5)
           }
-          
-          # Ensure choices is not empty
-          if(length(choices) == 0) {
-            choices <- c("Strongly Disagree"=1,"Disagree"=2,"Neutral"=3,"Agree"=4,"Strongly Agree"=5)
-          }
-          
+
           div(
             h4(sprintf("Question %d of %d", values$current_item, min(config$max_items, nrow(item_bank)))),
             p(item$Question),
@@ -198,28 +187,28 @@ launch_study_compact<-function(config,item_bank,webdav_url=NULL,password=NULL,sa
         }else{
           div(
             h3("Assessment Complete"),
-            p("Thank you for participating!"),
+            p("Thank you for participating."),
             if(length(values$responses)>0)p(paste("Average response:",round(mean(values$responses),2))),
             actionButton("restart","Restart")
           )
         }
       }
     })
-    
+
     observeEvent(input$start_test,{
       for(d in config$demographics){
         values$demo_data[[d]]<-input[[paste0("demo_",d)]]
       }
       values$stage<-"assessment"
     })
-    
+
     observeEvent(input$next_item,{
       if(!is.null(input$response)){
         values$responses<-c(values$responses,as.numeric(input$response))
         values$current_item<-values$current_item+1
       }
     })
-    
+
     observeEvent(input$restart,{
       values$stage<-"demo"
       values$current_item<-1
@@ -227,21 +216,19 @@ launch_study_compact<-function(config,item_bank,webdav_url=NULL,password=NULL,sa
       values$demo_data<-list()
     })
   }
-  
+
   message("Starting assessment at http://localhost:3838")
   shinyApp(ui,server)
 }
 
 # Note: Built-in datasets (bfi_items, cognitive_items, math_items) should be loaded with data() function
 '
-  
-  # Execution code
+
   exec_code <- paste(
     if (auto_run) "# Auto-launch:" else "# To launch, run:",
     paste(user_code, collapse = "\n# ")
   )
-  
-  # Combine all parts
+
   final_script <- paste(
     "# Compact questionnaire script generated by inrep::inrep_code()",
     paste(libs, collapse = "\n"),
@@ -250,31 +237,27 @@ launch_study_compact<-function(config,item_bank,webdav_url=NULL,password=NULL,sa
     exec_code,
     sep = "\n"
   )
-  
+
   return(final_script)
 }
 
 # Generate the complete script
 generate_complete_script <- function(user_code, auto_run) {
-  
-  # Essential libraries - ordered by dependency
+
   libraries <- c(
     "library(shiny)",
     "library(inrep)",
     optional_libraries_code(c("shinyjs", "shinyWidgets", "DT", "magrittr", "TAM", "jsonlite", "ggplot2"))
   )
-  
-  # Extract all essential functions from inrep namespace
+
+  # Functions that are copied into the script
   essential_functions <- c(
-    # Core configuration and validation
     "create_study_config",
     "validate_model",
     "validate_item_bank",
     "validate_theme",
-    
-    # Assessment engine
     "launch_study",
-    "estimate_ability", 
+    "estimate_ability",
     "select_next_item",
     "item_parameters",
     "item_information",
@@ -287,8 +270,6 @@ generate_complete_script <- function(user_code, auto_run) {
     "coded_from_zero",
     "parameter_notes",
     "adaptive_setting_notes",
-    
-    # Session management  
     "init_reactive_values",
     "save_session_to_cloud",
     "webdav_upload",
@@ -299,26 +280,15 @@ generate_complete_script <- function(user_code, auto_run) {
     ".webdav_user_kind",
     ".webdav_reason",
     ".webdav_status_hint",
-    
-    # Utilities
     "generate_uuid",
-
-    # Session dataset
     "initialize_session_dataset",
     "get_session_dataset",
     "update_session_dataset",
-    
-    # Study flow helpers
     "create_default_demographic_configs",
-    
-    # Validation and response mapping
     "validate_response_mapping",
-    
-    # Reporting
     "create_response_report"
   )
-  
-  # Extract function definitions
+
   essential_functions <- Filter(function(fn_name) {
     exists(fn_name, envir = asNamespace("inrep"), mode = "function", inherits = FALSE)
   }, essential_functions)
@@ -338,137 +308,43 @@ generate_complete_script <- function(user_code, auto_run) {
     "  assign(fn_name, fn_copy)\n",
     "}"
   ))
-  
-  variable_notes <- "
-# ============================================================================
-# VARIABLES
-# ============================================================================
 
-# Note: Make sure to define any variables referenced in your launch_study() call
-# Examples:
+  variable_notes <- "# Define here every object that the launch_study() call below uses, for example
 # config <- create_study_config(...)
-# webdav_url <- 'https://your-cloud-storage.com/path'
-# password <- 'your-password'
-# study_key <- 'STUDY_2025_001'
+# Item banks that come with inrep are loaded with data(bfi_items),
+# data(cognitive_items) or data(math_items)."
 
-# Item banks that come with inrep are loaded with data():
-# data(bfi_items)
-# data(cognitive_items)
-# data(math_items)
-"
-
-  # Smart execution section based on parameters
-  execution_section <- if (auto_run) {
-    paste(
-      "# ============================================================================",
-      "# AUTOMATIC EXECUTION",
-      "# ============================================================================",
-      "",
-      "message('')",
-      "message('Starting the study...')",
-      "message('')",
-      "",
-      "# Auto-launch the assessment:",
-      paste(user_code, collapse = "\n"),
-      "",
-      sep = "\n"
-    )
+  call_section <- if (auto_run) {
+    user_code
   } else {
-    paste(
-      "# ============================================================================",
-      "# MANUAL EXECUTION",
-      "# ============================================================================",
-      "",
-      "message('')",
-      "message('Script loaded. To start the study, uncomment and run the call below.')",
-      "message('')",
-      "",
-      "# Uncomment to launch the study:",
-      paste(paste("#", user_code), collapse = "\n"),
-      "",
-      sep = "\n"
-    )
+    c("# To start the study, uncomment and run:", paste("#", user_code))
   }
-  
-  # Compose the script
-  complete_script <- paste(
-    "# ============================================================================",
-    "# INREP ASSESSMENT SCRIPT",
-    "# ============================================================================",
-    "#",
-    "# Generated by inrep_code(). It contains copies of some inrep functions and",
-    "# takes all others from the installed inrep package.",
-    "#",
+
+  final_script <- paste(c(
+    "# Generated by inrep::inrep_code(). The script contains copies of some inrep",
+    "# functions and takes all others from the installed inrep package.",
     paste("# Generated on:", format(Sys.time(), "%Y-%m-%d %H:%M:%S")),
-    paste("# Original call:", paste(user_code, collapse = " ")),
-    paste("# Auto-run enabled:", auto_run),
-    "#",
-    "# ============================================================================",
     "",
-    "# ============================================================================",
-    "# REQUIRED LIBRARIES",
-    "# ============================================================================",
-    paste(libraries, collapse = "\n"),
+    "# Packages ----",
+    "",
+    libraries,
     "",
     "`%||%` <- function(x, y) if (is.null(x)) y else x",
     "",
+    "# Study objects ----",
+    "",
     variable_notes,
     "",
-    "# ============================================================================",
-    "# CORE INREP FUNCTIONS",
-    "# ============================================================================",
+    "# Copied inrep functions ----",
     "",
     paste(function_code, collapse = "\n\n"),
     "",
-    "# ============================================================================",
-    "# USER APPLICATION CODE",
-    "# ============================================================================",
+    "# Study ----",
     "",
-    "# Original launch_study call (run below only when auto_run = TRUE):",
-    paste(paste("#", user_code), collapse = "\n"),
-    "",
-    execution_section,
-    "",
-    "# ============================================================================",
-    "# END OF SCRIPT",
-    "# ============================================================================",
-    sep = "\n"
-  )
-  
-  # Add helpful usage comments
-  usage_info <- paste(
-    "",
-    "# ============================================================================",
-    "# USAGE INSTRUCTIONS",
-    "# ============================================================================",
-    "#",
-    if (auto_run) {
-      "# AUTO-RUN MODE: This script will automatically launch your assessment!"
-    } else {
-      "# MANUAL MODE: Uncomment the launch_study() call to start your assessment"
-    },
-    "#",
-    "# DEPLOYMENT OPTIONS:",
-    "# 1. Save this script to a file (e.g., 'my_assessment.R')",
-    "# 2. Install required packages if missing", 
-    "# 3. Define any missing variables (config, data, etc.)",
-    if (auto_run) {
-      "# 4. Run the script - it will auto-launch!"
-    } else {
-      "# 4. Uncomment and run the launch_study() call"
-    },
-    "# 5. Access the assessment at the displayed URL",
-    "#",
-    "# For cloud storage, make sure webdav_url and password are defined",
-    "# For custom data, make sure your item_bank data.frame is defined",
-    "#",
-    "# ============================================================================",
-    sep = "\n"
-  )
-  
-  final_script <- paste(complete_script, usage_info, sep = "\n")
-  
+    call_section
+  ), collapse = "\n")
+
   message("Script generated (", nchar(final_script), " characters). ",
           "Save with: writeLines(result, 'filename.R')")
-  return(final_script)
+  final_script
 }

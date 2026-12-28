@@ -4,7 +4,7 @@
 #' (\code{validate_and_fix_config}, \code{handle_extreme_parameters}) and
 #' the response table \code{create_response_report}.
 #'
-#' @name enhanced_features
+#' @name config_checks
 #' @keywords internal
 NULL
 
@@ -29,11 +29,10 @@ validate_and_fix_config <- function(config, item_bank = NULL) {
     stop("Configuration cannot be NULL")
   }
 
-  # Initialize fixed config
   fixed_config <- config
   warnings <- list()
 
-  # 1. Handle extreme item counts
+  # Extreme item counts
   if (!is.null(fixed_config$max_items)) {
     if (fixed_config$max_items > 1000) {
       warnings$max_items <- "Maximum items exceeds 1000, capping at 1000 for performance"
@@ -55,7 +54,7 @@ validate_and_fix_config <- function(config, item_bank = NULL) {
     }
   }
 
-  # 2. Handle invalid model specifications (only these four are implemented
+  # Invalid model specifications (only these four are implemented
   # in estimate_ability() and compute_item_info_single())
   valid_models <- c("1PL", "2PL", "3PL", "GRM")
   if (!is.null(fixed_config$model)) {
@@ -67,7 +66,7 @@ validate_and_fix_config <- function(config, item_bank = NULL) {
     fixed_config$model <- "2PL"
   }
 
-  # 3. Handle extreme SEM values
+  # Extreme SEM values
   if (!is.null(fixed_config$min_SEM)) {
     if (fixed_config$min_SEM < 0) {
       fixed_config$min_SEM <- 0.3
@@ -79,7 +78,7 @@ validate_and_fix_config <- function(config, item_bank = NULL) {
     }
   }
 
-  # 4. Handle demographic variables
+  # Demographic variables
   if (!is.null(fixed_config$demographics)) {
     if (length(fixed_config$demographics) > 100) {
       warnings$demographics <- "Too many demographic variables, limiting to 100"
@@ -88,7 +87,7 @@ validate_and_fix_config <- function(config, item_bank = NULL) {
     fixed_config$demographics <- make.unique(as.character(fixed_config$demographics))
   }
 
-  # 5. Handle names
+  # Names
   if (!is.null(fixed_config$name)) {
     if (nchar(trimws(fixed_config$name)) == 0) {
       fixed_config$name <- "Unnamed Study"
@@ -100,26 +99,23 @@ validate_and_fix_config <- function(config, item_bank = NULL) {
     fixed_config$name <- "Unnamed Study"
   }
 
-  # 6. Validate item bank compatibility
+  # Item bank compatibility
   if (!is.null(item_bank)) {
     fixed_config <- validate_item_bank_compatibility(fixed_config, item_bank)
   }
 
-  # Add warnings to config
   if (length(warnings) > 0) {
     fixed_config$validation_warnings <- warnings
   }
 
-  # Add validation timestamp
   fixed_config$validated_at <- Sys.time()
-  fixed_config$validation_version <- "2.0.0"
 
   return(fixed_config)
 }
 
 #' Validate Item Bank Compatibility
 #'
-#' Ensures item bank is compatible with configuration
+#' Caps \code{max_items} at the bank size and notes missing parameter columns
 #'
 #' @param config Study configuration
 #' @param item_bank Item bank data frame

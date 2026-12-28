@@ -43,7 +43,7 @@
   --progress-fill-color: #3498db;
   --progress-height: 8px;
   
-  /* Enhanced Professional Variables */
+  /* Professional Variables */
   --transition-fast: 0.15s ease-out;
   --transition-normal: 0.3s ease-out;
   --transition-slow: 0.5s ease-out;
@@ -633,7 +633,7 @@ body {
     color: white;
 }
 
-/* Professional Enhanced Buttons */
+/* Professional Buttons */
 .btn-professional {
     display: inline-flex;
     align-items: center;

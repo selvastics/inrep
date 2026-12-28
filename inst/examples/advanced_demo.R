@@ -39,7 +39,7 @@ advanced_psychological_items <- data.frame(
 )
 
 # Demographics ----
-enhanced_demographics <- list(
+demographic_configs_demo <- list(
   age_range = list(
     question = "What is your age range?",
     options = c("18-24", "25-34", "35-44", "45-54", "55+"),
@@ -174,7 +174,7 @@ create_testing_report <- function(responses, item_bank, demographics = NULL, ses
 }
 
 # Configuration ----
-enhanced_study_config <- create_study_config(
+study_config <- create_study_config(
   name = "Psychological Study on R Package Testing Experience",
   study_key = "advanced_r_testing_psych_2025",
   
@@ -203,15 +203,15 @@ enhanced_study_config <- create_study_config(
     !is.null(response) && nzchar(as.character(response))
   },
 
-  demographic_configs = enhanced_demographics,
+  demographic_configs = demographic_configs_demo,
 
   results_processor = create_testing_report
 )
 
 # Launch ----
-launch_enhanced_study <- function() {
+launch_demo_study <- function() {
   launch_study(
-    config = enhanced_study_config,
+    config = study_config,
     item_bank = advanced_psychological_items,
     port = 3838
   )

@@ -45,7 +45,6 @@ validate_item_bank <- function(item_bank, model = "GRM", adaptive = TRUE) {
     return(list(is_valid = FALSE, messages = "Item bank is empty"))
   }
   
-  # Check required columns
   if (!"Question" %in% names(item_bank)) {
     return(list(is_valid = FALSE, messages = "Item bank must have 'Question' column"))
   }
@@ -152,7 +151,6 @@ validate_item_bank <- function(item_bank, model = "GRM", adaptive = TRUE) {
   notes <- tryCatch(parameter_notes(item_bank, model), error = function(e) character(0))
   for (note in notes) message("Warning: ", note)
 
-  # All checks passed
   return(list(is_valid = TRUE, messages = "Item bank validation passed"))
 }
 
