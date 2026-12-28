@@ -303,10 +303,7 @@ generate_complete_script <- function(user_code, auto_run) {
     # Utilities
     "generate_uuid",
 
-    # Page times and session dataset
-    "update_page_start_time",
-    "log_page_time",
-    "log_action",
+    # Session dataset
     "initialize_session_dataset",
     "get_session_dataset",
     "update_session_dataset",

@@ -106,6 +106,11 @@ read_study_data <- function(study_key = NULL, dir = NULL) {
   file.path("study_data", study_key, "participants")
 }
 
+# Item ids of the bank, item_1, item_2, ... without a column id
+.inrep_item_ids <- function(item_bank) {
+  if (!is.null(item_bank$id)) as.character(item_bank$id) else paste0("item_", seq_len(nrow(item_bank)))
+}
+
 # One row per participant: responses mapped to item bank positions, items in
 # the order shown, demographics, times. Written once per session.
 .inrep_write_participant_file <- function(rv, item_bank, config, dir, study_key,
@@ -114,7 +119,7 @@ read_study_data <- function(study_key = NULL, dir = NULL) {
   if (is.null(res)) return(invisible(NULL))
 
   n <- nrow(item_bank)
-  ids <- if (!is.null(item_bank$id)) as.character(item_bank$id) else paste0("item_", seq_len(n))
+  ids <- .inrep_item_ids(item_bank)
 
   resp <- rep(NA_real_, n)
   adm <- as.integer(res$administered %||% integer(0))

@@ -59,16 +59,18 @@
 #'   \code{progress} (percent of \code{max_items}), \code{theta}, \code{se},
 #'   \code{items_administered} and \code{responses}.
 #' @param study_key Character string identifying the study. Overrides
-#'   \code{config$study_key}. Local session files are stored under
-#'   \code{study_data/<study_key>/}.
+#'   \code{config$study_key}. Local files are stored under
+#'   \code{study_data/<study_key>/}, and the names of uploaded files start with
+#'   it. Without a key, each start of the study gets a random one.
 #' @param max_session_time Maximum duration of a participant session in
 #'   seconds (default 7200). The session is checked once per minute and
 #'   closed when this time is exceeded.
-#' @param session_save Logical. If \code{TRUE}, the participant's reactive
-#'   state is written to \code{study_data/<study_key>/session.rds} on page
-#'   changes, on responses and when the session ends (default \code{FALSE}).
-#'   This is one backup file per study, not a data file: use \code{save_data}
-#'   or \code{webdav_url} to collect the answers.
+#' @param session_save Logical. If \code{TRUE}, the state of each participant
+#'   is written to \code{study_data/<study_key>/sessions/<participant>.rds} on
+#'   page changes, on responses and when the session ends. The files are a
+#'   backup, also of participants who did not finish, and are not deleted by
+#'   inrep. Use \code{save_data} or \code{webdav_url} to collect the answers.
+#'   The default is \code{config$session_save}.
 #' @param save_data \code{TRUE} writes one CSV file per participant to
 #'   \code{study_data/<study_key>/participants/} when the participant reaches
 #'   the results; a character string is used as the folder instead. The file
@@ -267,7 +269,7 @@ launch_study <- function(
   accessibility = FALSE,
   admin_dashboard_hook = NULL,
   max_session_time = 7200,
-  session_save = FALSE,
+  session_save = isTRUE(config$session_save),
   save_data = FALSE,
   data_preservation_interval = 30,
   keep_alive_interval = 10,
@@ -314,7 +316,7 @@ launch_study <- function(
     }
   }
 
-  # Configuration checks and corrections (R/enhanced_features.R). Errors
+  # Configuration checks and corrections (R/config_checks.R). Errors
   # here are logged and the study starts with the configuration as given.
   tryCatch(
     {
@@ -338,9 +340,6 @@ launch_study <- function(
   if (!requireNamespace("shiny", quietly = TRUE)) {
     stop("Package 'shiny' is required but not available. Please install it with: install.packages('shiny')")
   }
-
-  # 'later' is in Imports, so this is TRUE in an installed package.
-  has_later <- requireNamespace("later", quietly = TRUE)
 
   extra_params <- list(...)
   if (length(extra_params) > 0) {
@@ -434,6 +433,20 @@ launch_study <- function(
     logger("No webdav_url given: data are stored locally only", level = "INFO")
   }
 
+  if (!is.null(study_key)) config$study_key <- study_key
+  generated_key <- is.null(config$study_key) || grepl("^STUDY_[0-9a-f]{8}-[0-9a-f-]{27}$", config$study_key)
+  if (is.null(config$study_key)) config$study_key <- paste0("STUDY_", generate_uuid())
+  saves_files <- !is.null(save_data) && !isFALSE(save_data)
+  if (generated_key && (isTRUE(save_data) || !is.null(webdav_url))) {
+    message("No study_key is set, so this start of the study stores its data under the random key ",
+      config$study_key, ". Set study_key to keep one name for the whole study.")
+  }
+
+  config$session_save <- session_save <- isTRUE(session_save)
+  if (isTRUE(config$log_data) && !saves_files) {
+    message("log_data = TRUE has no effect without save_data in launch_study(): the log is written next to the participant files.")
+  }
+
   theme_display <- if (is.list(config$theme)) "custom" else (config$theme %||% "Light")
   logger(sprintf("Launching study: %s with theme: %s", config$name, theme_display), level = "INFO")
 
@@ -441,9 +454,8 @@ launch_study <- function(
     logger("Admin dashboard hook registered", level = "INFO")
   }
 
-  # Session log and time limit. This runs once per launch_study() call, not once
-  # per participant (R/robust_session.R).
-  initialize_robust_session(max_session_time = max_session_time)
+  # Session log and time limit, once per launch_study() call
+  initialize_session_log(max_session_time = max_session_time)
 
   # Normalize common alternative column names before validation
   if ("content" %in% names(item_bank) && !"Question" %in% names(item_bank)) item_bank$Question <- item_bank$content
@@ -551,30 +563,6 @@ launch_study <- function(
         shiny::tags$script(shiny::HTML(.inrep_asset("navigation.js")))
       )
     })
-
-    # Per-session initialization, run after the first render
-    if (has_later) {
-      later::later(function() {
-        participant_session_id <- generate_session_id()
-
-        # Session-specific key, stored per session so that the shared
-        # study_key stays unchanged.
-        if (!is.null(study_key)) {
-          session_specific_key <- paste0(study_key, "_", sub(".*_", "", participant_session_id))
-          session$userData$session_study_key <- session_specific_key
-          logger(sprintf("Session-specific study key: %s", session_specific_key), level = "INFO")
-        }
-
-        session$userData$logging_data <- new.env(parent = emptyenv())
-        session$userData$logging_data$session_id <- participant_session_id
-        session$userData$logging_data$session_start <- Sys.time()
-        session$userData$logging_data$current_page_start <- Sys.time()
-
-        logger("Session initialization complete", level = "DEBUG")
-
-        later::run_now(timeoutSecs = 0, all = TRUE)
-      }, delay = 0)
-    }
 
     # Single language observer - handles language switching efficiently
     shiny::observeEvent(input$study_language, {
@@ -783,10 +771,6 @@ launch_study <- function(
         })
     })
 
-    generate_study_key <- function() {
-      generate_uuid()
-    }
-
     rv <- shiny::reactiveValues()
 
     # WebDAV settings are kept in rv so that the results pages
@@ -796,16 +780,6 @@ launch_study <- function(
     rv$webdav_password <- password
     rv$webdav_share_token <- webdav_share_token
     rv$webdav_user <- webdav_user
-
-    tryCatch(
-      {
-        register_session_objects(
-          rv = rv,
-          config = config,
-          item_bank = item_bank
-        )
-      },
-      error = function(e) {})
 
     new_participant_id <- function() {
       paste0("USER_", format(Sys.time(), "%Y%m%d_%H%M%S_%OS3"), "_",
@@ -863,37 +837,25 @@ launch_study <- function(
 
     logger(sprintf("New participant session: %s", unique_session_id), level = "INFO")
 
-    # Local session file ----
-    # All sessions of a study share study_data/<study_key>/session.rds (a new
-    # key is generated per session only when no study_key is given). Any
-    # existing file is deleted when a new session starts.
-    effective_study_key <- study_key %||% config$study_key %||% generate_study_key()
-    data_dir <- file.path("study_data", effective_study_key)
-    if (!dir.exists(data_dir)) dir.create(data_dir, recursive = TRUE)
-    session_file <- file.path(data_dir, "session.rds")
-
-    if (file.exists(session_file)) {
-      if (isTRUE(file.remove(session_file))) {
-        logger("Removed existing session file", level = "INFO")
-      } else {
-        logger("Failed to remove existing session file", level = "WARNING")
-      }
-    }
+    # Data of this study are stored under study_data/<study key>/
+    register_session_objects(rv, backup_dir = file.path("study_data", config$study_key, "sessions"))
 
     # Initial participant state
-    rv$demo_data <- as.list(stats::setNames(rep(NA, length(config$demographics)), config$demographics))
+    empty_demographics <- function() {
+      as.list(stats::setNames(rep(NA, length(config$demographics)), config$demographics))
+    }
+    rv$demo_data <- empty_demographics()
     rv$config <- config  # Store config in rv for access by validation functions
     rv$language <- config$language %||% "de"  # Initialize language in rv
 
     tryCatch(
       {
-        rv$session_dataset <- initialize_session_dataset(config, item_bank, effective_study_key, session = session)
+        rv$session_dataset <- initialize_session_dataset(config, item_bank, config$study_key, session = session)
         logger("Session dataset initialized", level = "INFO")
       },
       error = function(e) {
         logger(sprintf("Failed to initialize session dataset: %s", e$message), level = "WARNING")
       })
-    if (config$log_data %||% FALSE) update_page_start_time("page_1", session = session)
     rv$stage <- if (!is.null(config$custom_page_flow)) {
       "custom_page_flow"
     } else if (!is.null(config$custom_study_flow) && config$enable_custom_navigation) {
@@ -955,66 +917,27 @@ launch_study <- function(
     # Without introduction and demographics the first item is shown right away
     shiny::isolate(if (rv$stage == "assessment") start_assessment())
 
-    # Storage for all session persistence paths. Local saving requires
-    # session_save (argument and config); the WebDAV upload at the end of the
-    # built-in assessment only requires webdav_url.
-    run_storage_pipeline <- function(trigger = "event", force = FALSE, include_cloud = FALSE) {
-      save_local <- isTRUE(session_save) && isTRUE(config$session_save)
-      save_cloud <- isTRUE(include_cloud) && !is.null(webdav_url)
-      if (!save_local && !save_cloud) {
-        return(invisible(FALSE))
+    # Backup of the participant's state (session_save) and, at the end of the
+    # built-in assessment, the WebDAV upload
+    store_session <- function(force = FALSE, include_cloud = FALSE) {
+      if (session_save) preserve_session_data(force = force)
+      if (include_cloud && !is.null(webdav_url)) {
+        save_session_to_cloud(rv, config, webdav_url, password, session = session,
+          share_token = webdav_share_token, user = webdav_user, item_bank = item_bank)
       }
-
-      preserved <- FALSE
-
-      if (save_local) {
-        preserved <- isTRUE(tryCatch(
-          {
-            preserve_session_data(force = force)
-          },
-          error = function(e) {
-            logger(sprintf("Storage pipeline preserve failed [%s]: %s", trigger, e$message), level = "ERROR")
-            FALSE
-          }))
-
-        tryCatch(
-          {
-            # isolate(): also called at session end, outside a reactive context
-            state <- shiny::isolate(shiny::reactiveValuesToList(rv))
-            secrets <- c("webdav_password", "webdav_share_token")
-            state[secrets] <- NULL
-            state$config[secrets] <- NULL
-            saveRDS(state, session_file)
-          },
-          error = function(e) {
-            logger(sprintf("Storage pipeline local save failed [%s]: %s", trigger, e$message), level = "WARNING")
-          })
-      }
-
-      if (save_cloud) {
-        tryCatch(
-          {
-            save_session_to_cloud(rv, config, webdav_url, password, session = session,
-              share_token = webdav_share_token, user = webdav_user)
-          },
-          error = function(e) {
-            logger(sprintf("Storage pipeline cloud save failed [%s]: %s", trigger, e$message), level = "WARNING")
-          })
-      }
-
-      invisible(preserved)
+      invisible(NULL)
     }
 
     # Participant data file (save_data), written when the results are reached:
     # rv$cat_result is set by both the page flow and the built-in flow. Going
     # back, changing an answer and submitting again replaces the same file.
-    if (!isFALSE(save_data) && !is.null(save_data)) {
-      participant_dir <- if (is.character(save_data)) save_data else .inrep_participant_dir(effective_study_key)
+    if (saves_files) {
+      participant_dir <- if (is.character(save_data)) save_data else .inrep_participant_dir(config$study_key)
       shiny::observeEvent(rv$cat_result,
         {
           file <- tryCatch(
             .inrep_write_participant_file(rv, item_bank, config, participant_dir,
-              study_key = effective_study_key,
+              study_key = config$study_key,
               items_shown = session$userData$items_shown),
             error = function(e) {
               logger(sprintf("Participant data file could not be written: %s", e$message), level = "ERROR")
@@ -1025,6 +948,38 @@ launch_study <- function(
         ignoreNULL = TRUE)
     }
 
+    # Log of page times, inputs and clicks (log_data)
+    write_event_log <- function() NULL
+    if (isTRUE(config$log_data) && saves_files) {
+      .inrep_log_start(session)
+      log_dir <- if (is.character(save_data)) file.path(save_data, "log") else file.path("study_data", config$study_key, "log")
+      write_event_log <- function() {
+        shiny::isolate(if (!is.null(rv$cat_result)) {
+          tryCatch(
+            .inrep_write_event_log(session, rv$unique_session_id, config$study_key, log_dir),
+            error = function(e) logger(sprintf("Log file could not be written: %s", e$message), level = "ERROR")
+          )
+        })
+      }
+      # The name of a page is its id in custom_page_flow (page_<number> without
+      # one), in the built-in flow the item id or the stage
+      shiny::observe({
+        page <- if (identical(rv$stage, "custom_page_flow")) {
+          config$custom_page_flow[[rv$current_page]]$id %||% paste0("page_", rv$current_page)
+        } else if (identical(rv$stage, "assessment") && length(rv$current_item) == 1) {
+          .inrep_item_ids(item_bank)[rv$current_item]
+        } else {
+          rv$stage
+        }
+        .inrep_log_page(session, page)
+      }, priority = 10)
+      shiny::observeEvent(input$inrep_log, {
+        event <- input$inrep_log
+        .inrep_log_event(session, event$event, event$element, event$value)
+      }, priority = 20)
+      shiny::observeEvent(rv$cat_result, write_event_log())
+    }
+
     logger("Participant state initialized", level = "DEBUG")
 
     if (session_save) {
@@ -1032,7 +987,7 @@ launch_study <- function(
       # timer-based save made the page jump to the top)
       shiny::observe({
         shiny::reactiveValuesToList(rv)
-        shiny::isolate(run_storage_pipeline(trigger = "reactive_state", force = FALSE, include_cloud = FALSE))
+        store_session()
       })
     }
 
@@ -1051,12 +1006,11 @@ launch_study <- function(
       )
     })
 
-    # Save local data when the participant's session ends (session_save only)
+    # Log file and backup when the participant's session ends
     session$onSessionEnded(function() {
+      write_event_log()
       if (session_save) {
         logger("Session ending - saving final data", level = "INFO")
-        run_storage_pipeline(trigger = "session_end", force = TRUE, include_cloud = FALSE)
-
         cleanup_session(save_final_data = TRUE)
       }
 
@@ -2079,27 +2033,6 @@ launch_study <- function(
       }
     )
 
-    # Paradata logging (config$log_data = TRUE), fed by the script in the page head
-    if (config$log_data %||% FALSE) {
-      log_paradata <- function(input_id, action) {
-        shiny::observeEvent(input[[input_id]],
-          {
-            data <- input[[input_id]]
-            tryCatch(
-              log_action(if (is.function(action)) action(data) else action, data,
-                paste0("page_", rv$current_page), session = session),
-              error = function(e) logger(sprintf("Failed to log %s: %s", input_id, e$message), level = "WARNING")
-            )
-          },
-          ignoreInit = TRUE)
-      }
-      log_paradata("log_input_change", "input_change")
-      log_paradata("log_button_click", "button_click")
-      log_paradata("log_visibility_change",
-        function(data) if (data$hidden) "tab_switch_away" else "tab_switch_back")
-      log_paradata("log_mouse_activity", "mouse_activity")
-    }
-
     # Run a page's completion_handler (used by both "next" and the final submit,
     # so the last page before the results page gets its handler too).
     run_page_completion_handler <- function(current_page) {
@@ -2398,21 +2331,6 @@ launch_study <- function(
       to <= rv$total_pages && identical(page_type(to), "results") && !identical(page_type(from), "results")
     }
 
-    # Time spent on the page that is left, and start time of the next one
-    log_page_left <- function() {
-      tryCatch(
-        {
-          time_spent <- as.numeric(difftime(Sys.time(), session$userData$logging_data$current_page_start, units = "secs"))
-          log_page_time(paste0("page_", rv$current_page), time_spent, session = session)
-        },
-        error = function(e) {
-          logger(sprintf("Failed to log page time: %s", e$message), level = "WARNING")
-        })
-    }
-    log_page_entered <- function() {
-      update_page_start_time(paste0("page_", rv$current_page), session = session)
-    }
-
     # Custom page flow navigation observers
     shiny::observeEvent(input$next_page, {
       start_page <- rv$current_page
@@ -2433,8 +2351,6 @@ launch_study <- function(
         # Call completion handler for ALL page types (custom, demographics, items, etc.)
         run_page_completion_handler(current_page)
         copy_missing_demographics()
-
-        log_page_left()
 
         # Move to next page immediately - CSS handles the transition
         old_page <- rv$current_page
@@ -2464,9 +2380,7 @@ launch_study <- function(
           }
         }
 
-        log_page_entered()
-
-        # Scroll to top of page when navigating to next page (enhanced for mobile/app)
+        # Scroll to top of page when navigating to next page
         scroll_to_top()
 
       }
@@ -2484,8 +2398,6 @@ launch_study <- function(
         output$validation_errors <- shiny::renderUI({
           NULL
         })
-
-        log_page_left()
 
         # Move to previous page immediately - CSS handles the transition
         old_page <- rv$current_page
@@ -2507,9 +2419,7 @@ launch_study <- function(
           cat("Moved back to page 1 - language switching handled by page itself\n")
         }
 
-        log_page_entered()
-
-        # Scroll to top of page when navigating to previous page (enhanced for mobile/app)
+        # Scroll to top of page when navigating to previous page
         scroll_to_top()
 
       }
@@ -2568,7 +2478,7 @@ launch_study <- function(
         rv$current_page <- first_results_idx
         rv$stage <- "custom_page_flow"  # Stay in custom flow to show results pages
 
-        # Scroll to top of page when showing results (enhanced for mobile/app)
+        # Scroll to top of page when showing results
         scroll_to_top()
 
         # Auto-close timer is started on the last results page when the user finishes.
@@ -2811,7 +2721,7 @@ launch_study <- function(
             tryCatch(
               {
                 config$admin_dashboard_hook(list(
-                  participant_id = study_key %||% config$study_key %||% "unknown",
+                  participant_id = config$study_key,
                   progress = (length(rv$administered) / (config$max_items %||% max(1, nrow(item_bank)))) * 100,
                   theta = rv$current_ability,
                   se = rv$current_se,
@@ -2829,8 +2739,7 @@ launch_study <- function(
           logger(sprintf("Error in response processing: %s", e$message), level = "ERROR")
 
           if (session_save) {
-            emergency_data_preservation()
-            logger("Emergency data preservation completed", level = "INFO")
+            preserve_session_data(force = TRUE)
           }
 
           if (!response_recorded) {
@@ -2864,7 +2773,7 @@ launch_study <- function(
               tryCatch(
                 {
                   config$admin_dashboard_hook(list(
-                    participant_id = study_key %||% config$study_key %||% "unknown",
+                    participant_id = config$study_key,
                     progress = (length(rv$administered) / (config$max_items %||% max(1, nrow(item_bank)))) * 100,
                     theta = rv$current_ability,
                     se = rv$current_se,
@@ -2929,7 +2838,7 @@ launch_study <- function(
               )
             }
 
-            run_storage_pipeline(trigger = "assessment_complete_stopping", force = TRUE, include_cloud = TRUE)
+            store_session(force = TRUE, include_cloud = TRUE)
             logger("Final assessment data preserved", level = "INFO")
           } else {
             next_item_result <- tryCatch(
@@ -2997,7 +2906,7 @@ launch_study <- function(
                 )
               }
 
-              run_storage_pipeline(trigger = "assessment_complete_no_items", force = TRUE, include_cloud = TRUE)
+              store_session(force = TRUE, include_cloud = TRUE)
               logger("Final assessment data preserved", level = "INFO")
             } else {
               rv$start_time <- Sys.time()
@@ -3049,6 +2958,8 @@ launch_study <- function(
     })
 
     shiny::observeEvent(input$restart_test, {
+      write_event_log()
+      if (!is.null(session$userData$event_log)) .inrep_log_start(session)
       if (session_save) {
         cleanup_session(save_final_data = TRUE)
       }
@@ -3058,6 +2969,7 @@ launch_study <- function(
       rv$unique_session_id <- new_participant_id()
       rv$session_start_time <- Sys.time()
       session$userData$items_shown <- NULL
+      rv$demo_data <- empty_demographics()
 
       # Back to demographics, or to the first item without demographics
       rv$stage <- if (length(config$demographics) > 0) "demographics" else "assessment"
@@ -3099,18 +3011,6 @@ launch_study <- function(
       logger("Test restarted")
     })
   } # End of server function
-
-  # Cleanup when the package is unloaded or R exits (session_save only)
-  if (session_save) {
-    .inrep_set_cleanup_hook(function() {
-      cleanup_session(save_final_data = TRUE)
-      try(logger("Final cleanup completed on exit", level = "INFO"), silent = TRUE)
-    })
-
-    reg.finalizer(environment(), function(env) {
-      .inrep_run_cleanup_hook()
-    }, onexit = TRUE)
-  }
 
   app <- shiny::shinyApp(ui = ui, server = server)
 

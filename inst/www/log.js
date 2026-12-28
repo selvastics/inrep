@@ -1,40 +1,40 @@
+// Events for the log file of a participant (log_data = TRUE): changed inputs,
+// button clicks, leaving and returning to the browser tab, and the number of
+// mouse movements. Read by launch_study() as input$inrep_log.
 $(document).ready(function() {
-  // Track input changes
-  $(document).on('change input', 'input, select, textarea', function() {
-    Shiny.setInputValue('log_input_change', {
-      element_id: $(this).attr('id'),
-      element_type: this.tagName.toLowerCase(),
-      timestamp: new Date().toISOString(),
-      value: $(this).val()
-    }, {priority: 'event'});
-  });
+  var count = 0, moves = 0;
 
-  // Track button clicks
-  $(document).on('click', 'button, .btn, input[type="button"], input[type="submit"]', function() {
-    Shiny.setInputValue('log_button_click', {
-      element_id: $(this).attr('id'),
-      element_text: $(this).text().trim(),
-      timestamp: new Date().toISOString()
+  function send(event, element, value) {
+    count++;
+    Shiny.setInputValue('inrep_log', {
+      count: count,
+      event: event,
+      element: element || null,
+      value: value === undefined ? null : value
     }, {priority: 'event'});
-  });
+  }
 
-  // Track page visibility changes (tab switching)
-  document.addEventListener('visibilitychange', function() {
-    Shiny.setInputValue('log_visibility_change', {
-      hidden: document.hidden,
-      timestamp: new Date().toISOString()
-    }, {priority: 'event'});
-  });
-
-  // Track mouse movements (throttled)
-  var mouseMoveCount = 0;
-  $(document).on('mousemove', function() {
-    mouseMoveCount++;
-    if (mouseMoveCount % 100 === 0) { // Log every 100 mouse movements
-      Shiny.setInputValue('log_mouse_activity', {
-        count: mouseMoveCount,
-        timestamp: new Date().toISOString()
-      }, {priority: 'event'});
+  $(document).on('change', 'input, select, textarea', function() {
+    if (this.type === 'checkbox' || this.type === 'radio') {
+      // One name for all options of a question; a single checkbox has the value "on"
+      send(this.checked ? 'input' : 'input_cleared', this.name || this.id, this.value === 'on' ? null : this.value);
+    } else {
+      send('input', this.id || this.name, $(this).val());
     }
+  });
+
+  // In the capture phase, so that a click on "Next" is logged before the page changes
+  document.addEventListener('click', function(event) {
+    var button = $(event.target).closest('button, .btn, input[type="button"], input[type="submit"]')[0];
+    if (button) send('click', button.id || $(button).text().trim());
+  }, true);
+
+  document.addEventListener('visibilitychange', function() {
+    send(document.hidden ? 'tab_left' : 'tab_returned');
+  });
+
+  $(document).on('mousemove', function() {
+    moves++;
+    if (moves % 100 === 0) send('mouse', null, moves);
   });
 });

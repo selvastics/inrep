@@ -707,7 +707,7 @@ render_custom_page <- function(page, config, rv, ui_labels, input = NULL) {
 }
 
 # Uploads the participant's results as JSON to the webdav_url of launch_study()
-.inrep_upload_results <- function(rv, config, session = NULL) {
+.inrep_upload_results <- function(rv, config, item_bank, session = NULL) {
   webdav_url <- rv$webdav_url %||% config$webdav_url
   if (is.null(webdav_url)) return(invisible(FALSE))
   ok <- save_session_to_cloud(
@@ -715,7 +715,8 @@ render_custom_page <- function(page, config, rv, ui_labels, input = NULL) {
     rv$webdav_password %||% config$webdav_password,
     session = session,
     share_token = rv$webdav_share_token %||% config$webdav_share_token,
-    user = rv$webdav_user %||% config$webdav_user
+    user = rv$webdav_user %||% config$webdav_user,
+    item_bank = item_bank
   )
   invisible(isTRUE(ok))
 }
@@ -766,7 +767,7 @@ render_custom_page <- function(page, config, rv, ui_labels, input = NULL) {
     file_written <- !identical(files_before, results_files())
   }
 
-  if (!uploaded() && !file_written) .inrep_upload_results(rv, config, session)
+  if (!uploaded() && !file_written) .inrep_upload_results(rv, config, item_bank, session)
   invisible(NULL)
 }
 
@@ -913,7 +914,7 @@ render_results_page <- function(page, config, rv, item_bank, ui_labels, auto_clo
     session$onFlushed(function() {
       shiny::isolate({
         if (!isTRUE(rv$csv_uploaded) && !isTRUE(rv$data_uploaded_to_cloud)) {
-          .inrep_upload_results(rv, config)
+          .inrep_upload_results(rv, config, item_bank)
         }
       })
     }, once = TRUE)

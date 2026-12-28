@@ -43,51 +43,6 @@ validate_theme <- function(theme) {
   trimws(theme)
 }
 
-.inrep_get_logging_env <- function(session = NULL) {
-  if (is.null(session) && shiny::isRunning()) {
-    session <- shiny::getDefaultReactiveDomain()
-  }
-  if (is.null(session) || is.null(session$userData)) {
-    return(NULL)
-  }
-  session$userData$logging_data %||% NULL
-}
-
-update_page_start_time <- function(page_id, session = NULL) {
-  env <- .inrep_get_logging_env(session)
-  if (is.null(env)) return(invisible(FALSE))
-  env$current_page_id <- page_id
-  env$current_page_start <- Sys.time()
-  invisible(TRUE)
-}
-
-log_page_time <- function(page_id, time_spent_seconds, session = NULL) {
-  env <- .inrep_get_logging_env(session)
-  if (is.null(env)) return(invisible(FALSE))
-
-  if (is.null(env$page_times)) env$page_times <- list()
-  env$page_times[[length(env$page_times) + 1L]] <- list(
-    page_id = page_id,
-    time_spent_seconds = as.numeric(time_spent_seconds),
-    timestamp = Sys.time()
-  )
-  invisible(TRUE)
-}
-
-log_action <- function(action_type, data = NULL, page_id = NULL, session = NULL) {
-  env <- .inrep_get_logging_env(session)
-  if (is.null(env)) return(invisible(FALSE))
-
-  if (is.null(env$actions)) env$actions <- list()
-  env$actions[[length(env$actions) + 1L]] <- list(
-    action_type = action_type,
-    page_id = page_id,
-    data = data,
-    timestamp = Sys.time()
-  )
-  invisible(TRUE)
-}
-
 initialize_session_dataset <- function(config, item_bank, study_key, session = NULL) {
   if (is.null(session) && shiny::isRunning()) {
     session <- shiny::getDefaultReactiveDomain()

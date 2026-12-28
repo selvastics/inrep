@@ -1,17 +1,15 @@
-# Session log and temporary backup used by launch_study() ----
+# Session log and backup used by launch_study() ----
 #
 # Several participants can share one R process (e.g. on shinyapps.io), so the
-# tracked objects, the start time and the session id belong to a participant's
+# reactive values, the start time and the session id belong to a participant's
 # Shiny session and are kept in session$userData. .session_state holds what
 # belongs to the whole process: log file and time limit. It also stands in when
 # no Shiny session is active.
 
-# Package-level session state
 .session_state <- new.env()
 .session_state$session_start_time <- NULL
 .session_state$last_activity <- NULL
 .session_state$max_session_time <- NULL
-.session_state$tracked_objects <- list()
 
 # State of the current participant, or of the process outside a session
 .inrep_current_state <- function(create = FALSE) {
@@ -22,26 +20,16 @@
     state <- new.env(parent = emptyenv())
     state$session_start_time <- Sys.time()
     state$last_activity <- Sys.time()
-    state$tracked_objects <- list()
     user_data$.inrep_session_state <- state
   }
   user_data$.inrep_session_state
 }
 
-register_session_objects <- function(
-  rv = NULL,
-  config = NULL,
-  item_bank = NULL,
-  responses = NULL,
-  ability_estimates = NULL
-) {
+# Notes the participant's reactive values and the folder for the backup file
+register_session_objects <- function(rv, backup_dir = tempdir()) {
   state <- .inrep_current_state(create = TRUE)
-  if (!is.null(rv)) state$tracked_objects$rv <- rv
-  if (!is.null(config)) state$tracked_objects$config <- config
-  if (!is.null(item_bank)) state$tracked_objects$item_bank <- item_bank
-  if (!is.null(responses)) state$tracked_objects$responses <- responses
-  if (!is.null(ability_estimates)) state$tracked_objects$ability_estimates <- ability_estimates
-
+  state$rv <- rv
+  state$backup_dir <- backup_dir
   invisible(TRUE)
 }
 
@@ -49,7 +37,7 @@ register_session_objects <- function(
 # participant's id once launch_study() has set it, else the process id.
 .inrep_state_id <- function(state) {
   id <- NULL
-  rv <- state$tracked_objects$rv
+  rv <- state$rv
   if (!is.null(rv) && shiny::is.reactivevalues(rv)) {
     id <- tryCatch(shiny::isolate(rv$unique_session_id), error = function(e) NULL)
   }
@@ -84,7 +72,7 @@ register_session_objects <- function(
 #'
 #' @param max_session_time Maximum session time in seconds (default: 7200 = 2 hours)
 #' @noRd
-initialize_robust_session <- function(max_session_time = 7200) {
+initialize_session_log <- function(max_session_time = 7200) {
   .session_state$session_start_time <- Sys.time()
   .session_state$last_activity <- Sys.time()
   .session_state$max_session_time <- max_session_time
@@ -93,7 +81,7 @@ initialize_robust_session <- function(max_session_time = 7200) {
   .session_state$session_id <- session_id
   .session_state$log_file <- file.path(tempdir(), paste0("inrep_session_", session_id, ".log"))
 
-  log_session_event("SESSION_INIT", "Robust session management initialized",
+  log_session_event("SESSION_INIT", "Session log started",
                     list(max_time = max_session_time))
   invisible(NULL)
 }
@@ -113,7 +101,7 @@ generate_session_id <- function() {
   paste0("SESS_", timestamp, "_", process_id, "_", hash_suffix)
 }
 
-#' Log Session Events
+#' Log a session event
 #'
 #' One line per event: time, session id, type, message and details as JSON.
 #'
@@ -147,7 +135,7 @@ log_session_event <- function(event_type, message, details = NULL) {
   invisible()
 }
 
-#' Update Last Activity Time
+#' Note the time of the last activity
 #'
 #' Called after every flush to the browser; the log gets one line per minute.
 #' @noRd
@@ -170,13 +158,12 @@ is_session_valid <- function() {
   elapsed_time <= (.session_state$max_session_time %||% Inf)
 }
 
-#' Save the current participant's data to tempdir()
+#' Save the current participant's state
 #'
-#' Writes the objects registered with \code{register_session_objects()} to
-#' \code{tempdir()/inrep_data_<session id>.rds}, credentials redacted. Each
-#' participant has one file, which every call overwrites. The file is not
-#' encrypted and is deleted with \code{tempdir()} when R ends normally; it is
-#' there for the case that R stops before the study has saved the data.
+#' Writes the reactive values registered with \code{register_session_objects()}
+#' to \code{<participant id>.rds} in the backup folder, without configuration
+#' and credentials. Every call replaces the participant's file; the files of
+#' other participants are not touched.
 #'
 #' @param force Save even after the session time limit
 #' @return Logical indicating if a file was written
@@ -185,66 +172,44 @@ preserve_session_data <- function(force = FALSE) {
   if (!force && !is_session_valid()) return(FALSE)
 
   tryCatch({
-    session_data <- get_session_data()
-    if (is.null(session_data$reactive_values)) return(FALSE)
+    state <- .inrep_current_state()
+    values <- get_session_data()
+    if (is.null(values)) return(FALSE)
 
-    id <- gsub("[^A-Za-z0-9._-]", "_", .inrep_state_id(.inrep_current_state()))
-    file <- file.path(tempdir(), paste0("inrep_data_", id, ".rds"))
+    id <- gsub("[^A-Za-z0-9_-]", "_", .inrep_state_id(state))
+    dir <- state$backup_dir
+    if (!dir.exists(dir)) dir.create(dir, recursive = TRUE)
+    file <- file.path(dir, paste0(id, ".rds"))
     # Written next to the target and renamed, so that a crash during writing
     # does not destroy the previous backup
     part <- paste0(file, ".part")
-    saveRDS(session_data, part)
+    saveRDS(values, part)
     file.rename(part, file)
   }, error = function(e) {
-    log_session_event("DATA_PRESERVATION_ERROR", "Failed to preserve session data",
+    log_session_event("ERROR", "Session backup could not be written",
                       list(error = conditionMessage(e)))
     FALSE
   })
 }
 
-#' Collect the tracked session objects
-#'
-#' Read in \code{isolate()}: the function is also called while a page is
-#' rendered, which must not depend on every reactive value.
-#'
-#' @return List with current session data
-#' @noRd
+# The participant's reactive values as a list, NULL without a participant. Read
+# in isolate(): the function is also called while a page is rendered, which must
+# not depend on every reactive value.
 get_session_data <- function() {
-  state <- .inrep_current_state()
-  tracked <- state$tracked_objects
-  session_data <- list()
-
-  if (!is.null(tracked$rv) && shiny::is.reactivevalues(tracked$rv)) {
-    values <- shiny::isolate(shiny::reactiveValuesToList(tracked$rv))
-    values$config <- NULL  # stored once, below
-    # What participants entered is never redacted, whatever it is called
-    answers <- intersect(names(values), c("demo_data", "responses", "item_responses",
-                                          "cat_result", "session_dataset"))
-    other <- setdiff(names(values), answers)
-    values[other] <- .inrep_redact_list(values[other])
-    session_data$reactive_values <- values
-  }
-
-  for (obj_name in c("config", "item_bank", "responses", "ability_estimates")) {
-    obj <- tracked[[obj_name]]
-    if (!is.null(obj) && length(obj) > 0) {
-      session_data[[obj_name]] <- if (obj_name == "config") .inrep_redact_list(obj) else obj
-    }
-  }
-
-  session_data$session_metadata <- list(
-    session_id = .inrep_state_id(state),
-    start_time = state$session_start_time,
-    last_activity = state$last_activity,
-    max_time = .session_state$max_session_time
-  )
-
-  session_data
+  rv <- .inrep_current_state()$rv
+  if (is.null(rv) || !shiny::is.reactivevalues(rv)) return(NULL)
+  values <- shiny::isolate(shiny::reactiveValuesToList(rv))
+  values[c("config", "results_page_content_cache", grep("^webdav_", names(values), value = TRUE))] <- NULL
+  # What participants entered is never redacted, whatever it is called
+  answers <- c("demo_data", "responses", "item_responses", "cat_result", "session_dataset")
+  other <- setdiff(names(values), answers)
+  values[other] <- .inrep_redact_list(values[other])
+  values
 }
 
-#' Clean Up Session
+#' End of a participant's session
 #'
-#' Saves the current participant's data once more and logs the end. Other
+#' Saves the state once more and logs the end. Other
 #' participants in the same R process are not affected.
 #'
 #' @param save_final_data Whether to save final data before cleanup
@@ -255,7 +220,7 @@ cleanup_session <- function(save_final_data = TRUE) {
   invisible()
 }
 
-#' Get Session Status
+#' Session status
 #'
 #' @return List with current session status
 #' @noRd
@@ -277,18 +242,4 @@ get_session_status <- function() {
     max_time = max_time,
     log_file = .session_state$log_file
   )
-}
-
-#' Save the current participant's data after an error
-#'
-#' @return Logical indicating if the backup was written
-#' @noRd
-emergency_data_preservation <- function() {
-  saved <- isTRUE(preserve_session_data(force = TRUE))
-  if (saved) {
-    log_session_event("EMERGENCY_PRESERVATION", "Data saved after an error")
-  } else {
-    log_session_event("EMERGENCY_PRESERVATION_FAILED", "Data could not be saved after an error")
-  }
-  saved
 }

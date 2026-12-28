@@ -182,6 +182,8 @@ init_reactive_values <- function(config) {
 #'   \code{webdav_url} is a bare \code{.../public.php/webdav/} address; share
 #'   links contain the token already.
 #' @param user User name for a plain (non-share) WebDAV folder.
+#' @param item_bank Optional item bank. With it, the file also holds the
+#'   \code{id} of each administered item.
 #'
 #' @details
 #' Writes the JSON payload to a temporary file and uploads it with
@@ -232,12 +234,19 @@ init_reactive_values <- function(config) {
 #'   password = NULL)
 #' }
 #'
+#' The file name is \code{<study_key>_<date>_<time>_<id>.json}, where the last
+#' part is the end of the participant's session ID.
+#'
 #' @section Data Structure:
 #' The uploaded JSON contains:
 #' \itemize{
 #'   \item \code{study_key}: Study identifier for data organization
+#'   \item \code{participant}: The session ID that inrep assigns, as in the
+#'     participant files of \code{save_data}
 #'   \item \code{timestamp}: Upload time (local time, \code{"YYYY-MM-DD HH:MM:SS"})
-#'   \item \code{cat_result}: \code{rv$cat_result} (final estimate and SE, as stored by the study)
+#'   \item \code{cat_result}: \code{rv$cat_result} (responses, final estimate and SE, as stored by the study)
+#'   \item \code{item_ids}: The \code{id}s of the administered items, in the
+#'     order of \code{cat_result$responses}
 #'   \item \code{demographics}: \code{rv$demo_data}
 #'   \item \code{response_times}: Item-level response times in seconds
 #'   \item \code{theta_history}: Ability estimate progression across items
@@ -255,7 +264,7 @@ init_reactive_values <- function(config) {
 #'
 #' @export
 save_session_to_cloud <- function(rv, config, webdav_url = NULL, password = NULL, session = NULL,
-                                  share_token = NULL, user = NULL) {
+                                  share_token = NULL, user = NULL, item_bank = NULL) {
   # Helper to notify user in Shiny UI (if session is available)
   notify_user <- function(msg, type = "error") {
     if (!is.null(session) && inherits(session, "ShinySession")) {
@@ -280,10 +289,14 @@ save_session_to_cloud <- function(rv, config, webdav_url = NULL, password = NULL
   tryCatch({
     # Lists throughout, to avoid jsonlite warnings about named vectors
     as_plain_list <- function(x) if (is.null(x)) list() else as.list(x)
+    participant <- shiny::isolate(rv$unique_session_id)
+    administered <- as.integer(unlist(shiny::isolate(rv$cat_result$administered)))
     session_data <- shiny::isolate(list(
       study_key = config$study_key %||% "unknown_study",
+      participant = participant %||% NA_character_,
       timestamp = format(Sys.time(), "%Y-%m-%d %H:%M:%S"),
       cat_result = as_plain_list(rv$cat_result),
+      item_ids = if (is.null(item_bank)) list() else as.list(.inrep_item_ids(item_bank)[administered]),
       demographics = as_plain_list(rv$demo_data),
       response_times = as_plain_list(rv$response_times),
       theta_history = as_plain_list(rv$theta_history),
@@ -291,10 +304,15 @@ save_session_to_cloud <- function(rv, config, webdav_url = NULL, password = NULL
     ))
     json_data <- jsonlite::toJSON(session_data, auto_unbox = TRUE, pretty = TRUE)
 
-    # <study key>_<date>_<time>.json. Participants who finish in the same
-    # second get _2, _3, ... so that no upload replaces another one.
+    # <study key>_<date>_<time>_<end of the participant id>.json. Without an
+    # id, uploads in the same second get _2, _3, ... so that none replaces
+    # another one.
     safe_study_key <- gsub("[^A-Za-z0-9_-]+", "_", config$study_key %||% "session")
     base_name <- sprintf("%s_%s", safe_study_key, format(Sys.time(), "%Y%m%d_%H%M%S"))
+    if (length(participant) == 1) {
+      id <- gsub("[^A-Za-z0-9]", "", participant)
+      base_name <- paste0(base_name, "_", substring(id, max(1, nchar(id) - 5)))
+    }
     filename <- paste0(base_name, ".json")
     i <- 1
     while (filename %in% .inrep_env$upload_names) {

@@ -101,9 +101,10 @@
 #'   take an answer back and leave the question unanswered. If \code{FALSE}, an
 #'   answer can be changed to another option but not removed. Applies to all
 #'   single-choice (radio) questions of the study.
-#' @param session_save Logical. Together with \code{launch_study(session_save = TRUE)},
-#'   the session state is written to \code{study_data/}. inrep cannot currently
-#'   restore an interrupted session from this file.
+#' @param session_save Logical. If \code{TRUE}, the state of each participant is
+#'   saved in \code{study_data/<study_key>/sessions/} during the study, see
+#'   \code{\link{launch_study}}. inrep cannot restore an interrupted session
+#'   from this file.
 #' @param show_session_time Logical indicating whether to display session time remaining
 #'   in the top-right corner. Defaults to FALSE for cleaner interface.
 #' @param theme Character string specifying built-in UI theme. Options: \code{"Light"},
@@ -160,6 +161,16 @@
 #'   to exclude from data-recording validation. By default every field listed in
 #'   \code{demographics} must map to a recorded variable in the final data; listing
 #'   a field here suppresses the warning for that specific field.
+#' @param log_data Logical. If \code{TRUE}, the study keeps a log of what each
+#'   participant does: time on each page, changed inputs with their values,
+#'   button clicks, leaving and returning to the browser tab, and mouse
+#'   movement. It needs \code{launch_study(save_data = TRUE)} and is written to
+#'   \code{study_data/<study_key>/log/}, one CSV file per participant who
+#'   reached the results, with the columns \code{participant},
+#'   \code{study_key}, \code{time}, \code{page}, \code{event},
+#'   \code{element}, \code{value} and \code{seconds} (for
+#'   \code{event = "page"}: the time spent on that page). Tell participants
+#'   about it in the consent text. Default \code{FALSE}.
 #' @param ... Additional named values, appended to the configuration as they are.
 #'
 #' @return Named list containing complete study configuration with all specified parameters
@@ -372,6 +383,7 @@ create_study_config <- function(
   participant_report = NULL,
   min_required_non_age_demographics = 1,
   exclude_from_recording = NULL,
+  log_data = FALSE,
   ...
 ) {
   given <- names(match.call())
@@ -681,6 +693,7 @@ create_study_config <- function(
         # By default all demographics must map to a recorded variable;
         # list field names here to suppress the warning for specific fields.
         exclude_from_recording = exclude_from_recording,
+        log_data = isTRUE(log_data),
 
         # Study flow pages
         show_introduction = show_introduction,
