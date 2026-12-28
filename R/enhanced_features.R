@@ -28,11 +28,11 @@ validate_and_fix_config <- function(config, item_bank = NULL) {
   if (is.null(config)) {
     stop("Configuration cannot be NULL")
   }
-  
+
   # Initialize fixed config
   fixed_config <- config
   warnings <- list()
-  
+
   # 1. Handle extreme item counts
   if (!is.null(fixed_config$max_items)) {
     if (fixed_config$max_items > 1000) {
@@ -44,7 +44,7 @@ validate_and_fix_config <- function(config, item_bank = NULL) {
       fixed_config$max_items <- 1
     }
   }
-  
+
   if (!is.null(fixed_config$min_items)) {
     if (fixed_config$min_items < 1) {
       fixed_config$min_items <- 1
@@ -54,7 +54,7 @@ validate_and_fix_config <- function(config, item_bank = NULL) {
       warnings$item_mismatch <- "min_items cannot exceed max_items, adjusted"
     }
   }
-  
+
   # 2. Handle invalid model specifications (only these four are implemented
   # in estimate_ability() and compute_item_info_single())
   valid_models <- c("1PL", "2PL", "3PL", "GRM")
@@ -66,7 +66,7 @@ validate_and_fix_config <- function(config, item_bank = NULL) {
   } else {
     fixed_config$model <- "2PL"
   }
-  
+
   # 3. Handle extreme SEM values
   if (!is.null(fixed_config$min_SEM)) {
     if (fixed_config$min_SEM < 0) {
@@ -78,7 +78,7 @@ validate_and_fix_config <- function(config, item_bank = NULL) {
       fixed_config$adaptive_stopping <- FALSE
     }
   }
-  
+
   # 4. Handle demographic variables
   if (!is.null(fixed_config$demographics)) {
     if (length(fixed_config$demographics) > 100) {
@@ -87,7 +87,7 @@ validate_and_fix_config <- function(config, item_bank = NULL) {
     }
     fixed_config$demographics <- make.unique(as.character(fixed_config$demographics))
   }
-  
+
   # 5. Handle names
   if (!is.null(fixed_config$name)) {
     if (nchar(trimws(fixed_config$name)) == 0) {
@@ -99,46 +99,46 @@ validate_and_fix_config <- function(config, item_bank = NULL) {
   } else {
     fixed_config$name <- "Unnamed Study"
   }
-  
+
   # 6. Validate item bank compatibility
   if (!is.null(item_bank)) {
     fixed_config <- validate_item_bank_compatibility(fixed_config, item_bank)
   }
-  
+
   # Add warnings to config
   if (length(warnings) > 0) {
     fixed_config$validation_warnings <- warnings
   }
-  
+
   # Add validation timestamp
   fixed_config$validated_at <- Sys.time()
   fixed_config$validation_version <- "2.0.0"
-  
+
   return(fixed_config)
 }
 
 #' Validate Item Bank Compatibility
-#' 
+#'
 #' Ensures item bank is compatible with configuration
-#' 
+#'
 #' @param config Study configuration
 #' @param item_bank Item bank data frame
 #' @return Updated configuration
 validate_item_bank_compatibility <- function(config, item_bank) {
-  
+
   if (!is.data.frame(item_bank)) {
     stop("Item bank must be a data frame")
   }
-  
+
   n_items <- nrow(item_bank)
-  
+
   # Check max_items doesn't exceed item bank
   if (!is.null(config$max_items) && config$max_items > n_items) {
     config$max_items <- n_items
-    config$validation_warnings$max_items_adjusted <- 
+    config$validation_warnings$max_items_adjusted <-
       paste("max_items reduced to", n_items, "(item bank size)")
   }
-  
+
   # Item parameters are only used in adaptive mode
   if (!isTRUE(config$adaptive)) return(config)
 
@@ -148,17 +148,17 @@ validate_item_bank_compatibility <- function(config, item_bank) {
     # five categories)
     required_cols <- c("Question", "a", "b1", "b2")
     if (!all(required_cols %in% names(item_bank))) {
-      config$validation_warnings$grm_params <- 
+      config$validation_warnings$grm_params <-
         "GRM requires a and the thresholds b1, b2, ... as parameters"
     }
   } else if (config$model %in% c("2PL", "3PL")) {
     required_cols <- c("Question", "a", "b")
     if (!all(required_cols %in% names(item_bank))) {
-      config$validation_warnings$binary_params <- 
+      config$validation_warnings$binary_params <-
         paste(config$model, "requires a and b parameters")
     }
   }
-  
+
   return(config)
 }
 
@@ -174,7 +174,7 @@ validate_item_bank_compatibility <- function(config, item_bank) {
 #' @export
 handle_extreme_parameters <- function(params) {
   sanitized <- params
-  
+
   # Numeric bounds
   numeric_bounds <- list(
     max_items = c(1, 1000),
@@ -187,7 +187,7 @@ handle_extreme_parameters <- function(params) {
     passing_score = c(-4, 4),
     extended_time_factor = c(1, 5)
   )
-  
+
   for (param in names(numeric_bounds)) {
     if (!is.null(sanitized[[param]])) {
       bounds <- numeric_bounds[[param]]
@@ -196,7 +196,7 @@ handle_extreme_parameters <- function(params) {
       }
     }
   }
-  
+
   # String lengths
   string_maxlen <- list(
     name = 500,
@@ -204,7 +204,7 @@ handle_extreme_parameters <- function(params) {
     language = 10,
     theme = 50
   )
-  
+
   for (param in names(string_maxlen)) {
     if (!is.null(sanitized[[param]]) && is.character(sanitized[[param]])) {
       if (nchar(sanitized[[param]]) > string_maxlen[[param]]) {
@@ -212,7 +212,7 @@ handle_extreme_parameters <- function(params) {
       }
     }
   }
-  
+
   # Array limits
   array_limits <- list(
     demographics = 100,
@@ -221,13 +221,13 @@ handle_extreme_parameters <- function(params) {
     study_phases = 20,
     modules = 50
   )
-  
+
   for (param in names(array_limits)) {
     if (!is.null(sanitized[[param]]) && length(sanitized[[param]]) > array_limits[[param]]) {
       sanitized[[param]] <- sanitized[[param]][1:array_limits[[param]]]
     }
   }
-  
+
   return(sanitized)
 }
 
@@ -250,14 +250,14 @@ handle_extreme_parameters <- function(params) {
 #' @return Data frame with response report
 #' @export
 create_response_report <- function(config, cat_result, item_bank, include_labels = TRUE) {
-  
+
   if (is.null(cat_result) || is.null(cat_result$responses)) {
     stop("Invalid cat_result: missing responses")
   }
-  
+
   items <- cat_result$administered
   responses <- cat_result$responses
-  
+
   # Basic table structure
   if (config$model == "GRM") {
     # For GRM, show actual response values with optional labels
@@ -267,7 +267,7 @@ create_response_report <- function(config, cat_result, item_bank, include_labels
       Time = round(cat_result$response_times, 1),
       check.names = FALSE
     )
-    
+
     # Add response labels if requested
     if (include_labels && isTRUE(config$language %in% c("en", "de", "es", "fr"))) {
       response_labels <- switch(config$language,
@@ -276,14 +276,14 @@ create_response_report <- function(config, cat_result, item_bank, include_labels
         "es" = c("Totalmente en desacuerdo", "En desacuerdo", "Neutral", "De acuerdo", "Totalmente de acuerdo"),
         "fr" = c("Fortement en d\u00E9saccord", "En d\u00E9saccord", "Neutre", "D'accord", "Fortement d'accord")
       )
-      
+
       # Add response labels column
       dat$Response_Label <- response_labels[responses]
-      
+
       # Reorder columns
       dat <- dat[, c("Item", "Response", "Response_Label", "Time")]
     }
-    
+
   } else {
     # For binary models, show correct/incorrect with answers
     # Check if Answer column exists (for compatibility with different item banks)
@@ -306,7 +306,7 @@ create_response_report <- function(config, cat_result, item_bank, include_labels
       )
     }
   }
-  
+
   # Add validation metadata
   attr(dat, "validation_info") <- list(
     total_items = length(items),
@@ -315,6 +315,6 @@ create_response_report <- function(config, cat_result, item_bank, include_labels
     model = config$model,
     timestamp = Sys.time()
   )
-  
+
   return(dat)
 }

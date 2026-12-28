@@ -33,17 +33,17 @@ create_default_demographic_configs <- function(demographics, input_types, ui_lab
       enter_field = "Enter your %s"
     )
   }
-  
+
   if (is.null(demographics)) {
     return(NULL)
   }
-  
+
   # Default demographic configurations with full control
   configs <- list()
-  
+
   for (demo in demographics) {
     input_type <- input_types[[demo]] %||% "text"
-    
+
     config <- list(
       field_name = demo,
       input_type = input_type,
@@ -52,7 +52,7 @@ create_default_demographic_configs <- function(demographics, input_types, ui_lab
       validation_rules = list(),
       display_order = match(demo, demographics)
     )
-    
+
     # Customize based on common demographic fields
     if (demo %in% c("Age", "age", "AGE")) {
       config$question_text <- "What is your age?"
@@ -64,19 +64,19 @@ create_default_demographic_configs <- function(demographics, input_types, ui_lab
         integer_only = TRUE
       )
       config$options <- NULL
-      
+
     } else if (demo %in% c("Gender", "gender", "GENDER")) {
       config$question_text <- "What is your gender?"
       config$input_type <- "select"
       config$options <- c(
         "Female" = "female",
-        "Male" = "male", 
+        "Male" = "male",
         "Non-binary" = "non_binary",
         "Prefer not to say" = "prefer_not_to_say",
         "Other" = "other"
       )
       config$allow_other_text <- TRUE
-      
+
     } else if (demo %in% c("Education", "education", "EDUCATION")) {
       config$question_text <- "What is your highest level of education?"
       config$input_type <- "select"
@@ -89,7 +89,7 @@ create_default_demographic_configs <- function(demographics, input_types, ui_lab
         "Doctoral degree" = "doctoral",
         "Professional degree" = "professional"
       )
-      
+
     } else if (demo %in% c("Country", "country", "COUNTRY")) {
       config$question_text <- "What is your country of residence?"
       config$input_type <- "select"
@@ -103,7 +103,7 @@ create_default_demographic_configs <- function(demographics, input_types, ui_lab
         "Other" = "other"
       )
       config$allow_other_text <- TRUE
-      
+
     } else if (demo %in% c("Experience", "experience", "EXPERIENCE")) {
       config$question_text <- "How many years of experience do you have?"
       config$input_type <- "select"
@@ -114,7 +114,7 @@ create_default_demographic_configs <- function(demographics, input_types, ui_lab
         "5-10 years" = "5_to_10",
         "More than 10 years" = "more_than_10"
       )
-      
+
     } else if (demo %in% c("Role", "role", "ROLE")) {
       config$question_text <- "What is your primary role?"
       config$input_type <- "select"
@@ -125,24 +125,24 @@ create_default_demographic_configs <- function(demographics, input_types, ui_lab
         "Other" = "other"
       )
       config$allow_other_text <- TRUE
-      
+
     } else {
       # Generic configuration for custom demographics
-      config$question_text <- base::tryCatch(
-        base::sprintf(ui_labels$demographics_provide_info %||% "Please provide: %s", demo),
-        error = function(e) base::sprintf("Please provide: %s", demo)
+      config$question_text <- tryCatch(
+        sprintf(ui_labels$demographics_provide_info %||% "Please provide: %s", demo),
+        error = function(e) sprintf("Please provide: %s", demo)
       )
       config$input_type <- input_type
-      config$placeholder <- base::tryCatch(
-        base::sprintf(ui_labels$enter_field %||% "Enter %s", demo),
-        error = function(e) base::sprintf("Enter %s", demo)
+      config$placeholder <- tryCatch(
+        sprintf(ui_labels$enter_field %||% "Enter %s", demo),
+        error = function(e) sprintf("Enter %s", demo)
       )
       config$options <- NULL
     }
-    
+
     configs[[demo]] <- config
   }
-  
+
   return(configs)
 }
 
@@ -170,35 +170,34 @@ create_default_demographic_configs <- function(demographics, input_types, ui_lab
 #' @keywords internal
 #' @export
 process_page_flow <- function(config, rv, input, output, session, item_bank, ui_labels, logger, auto_close_time = 300, auto_close_time_unit = "seconds", disable_auto_close = FALSE) {
-  
   # Check if custom page flow is defined
   if (is.null(config$custom_page_flow)) {
     return(NULL)
   }
-  
+
   # Get current page
   current_page_idx <- rv$current_page %||% 1
   current_page <- config$custom_page_flow[[current_page_idx]]
   total_pages <- length(config$custom_page_flow)
-  
+
   if (is.null(current_page)) {
     logger(sprintf("Invalid page index: %d", current_page_idx), level = "ERROR")
     return(NULL)
   }
-  
+
   .inrep_check_results_revisit(current_page$type, config, rv, session)
 
   # Render page based on type
   page_ui <- switch(current_page$type,
-    
+
     "instructions" = render_instructions_page(current_page, config, ui_labels),
-    
+
     "demographics" = render_demographics_page(current_page, config, rv, ui_labels),
-    
+
     "items" = render_items_page(current_page, config, rv, item_bank, ui_labels, session),
-    
+
     "custom" = render_custom_page(current_page, config, rv, ui_labels, input),
-    
+
     "results" = {
       later_pages <- if (current_page_idx < total_pages) config$custom_page_flow[(current_page_idx + 1):total_pages] else list()
       has_later_results <- length(later_pages) > 0 && any(vapply(later_pages, function(p) identical(p$type, "results"), logical(1)))
@@ -218,7 +217,7 @@ process_page_flow <- function(config, rv, input, output, session, item_bank, ui_
         is_final_results_page = is_final_results_page
       )
     },
-    
+
     # Default fallback
     shiny::div(
       class = "assessment-card",
@@ -227,42 +226,41 @@ process_page_flow <- function(config, rv, input, output, session, item_bank, ui_
       shiny::p("Page type not recognized")
     )
   )
-  
+
   # Apply HTML customization if present (simple check)
-  if (!is.null(current_page$custom_css) || !is.null(current_page$html_prefix) || !is.null(current_page$html_suffix) || 
-      !is.null(current_page$wrapper_class) || !is.null(current_page$wrapper_style)) {
-    
+  if (!is.null(current_page$custom_css) || !is.null(current_page$html_prefix) || !is.null(current_page$html_suffix) ||
+    !is.null(current_page$wrapper_class) || !is.null(current_page$wrapper_style)) {
     # Get current language for _en variants
     current_lang <- rv$language %||% config$language %||% "de"
     is_english <- current_lang == "en"
-    
+
     components <- list()
-    
+
     # Add CSS if provided
     css <- if (is_english && !is.null(current_page$custom_css_en)) current_page$custom_css_en else current_page$custom_css
     if (!is.null(css)) components <- append(components, list(shiny::tags$style(shiny::HTML(css))))
-    
+
     # Add prefix if provided
     prefix <- if (is_english && !is.null(current_page$html_prefix_en)) current_page$html_prefix_en else current_page$html_prefix
     if (!is.null(prefix)) components <- append(components, list(shiny::HTML(prefix)))
-    
+
     # Wrap content if wrapper specified
     if (!is.null(current_page$wrapper_class) || !is.null(current_page$wrapper_style)) {
       page_ui <- shiny::div(class = current_page$wrapper_class, style = current_page$wrapper_style, page_ui)
     }
-    
+
     components <- append(components, list(page_ui))
-    
+
     # Add suffix if provided
     suffix <- if (is_english && !is.null(current_page$html_suffix_en)) current_page$html_suffix_en else current_page$html_suffix
     if (!is.null(suffix)) components <- append(components, list(shiny::HTML(suffix)))
-    
+
     page_ui <- do.call(shiny::tagList, components)
   }
-  
+
   # Add navigation
   nav_ui <- render_page_navigation(rv, config, current_page_idx)
-  
+
   shiny::tagList(
     page_ui,
     nav_ui
@@ -297,54 +295,54 @@ render_instructions_page <- function(page, config, ui_labels) {
 render_demographics_page <- function(page, config, rv, ui_labels) {
   # Get demographics for this page
   demo_vars <- page$demographics %||% config$demographics
-  
+
   if (is.null(demo_vars)) {
     return(shiny::div("No demographics configured for this page"))
   }
-  
-    # Get current language
-    current_lang <- rv$language %||% config$language %||% "de"
-    
-    # Create inputs for each demographic
-    demo_inputs <- lapply(demo_vars, function(dem) {
-      demo_config <- config$demographic_configs[[dem]]
-      
-      if (is.null(demo_config)) {
-        return(NULL)
-      }
-      
-      # Get question text based on language
-      question_text <- if (current_lang == "en" && !is.null(demo_config$question_en)) {
-        demo_config$question_en
-      } else {
-        demo_config$question %||% demo_config$question_de %||% dem
-      }
-      
-      # Custom HTML content replaces the generated input
-      html_content_to_use <- NULL
-      if (current_lang == "en" && !is.null(demo_config$html_content_en) && 
-          is.character(demo_config$html_content_en) && length(demo_config$html_content_en) == 1 && 
-          demo_config$html_content_en != "") {
-        html_content_to_use <- demo_config$html_content_en
-        .inrep_debug_cat("DEBUG: Using English HTML content for", dem, "\n")
-      } else if (!is.null(demo_config$html_content) && 
-                 is.character(demo_config$html_content) && length(demo_config$html_content) == 1 && 
-                 demo_config$html_content != "") {
-        html_content_to_use <- demo_config$html_content
-        .inrep_debug_cat("DEBUG: Using German HTML content for", dem, "\n")
-      }
-      
-      if (!is.null(html_content_to_use)) {
-        # Return raw HTML content for custom styling - bypass normal rendering
-        return(shiny::div(
-          class = "form-group custom-html-content",
-          shiny::HTML(html_content_to_use)
-        ))
-      }
-      
-      input_id <- paste0("demo_", dem)
+
+  # Get current language
+  current_lang <- rv$language %||% config$language %||% "de"
+
+  # Create inputs for each demographic
+  demo_inputs <- lapply(demo_vars, function(dem) {
+    demo_config <- config$demographic_configs[[dem]]
+
+    if (is.null(demo_config)) {
+      return(NULL)
+    }
+
+    # Get question text based on language
+    question_text <- if (current_lang == "en" && !is.null(demo_config$question_en)) {
+      demo_config$question_en
+    } else {
+      demo_config$question %||% demo_config$question_de %||% dem
+    }
+
+    # Custom HTML content replaces the generated input
+    html_content_to_use <- NULL
+    if (current_lang == "en" && !is.null(demo_config$html_content_en) &&
+      is.character(demo_config$html_content_en) && length(demo_config$html_content_en) == 1 &&
+      demo_config$html_content_en != "") {
+      html_content_to_use <- demo_config$html_content_en
+      .inrep_debug_cat("DEBUG: Using English HTML content for", dem, "\n")
+    } else if (!is.null(demo_config$html_content) &&
+      is.character(demo_config$html_content) && length(demo_config$html_content) == 1 &&
+      demo_config$html_content != "") {
+      html_content_to_use <- demo_config$html_content
+      .inrep_debug_cat("DEBUG: Using German HTML content for", dem, "\n")
+    }
+
+    if (!is.null(html_content_to_use)) {
+      # Return raw HTML content for custom styling - bypass normal rendering
+      return(shiny::div(
+        class = "form-group custom-html-content",
+        shiny::HTML(html_content_to_use)
+      ))
+    }
+
+    input_id <- paste0("demo_", dem)
     input_type <- config$input_types[[dem]] %||% "text"
-    
+
     # demo_config$type = "slider" always wins; otherwise demo_config$type or
     # the presence of options decides when input_types gives "text" or nothing.
     if (!is.null(demo_config$type) && demo_config$type == "slider") {
@@ -352,13 +350,12 @@ render_demographics_page <- function(page, config, rv, ui_labels) {
     } else if (is.null(input_type) || input_type == "text") {
       if (!is.null(demo_config$type)) {
         input_type <- demo_config$type
-      }
-      else if (!is.null(demo_config$options) && length(demo_config$options) > 0) {
+      } else if (!is.null(demo_config$options) && length(demo_config$options) > 0) {
         input_type <- "select"
       }
     }
-    
-    
+
+
     # Determine current values including optional "other" text
     current_main_value <- NULL
     current_other_value <- NULL
@@ -366,13 +363,13 @@ render_demographics_page <- function(page, config, rv, ui_labels) {
       current_main_value <- rv$demo_data[[dem]]
       current_other_value <- rv$demo_data[[paste0(dem, "_other")]]
     }
-    
+
     other_input_id <- paste0(input_id, "_other")
-    
+
     # Pass language to create_demographic_input
     input_element <- create_demographic_input(
-      input_id, 
-      demo_config, 
+      input_id,
+      demo_config,
       input_type,
       current_main_value,
       current_lang,
@@ -380,7 +377,7 @@ render_demographics_page <- function(page, config, rv, ui_labels) {
       current_other_value = current_other_value,
       other_input_id = other_input_id
     )
-    
+
     shiny::div(
       class = "form-group",
       shiny::tags$label(question_text, class = "input-label"),
@@ -390,14 +387,14 @@ render_demographics_page <- function(page, config, rv, ui_labels) {
       }
     )
   })
-  
+
   # Get page title based on language
   page_title <- if (current_lang == "en" && !is.null(page$title_en)) {
     page$title_en
   } else {
     page$title %||% ui_labels$demo_title
   }
-  
+
   shiny::div(
     class = "assessment-card",
     style = "margin: 0 auto !important; position: relative !important; left: auto !important; right: auto !important;",
@@ -453,7 +450,7 @@ render_demographics_page <- function(page, config, rv, ui_labels) {
 render_items_page <- function(page, config, rv, item_bank, ui_labels, session) {
   # Get current language
   current_lang <- rv$language %||% config$language %||% "de"
-  
+
   # Rows of the item bank shown on this page
   page_id <- page$id %||% paste0("page_", rv$current_page %||% 1)
   bank_rows <- seq_len(nrow(item_bank))
@@ -469,7 +466,7 @@ render_items_page <- function(page, config, rv, item_bank, ui_labels, session) {
       session$userData$administered <- union(session$userData$administered %||% integer(0), selected)
     }
   } else if (identical(page$item_indices, "adaptive") ||
-             (is.null(page$item_indices) && is.null(page$item_range) && isTRUE(config$adaptive))) {
+    (is.null(page$item_indices) && is.null(page$item_range) && isTRUE(config$adaptive))) {
     # One item per page, chosen the first time the page is shown
     if (is.null(selected)) {
       selected <- shiny::isolate(.inrep_select_page_item(rv, item_bank, config, session))
@@ -500,7 +497,7 @@ render_items_page <- function(page, config, rv, item_bank, ui_labels, session) {
 
   # Items in the order shown, for the participant data file (save_data)
   session$userData$items_shown <- union(session$userData$items_shown %||% integer(0),
-                                        actual_row_indices)
+    actual_row_indices)
 
   item_elements <- lapply(seq_len(nrow(page_items)), function(i) {
     item <- page_items[i, ]
@@ -508,23 +505,23 @@ render_items_page <- function(page, config, rv, item_bank, ui_labels, session) {
     item_id <- item$id %||% paste0("item_", actual_idx)
     input_id <- .inrep_make_page_item_input_id(page_id, item_id)
     response_key <- .inrep_make_page_item_response_key(page_id, item_id)
-    
+
     .inrep_debug_cat("UI DEBUG: Creating input element - loop i:", i, "actual_idx:", actual_idx, "item$id:", item$id, "final item_id:", item_id, "input_id:", input_id, "\n")
-    
+
     # Get question text based on language
     question_text <- if (current_lang == "en" && !is.null(item$Question_EN)) {
       item$Question_EN
     } else {
       item$Question %||% item$content %||% paste("Item", actual_idx)
     }
-    
+
     # Get response options
     if (!is.null(item$ResponseCategories)) {
       choices <- as.numeric(unlist(strsplit(as.character(item$ResponseCategories), ",")))
     } else {
       choices <- 1:5
     }
-    
+
     # Get response labels based on scale type and language
     labels <- get_response_labels(page$scale_type %||% "likert", choices, current_lang)
 
@@ -546,45 +543,47 @@ render_items_page <- function(page, config, rv, item_bank, ui_labels, session) {
         labels <- unname(opt_text)
       }
     }
-    
+
     # Determine per-item layout (overrides global config)
-    item_layout <- tryCatch({
-      rl <- item$response_layout
-      if (!is.null(rl) && length(rl) > 0 && !is.na(rl) && nzchar(as.character(rl))) as.character(rl)
-      else config$response_layout %||% "vertical"
-    }, error = function(e) config$response_layout %||% "vertical")
+    item_layout <- tryCatch(
+      {
+        rl <- item$response_layout
+        if (!is.null(rl) && length(rl) > 0 && !is.na(rl) && nzchar(as.character(rl))) as.character(rl)
+        else config$response_layout %||% "vertical"
+      },
+      error = function(e) config$response_layout %||% "vertical")
     is_inline       <- item_layout %in% c("horizontal", "horizontal_all", "horizontal_endpoints")
     is_endpoint_only <- item_layout == "horizontal_endpoints"
-    
+
     radio_ui <- shiny::radioButtons(
-        inputId = input_id,
-        label = NULL,
-        choices = setNames(choices, labels),
-        selected = rv$item_responses[[response_key]] %||% rv$item_responses[[item_id]] %||% character(0),
-        inline = is_inline,
-        width = "100%"
-      )
-    
+      inputId = input_id,
+      label = NULL,
+      choices = setNames(choices, labels),
+      selected = rv$item_responses[[response_key]] %||% rv$item_responses[[item_id]] %||% character(0),
+      inline = is_inline,
+      width = "100%"
+    )
+
     shiny::div(
       class = "item-container",
       shiny::h4(question_text),
       if (is_endpoint_only) shiny::div(class = "rl-endpoint-only", radio_ui) else radio_ui
     )
   })
-  
+
   # Get page title and instructions based on language
   page_title <- if (current_lang == "en" && !is.null(page$title_en)) {
     page$title_en
   } else {
     page$title %||% "Questionnaire"
   }
-  
+
   page_instructions <- if (current_lang == "en" && !is.null(page$instructions_en)) {
     page$instructions_en
   } else {
     page$instructions
   }
-  
+
   shiny::div(
     class = "assessment-card",
     style = "margin: 0 auto !important; position: relative !important; left: auto !important; right: auto !important;",
@@ -603,20 +602,20 @@ convert_markdown_to_html <- function(text) {
   if (is.null(text) || text == "") {
     return("")
   }
-  
+
   # Convert line breaks to HTML
   text <- gsub("\n\n", "</p><p>", text)
   text <- paste0("<p>", text, "</p>")
-  
+
   # Convert bold and underline: _text_ to <strong><u>text</u></strong>
   text <- gsub("_([^_]+)_", "<strong><u>\\1</u></strong>", text)
-  
+
   # Convert bold: **text** to <strong>text</strong>
   text <- gsub("\\*\\*([^*]+)\\*\\*", "<strong>\\1</strong>", text)
-  
+
   # Convert italic: *text* to <em>text</em>
   text <- gsub("\\*([^*]+)\\*", "<em>\\1</em>", text)
-  
+
   return(text)
 }
 
@@ -625,26 +624,28 @@ render_custom_page <- function(page, config, rv, ui_labels, input = NULL) {
   # An empty page with id "page3" or title "Filter" gets the filter page of the
   # Hildesheim study
   if (is.null(page$content) && is.null(page$render_function) && !is.null(input) &&
-      (identical(page$id, "page3") || identical(page$title, "Filter"))) {
+    (identical(page$id, "page3") || identical(page$title, "Filter"))) {
     return(render_filter_page(input, rv$language %||% config$language %||% "de"))
   }
-  
+
   if (!is.null(page$render_function) && is.function(page$render_function)) {
     # The render function receives rv and is responsible for language switching
-    tryCatch({
-      page$render_function(input, NULL, NULL, rv)
-    }, error = function(e) {
-      # Fallback to content if render function fails
-      shiny::div(
-        class = "assessment-card",
-        style = "margin: 0 auto !important; position: relative !important; left: auto !important; right: auto !important;",
-        shiny::h3(page$title, class = "card-header"),
-        shiny::p("Error rendering custom page"),
-        if (!is.null(page$content)) {
-          shiny::HTML(page$content)
-        }
-      )
-    })
+    tryCatch(
+      {
+        page$render_function(input, NULL, NULL, rv)
+      },
+      error = function(e) {
+        # Fallback to content if render function fails
+        shiny::div(
+          class = "assessment-card",
+          style = "margin: 0 auto !important; position: relative !important; left: auto !important; right: auto !important;",
+          shiny::h3(page$title, class = "card-header"),
+          shiny::p("Error rendering custom page"),
+          if (!is.null(page$content)) {
+            shiny::HTML(page$content)
+          }
+        )
+      })
   } else if (!is.null(page$content_en) && !is.null(rv$language) && rv$language == "en") {
     shiny::div(
       class = "assessment-card",
@@ -694,7 +695,7 @@ render_custom_page <- function(page, config, rv, ui_labels, input = NULL) {
 .inrep_call_results_processor <- function(processor, responses, rv, item_bank, config,
                                           page = NULL, session = NULL, input = session$input) {
   optional <- list(demographics = rv$demo_data, session = session, rv = rv,
-                   input = input, page = page, config = config)
+    input = input, page = page, config = config)
   optional <- optional[names(optional) %in% names(formals(processor))]
   do.call(processor, c(list(responses = responses, item_bank = item_bank), optional))
 }
@@ -753,13 +754,15 @@ render_custom_page <- function(page, config, rv, ui_labels, input = NULL) {
       file.info(files, extra_cols = FALSE)[c("size", "mtime")]
     }
     files_before <- results_files()
-    tryCatch({
-      .inrep_call_results_processor(processor, rv$cat_result$responses %||% rv$responses,
-                                    rv, item_bank, config, page = page, session = session)
-    }, error = function(e) {
-      message("Results processor failed (no report requested): ", e$message)
-      message("Data processing or upload may not have completed.")
-    })
+    tryCatch(
+      {
+        .inrep_call_results_processor(processor, rv$cat_result$responses %||% rv$responses,
+          rv, item_bank, config, page = page, session = session)
+      },
+      error = function(e) {
+        message("Results processor failed (no report requested): ", e$message)
+        message("Data processing or upload may not have completed.")
+      })
     file_written <- !identical(files_before, results_files())
   }
 
@@ -799,7 +802,7 @@ render_custom_page <- function(page, config, rv, ui_labels, input = NULL) {
       changed <- !is.null(left_with) && (
         !identical(left_with$own, answers$own) ||
           (!identical(left_with$other, answers$other) &&
-             !identical(left_with$inputs, .inrep_answer_inputs(session$input))))
+            !identical(left_with$inputs, .inrep_answer_inputs(session$input))))
       if (changed) {
         rv$results_page_content_cache <- NULL
         rv$final_results_side_effects_done <- FALSE
@@ -829,11 +832,11 @@ render_custom_page <- function(page, config, rv, ui_labels, input = NULL) {
         (function() {
           var timeLeft = %d;
           var countdownElement = document.getElementById('countdown-display');
-          
+
           function updateCountdown() {
             if (!countdownElement || !document.body.contains(countdownElement)) return;
             countdownElement.textContent = timeLeft;
-            
+
             if (timeLeft <= 0) {
               // window.close() silently no-ops (does NOT throw) on a tab the
               // browser opened via normal navigation - which is every
@@ -855,7 +858,7 @@ render_custom_page <- function(page, config, rv, ui_labels, input = NULL) {
               setTimeout(updateCountdown, 1000);
             }
           }
-          
+
           // Start countdown
           setTimeout(updateCountdown, 1000);
         })();
@@ -925,14 +928,16 @@ render_results_page <- function(page, config, rv, item_bank, ui_labels, auto_clo
   # side effects on the FINAL results page; its HTML output is discarded.
   if (!isTRUE(config$show_scale_scores %||% TRUE)) {
     if (isTRUE(is_final_results_page) && is.function(results_processor) &&
-        !isTRUE(rv$final_results_side_effects_done)) {
-      tryCatch({
-        .inrep_call_results_processor(results_processor, rv$cat_result$responses %||% rv$responses,
-                                      rv, item_bank, config, page = page, session = session)
-        rv$final_results_side_effects_done <- TRUE
-      }, error = function(e) {
-        message("Results processor side effects (show_scale_scores=FALSE): ", e$message)
-      })
+      !isTRUE(rv$final_results_side_effects_done)) {
+      tryCatch(
+        {
+          .inrep_call_results_processor(results_processor, rv$cat_result$responses %||% rv$responses,
+            rv, item_bank, config, page = page, session = session)
+          rv$final_results_side_effects_done <- TRUE
+        },
+        error = function(e) {
+          message("Results processor side effects (show_scale_scores=FALSE): ", e$message)
+        })
     }
     labels_ob <- get_language_labels(rv$language %||% config$language %||% "en")
     html_ob <- paste0(
@@ -985,19 +990,21 @@ render_results_page <- function(page, config, rv, item_bank, ui_labels, auto_clo
       results_content <- shiny::HTML(labels$no_responses_available)
     } else {
       if (allow_side_effects && isTRUE(config$session_save)) preserve_session_data(force = TRUE)
-      results_content <- tryCatch({
-        .inrep_call_results_processor(results_processor, responses, rv, item_bank, config,
-                                      page = page, session = processor_session,
-                                      input = session$input)
-      }, error = function(e) {
-        message("Error in results processor: ", e$message)
-        shiny::div(
-          style = "padding: 20px; color: red;",
-          shiny::h2("Error generating report"),
-          shiny::p("An error occurred while generating your results."),
-          shiny::p("Error: ", conditionMessage(e))
-        )
-      })
+      results_content <- tryCatch(
+        {
+          .inrep_call_results_processor(results_processor, responses, rv, item_bank, config,
+            page = page, session = processor_session,
+            input = session$input)
+        },
+        error = function(e) {
+          message("Error in results processor: ", e$message)
+          shiny::div(
+            style = "padding: 20px; color: red;",
+            shiny::h2("Error generating report"),
+            shiny::p("An error occurred while generating your results."),
+            shiny::p("Error: ", conditionMessage(e))
+          )
+        })
     }
     shiny::isolate({
       cache <- as.list(rv$results_page_content_cache)
@@ -1031,26 +1038,26 @@ render_page_navigation <- function(rv, config, current_page_idx) {
   current_is_results <- !is.null(current_page$type) && identical(current_page$type, "results")
   next_page <- if (current_page_idx < total_pages) config$custom_page_flow[[current_page_idx + 1]] else NULL
   next_is_results <- !is.null(next_page$type) && identical(next_page$type, "results")
-  
+
   # Get current language
   current_lang <- rv$language %||% config$language %||% "de"
   labels <- get_language_labels(current_lang)
-  
+
   # Navigation button texts come from LANGUAGE_DICTIONARY
   back_text   <- labels$back_button
   next_text   <- labels$continue_button
   submit_text <- labels$complete_button
   page_text   <- sprintf(labels$page_counter, current_page_idx, total_pages)
-  
+
   shiny::div(
     class = "nav-container",
     style = "margin-top: 30px;",
-    
+
     # Single row with all navigation elements
     shiny::div(
       class = "nav-buttons",
       style = "display: flex; justify-content: center; align-items: center; gap: 30px; margin-bottom: 15px;",
-      
+
       # Previous button or spacer
       shiny::div(
         style = "min-width: 100px;",
@@ -1063,14 +1070,14 @@ render_page_navigation <- function(rv, config, current_page_idx) {
           )
         }
       ),
-      
+
       # Progress indicator in the middle
       shiny::div(
         class = "page-indicator",
         style = "font-size: 14px; color: #666; white-space: nowrap;",
         page_text
       ),
-      
+
       # Next/Submit button or spacer
       shiny::div(
         style = "min-width: 100px;",
@@ -1098,7 +1105,7 @@ render_page_navigation <- function(rv, config, current_page_idx) {
         }
       )
     ),
-    
+
     # Validation errors placeholder
     shiny::uiOutput("validation_errors")
   )
@@ -1343,17 +1350,17 @@ create_demographic_input <- function(input_id,
     .inrep_debug_cat("  Options:", str(demo_config$options), "\n")
     .inrep_debug_cat("  Current value:", current_value, "\n")
   }
-  
+
   demographic_name <- demographic_name %||% demo_config$field_name %||% input_id
   other_input_id <- other_input_id %||% paste0(input_id, "_other")
-  
+
   # Get language-specific options
   options_to_use <- if (language == "en" && !is.null(demo_config$options_en)) {
     demo_config$options_en
   } else {
     demo_config$options
   }
-  
+
   # Get language-specific placeholder
   labels <- get_language_labels(language)
   placeholder_text <- labels$please_select
@@ -1371,7 +1378,7 @@ create_demographic_input <- function(input_id,
     current_other_value <- ""
   }
   current_other_value <- current_other_value %||% ""
-  
+
   switch(input_type,
     "text" = shiny::textInput(
       inputId = input_id,
@@ -1380,7 +1387,7 @@ create_demographic_input <- function(input_id,
       placeholder = demo_config$placeholder %||% "",
       width = "100%"
     ),
-    
+
     "numeric" = shiny::numericInput(
       inputId = input_id,
       label = NULL,
@@ -1389,7 +1396,7 @@ create_demographic_input <- function(input_id,
       max = demo_config$max %||% 150,
       width = "100%"
     ),
-    
+
     "select" = {
       select_input <- shiny::selectInput(
         inputId = input_id,
@@ -1398,7 +1405,7 @@ create_demographic_input <- function(input_id,
         selected = current_value %||% "",
         width = "100%"
       )
-      
+
       if (isTRUE(demo_config$allow_other_text)) {
         other_container_id <- paste0(other_input_id, "_container")
         other_container <- shiny::div(
@@ -1413,14 +1420,14 @@ create_demographic_input <- function(input_id,
             width = "100%"
           )
         )
-        
+
         toggle_script <- shiny::tags$script(shiny::HTML(sprintf("
           (function() {
             function initToggle%1$s() {
               var selectEl = $('#%1$s');
               var container = $('#%2$s');
               if (!container.length) return;
-              
+
               function toggleOther(value) {
                 if (value === 'other') {
                   container.stop(true, true).slideDown(150);
@@ -1428,7 +1435,7 @@ create_demographic_input <- function(input_id,
                   container.stop(true, true).slideUp(150);
                 }
               }
-              
+
               if (selectEl.length) {
                 toggleOther(selectEl.val());
                 selectEl.on('change.inrepOther', function() {
@@ -1436,13 +1443,13 @@ create_demographic_input <- function(input_id,
                 });
               }
             }
-            
+
             if (document.readyState !== 'loading') {
               initToggle%1$s();
             } else {
               document.addEventListener('DOMContentLoaded', initToggle%1$s, { once: true });
             }
-            
+
             $(document).on('shiny:value', function(ev) {
               if (ev.name === '%1$s') {
                 $('#%1$s').trigger('change.inrepOther');
@@ -1450,13 +1457,13 @@ create_demographic_input <- function(input_id,
             });
           })();
         ", input_id, other_container_id)))
-        
+
         shiny::tagList(select_input, other_container, toggle_script)
       } else {
         select_input
       }
     },
-    
+
     "radio" = {
       radio_input <- shiny::radioButtons(
         inputId = input_id,
@@ -1465,7 +1472,7 @@ create_demographic_input <- function(input_id,
         selected = current_value %||% character(0),
         width = "100%"
       )
-      
+
       if (isTRUE(demo_config$allow_other_text)) {
         other_container_id <- paste0(other_input_id, "_container")
         other_container <- shiny::div(
@@ -1480,14 +1487,14 @@ create_demographic_input <- function(input_id,
             width = "100%"
           )
         )
-        
+
         toggle_script <- shiny::tags$script(shiny::HTML(sprintf("
           (function() {
             function initToggle%1$s() {
               var radioEls = $('input[name=\"%1$s\"]');
               var container = $('#%2$s');
               if (!container.length) return;
-              
+
               function toggleOther(value) {
                 if (value === 'other') {
                   container.stop(true, true).slideDown(150);
@@ -1495,7 +1502,7 @@ create_demographic_input <- function(input_id,
                   container.stop(true, true).slideUp(150);
                 }
               }
-              
+
               if (radioEls.length) {
                 toggleOther(radioEls.filter(':checked').val());
                 radioEls.on('change.inrepOther', function() {
@@ -1503,13 +1510,13 @@ create_demographic_input <- function(input_id,
                 });
               }
             }
-            
+
             if (document.readyState !== 'loading') {
               initToggle%1$s();
             } else {
               document.addEventListener('DOMContentLoaded', initToggle%1$s, { once: true });
             }
-            
+
             $(document).on('shiny:value', function(ev) {
               if (ev.name === '%1$s') {
                 $('input[name=\"%1$s\"]').trigger('change.inrepOther');
@@ -1517,14 +1524,14 @@ create_demographic_input <- function(input_id,
             });
           })();
         ", input_id, other_container_id)))
-        
+
         shiny::tagList(radio_input, other_container, toggle_script)
       } else {
         radio_input
       }
     },
-    
-        "slider" = {
+
+    "slider" = {
       min_val <- if (!is.null(demo_config$min)) demo_config$min else 0
       max_val <- if (!is.null(demo_config$max)) demo_config$max else 100
       step_val <- if (!is.null(demo_config$step)) demo_config$step else 1
@@ -1553,20 +1560,20 @@ create_demographic_input <- function(input_id,
       }
       # Ensure default within range
       default_val <- max(min(default_val, max_val), min_val)
-      
+
       # Get language-aware labels for slider endpoints
       label_min <- if (language == "en" && !is.null(demo_config$label_min_en)) {
         demo_config$label_min_en
       } else {
         demo_config$label_min
       }
-      
+
       label_max <- if (language == "en" && !is.null(demo_config$label_max_en)) {
         demo_config$label_max_en
       } else {
         demo_config$label_max
       }
-      
+
       # Create slider with optional labels
       slider_ui <- shiny::sliderInput(
         inputId = input_id,
@@ -1577,7 +1584,7 @@ create_demographic_input <- function(input_id,
         step = step_val,
         width = "100%"
       )
-      
+
       # Wrap with custom CSS to fix overlap and positioning
       slider_wrapper <- shiny::div(
         class = "inrep-slider-wrapper",
@@ -1609,7 +1616,7 @@ create_demographic_input <- function(input_id,
         "))),
         slider_ui
       )
-      
+
       # Wrap with labels if provided
       if (!is.null(label_min) || !is.null(label_max)) {
         shiny::div(
@@ -1624,65 +1631,73 @@ create_demographic_input <- function(input_id,
         slider_wrapper
       }
     },
-    
-    
+
+
     "checkbox" = {
       if (length(demo_config$options) == 1) {
         # Single checkbox: label from the option name, else the option value
         label_text <- "Please confirm"
-        
+
         # Try to get label from names
-        tryCatch({
-          if (!is.null(names(demo_config$options))) {
-            potential_label <- names(demo_config$options)[1]
-            if (!is.null(potential_label) && 
-                !is.na(potential_label) && 
+        tryCatch(
+          {
+            if (!is.null(names(demo_config$options))) {
+              potential_label <- names(demo_config$options)[1]
+              if (!is.null(potential_label) &&
+                !is.na(potential_label) &&
                 is.character(potential_label) &&
                 nchar(potential_label) > 0) {
-              label_text <- potential_label
-            } else {
-              # Try the value itself
-              potential_value <- demo_config$options[1]
-              if (!is.null(potential_value) && 
+                label_text <- potential_label
+              } else {
+                # Try the value itself
+                potential_value <- demo_config$options[1]
+                if (!is.null(potential_value) &&
                   !is.na(potential_value)) {
-                label_text <- as.character(potential_value)
+                  label_text <- as.character(potential_value)
+                }
               }
             }
-          }
-        }, error = function(e) {
-          # Keep default "Please confirm"
-        })
-        
+          },
+          error = function(e) {
+            # Keep default "Please confirm"
+          })
+
         # Ensure value is a valid boolean (never NA)
         checkbox_value <- FALSE
-        tryCatch({
-          if (!is.null(current_value) && !is.na(current_value)) {
-            if (is.logical(current_value)) {
-              checkbox_value <- current_value
-            } else {
-              checkbox_value <- as.character(current_value) %in% c("1", "TRUE", "true", "yes", "ja")
+        tryCatch(
+          {
+            if (!is.null(current_value) && !is.na(current_value)) {
+              if (is.logical(current_value)) {
+                checkbox_value <- current_value
+              } else {
+                checkbox_value <- as.character(current_value) %in% c("1", "TRUE", "true", "yes", "ja")
+              }
             }
-          }
-        }, error = function(e) {
-          checkbox_value <- FALSE
-        })
-        
-        final_label <- tryCatch({
-          if (is.null(label_text) || is.na(label_text) || !is.character(label_text) || nchar(label_text) == 0) {
-            "Please confirm"
-          } else {
-            as.character(label_text)
-          }
-        }, error = function(e) "Please confirm")
-        
-        final_value <- tryCatch({
-          if (is.null(checkbox_value) || is.na(checkbox_value) || !is.logical(checkbox_value)) {
-            FALSE
-          } else {
-            as.logical(checkbox_value)
-          }
-        }, error = function(e) FALSE)
-        
+          },
+          error = function(e) {
+            checkbox_value <- FALSE
+          })
+
+        final_label <- tryCatch(
+          {
+            if (is.null(label_text) || is.na(label_text) || !is.character(label_text) || nchar(label_text) == 0) {
+              "Please confirm"
+            } else {
+              as.character(label_text)
+            }
+          },
+          error = function(e) "Please confirm")
+
+        final_value <- tryCatch(
+          {
+            if (is.null(checkbox_value) || is.na(checkbox_value) || !is.logical(checkbox_value)) {
+              FALSE
+            } else {
+              as.logical(checkbox_value)
+            }
+          },
+          error = function(e) FALSE)
+
         shiny::checkboxInput(
           inputId = input_id,
           label = final_label,
@@ -1691,7 +1706,7 @@ create_demographic_input <- function(input_id,
       } else {
         # Multiple checkboxes (checkbox group)
         labels <- get_language_labels(language)
-        
+
         checkbox_ui <- shiny::checkboxGroupInput(
           inputId = input_id,
           label = NULL,
@@ -1699,7 +1714,7 @@ create_demographic_input <- function(input_id,
           selected = current_value %||% character(0),
           width = "100%"
         )
-        
+
         # Add "other" text field if allow_other_text is TRUE
         if (!is.null(demo_config$allow_other_text) && demo_config$allow_other_text) {
           other_label <- if (language == "en" && !is.null(demo_config$other_label_en)) {
@@ -1707,16 +1722,16 @@ create_demographic_input <- function(input_id,
           } else {
             demo_config$other_label %||% labels$please_specify
           }
-          
+
           other_placeholder <- if (language == "en" && !is.null(demo_config$other_placeholder_en)) {
             demo_config$other_placeholder_en
           } else {
             demo_config$other_placeholder %||% labels$enter_details
           }
-          
+
           # Use current_other_value if provided, otherwise empty
           other_value <- current_other_value %||% ""
-          
+
           shiny::div(
             checkbox_ui,
             shiny::conditionalPanel(
@@ -1738,7 +1753,7 @@ create_demographic_input <- function(input_id,
         }
       }
     },
-    
+
     # Default to text
     shiny::textInput(
       inputId = input_id,
@@ -1750,10 +1765,10 @@ create_demographic_input <- function(input_id,
 }
 
 #' Get response labels for different scale types
-#' 
+#'
 #' This function generates appropriate labels for any number of response options
 #' and supports various scale types including Likert scales of any length.
-#' 
+#'
 #' @param scale_type Type of scale ("likert", "difficulty", "frequency", "numeric", "custom")
 #' @param choices Numeric vector of response options (e.g., 1:7 for 7-point scale)
 #' @param language Language code ("de", "en", "es", etc.)
@@ -1762,7 +1777,7 @@ create_demographic_input <- function(input_id,
 #' @export
 get_response_labels <- function(scale_type, choices, language = "de", custom_labels = NULL) {
   n_choices <- length(choices)
-  
+
   # If custom labels provided, use them (but ensure correct length)
   if (!is.null(custom_labels)) {
     if (length(custom_labels) >= n_choices) {
@@ -1773,7 +1788,7 @@ get_response_labels <- function(scale_type, choices, language = "de", custom_lab
       return(extended_labels[1:n_choices])
     }
   }
-  
+
   # Generate labels based on scale type and number of choices
   labels <- switch(scale_type,
     "likert" = generate_likert_labels(n_choices, language),
@@ -1784,12 +1799,12 @@ get_response_labels <- function(scale_type, choices, language = "de", custom_lab
     # Default fallback
     as.character(choices)
   )
-  
+
   return(labels)
 }
 
 #' Generate Likert scale labels for any number of points
-#' 
+#'
 #' @param n_choices Number of response options
 #' @param language Language code
 #' @return Character vector of labels
@@ -1804,13 +1819,13 @@ generate_likert_labels <- function(n_choices, language = "de") {
       } else if (n_choices == 4) {
         c("Stimme nicht zu", "Stimme eher nicht zu", "Stimme eher zu", "Stimme zu")
       } else if (n_choices == 5) {
-        c("Stimme \u00FCberhaupt nicht zu", "Stimme eher nicht zu", "Teils, teils", 
+        c("Stimme \u00FCberhaupt nicht zu", "Stimme eher nicht zu", "Teils, teils",
           "Stimme eher zu", "Stimme voll und ganz zu")
       } else if (n_choices == 6) {
         c("Stimme \u00FCberhaupt nicht zu", "Stimme nicht zu", "Stimme eher nicht zu",
           "Stimme eher zu", "Stimme zu", "Stimme voll und ganz zu")
       } else if (n_choices == 7) {
-        c("Stimme \u00FCberhaupt nicht zu", "Stimme nicht zu", "Stimme eher nicht zu", 
+        c("Stimme \u00FCberhaupt nicht zu", "Stimme nicht zu", "Stimme eher nicht zu",
           "Weder noch", "Stimme eher zu", "Stimme zu", "Stimme voll und ganz zu")
       } else if (n_choices == 10) {
         c("1 - Stimme \u00FCberhaupt nicht zu", "2", "3", "4", "5",
@@ -1850,7 +1865,7 @@ generate_likert_labels <- function(n_choices, language = "de") {
         c("Strongly Disagree", "Disagree", "Somewhat Disagree",
           "Somewhat Agree", "Agree", "Strongly Agree")
       } else if (n_choices == 7) {
-        c("Strongly Disagree", "Disagree", "Somewhat Disagree", 
+        c("Strongly Disagree", "Disagree", "Somewhat Disagree",
           "Neither Agree nor Disagree", "Somewhat Agree", "Agree", "Strongly Agree")
       } else if (n_choices == 10) {
         c("1 - Strongly Disagree", "2", "3", "4", "5",
@@ -1895,7 +1910,7 @@ generate_likert_labels <- function(n_choices, language = "de") {
 }
 
 #' Generate difficulty scale labels for any number of points
-#' 
+#'
 #' @param n_choices Number of response options
 #' @param language Language code
 #' @return Character vector of labels
@@ -1938,7 +1953,7 @@ generate_difficulty_labels <- function(n_choices, language = "de") {
 }
 
 #' Generate frequency scale labels for any number of points
-#' 
+#'
 #' @param n_choices Number of response options
 #' @param language Language code
 #' @return Character vector of labels
@@ -1973,10 +1988,10 @@ generate_frequency_labels <- function(n_choices, language = "de") {
 }
 
 #' Generate ResponseCategories string for any scale
-#' 
+#'
 #' This helper function creates the ResponseCategories string needed for item banks
 #' with any number of response options.
-#' 
+#'
 #' @param n_points Number of response points (e.g., 7 for 7-point scale)
 #' @param start_value Starting value (default: 1)
 #' @return Character string of comma-separated values
@@ -1984,27 +1999,27 @@ generate_frequency_labels <- function(n_choices, language = "de") {
 #' @examples
 #' # 7-point scale
 #' generate_response_categories(7)  # "1,2,3,4,5,6,7"
-#' 
+#'
 #' # 10-point scale starting from 0
 #' generate_response_categories(10, 0)  # "0,1,2,3,4,5,6,7,8,9"
-#' 
+#'
 #' # 20-point scale
 #' generate_response_categories(20)  # "1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20"
 generate_response_categories <- function(n_points, start_value = 1) {
   if (n_points < 2) {
     stop("Number of response points must be at least 2")
   }
-  
+
   end_value <- start_value + n_points - 1
   values <- start_value:end_value
   paste(values, collapse = ",")
 }
 
 #' Update item bank ResponseCategories for any scale
-#' 
+#'
 #' This function updates all items in an item bank to use the specified
 #' number of response points.
-#' 
+#'
 #' @param item_bank Data frame with item bank
 #' @param n_points Number of response points
 #' @param start_value Starting value (default: 1)
@@ -2013,20 +2028,20 @@ generate_response_categories <- function(n_points, start_value = 1) {
 #' @examples
 #' # Update all items to use 7-point scale
 #' updated_bank <- update_item_bank_scale(bfi_items, 7)
-#' 
+#'
 #' # Update all items to use 10-point scale starting from 0
 #' updated_bank <- update_item_bank_scale(bfi_items, 10, 0)
 update_item_bank_scale <- function(item_bank, n_points, start_value = 1) {
   if (!is.data.frame(item_bank)) {
     stop("item_bank must be a data frame")
   }
-  
+
   # Generate the ResponseCategories string
   response_categories <- generate_response_categories(n_points, start_value)
-  
+
   # Update the item bank
   item_bank$ResponseCategories <- response_categories
-  
+
   return(item_bank)
 }
 
@@ -2046,33 +2061,33 @@ update_item_bank_scale <- function(item_bank, n_points, start_value = 1) {
 #' @export
 validate_page_progression <- function(current_page, input, config) {
   page <- config$custom_page_flow[[current_page]]
-  
+
   if (is.null(page)) return(list(valid = TRUE))
-  
+
   errors <- character()
   missing_fields <- character()
-  
+
   # Get current language from config (passed from launch_study)
   current_lang <- config$current_language %||% config$language %||% "de"
-  
+
   # German and English have their own wording, other languages the general one
   error_text <- function(en, de) {
     switch(current_lang, en = en, de = de,
-           if (is_supported_language(current_lang)) get_language_labels(current_lang)$demo_error else de)
+      if (is_supported_language(current_lang)) get_language_labels(current_lang)$demo_error else de)
   }
 
   page_type <- page$type
   if (is.null(page_type) || length(page_type) == 0 || is.na(page_type)) {
     page_type <- "custom"  # Default to custom page type
   }
-  
+
   # Check based on page type
   if (page_type == "instructions" && isTRUE(page$consent)) {
     # Check consent checkbox - ensure single logical result
     consent_checked <- isTRUE(input$consent_checkbox)
     if (!consent_checked) {
       consent_msg <- error_text("Please confirm your consent to participate.",
-                                "Bitte best\u00E4tigen Sie Ihr Einverst\u00E4ndnis zur Teilnahme.")
+        "Bitte best\u00E4tigen Sie Ihr Einverst\u00E4ndnis zur Teilnahme.")
       errors <- c(errors, consent_msg)
     }
   } else if (page_type == "demographics") {
@@ -2091,9 +2106,9 @@ validate_page_progression <- function(current_page, input, config) {
 
           # value can be a vector (checkbox group)
           is_empty <- is.null(value) || length(value) == 0 ||
-                      all(is.na(value)) ||
-                      (is.character(value) && all(value == "" | is.na(value))) ||
-                      (is.character(value) && length(value) == 1 && !is.na(value) && nchar(trimws(value)) == 0)
+            all(is.na(value)) ||
+            (is.character(value) && all(value == "" | is.na(value))) ||
+            (is.character(value) && length(value) == 1 && !is.na(value) && nchar(trimws(value)) == 0)
 
           # Ensure is_empty is a single logical value
           is_empty <- isTRUE(is_empty)
@@ -2101,7 +2116,7 @@ validate_page_progression <- function(current_page, input, config) {
           if (is_empty) {
             if (!demo_page_error_added) {
               error_msg <- error_text("Please answer all questions on this page.",
-                                      "Bitte beantworten Sie alle Fragen auf dieser Seite.")
+                "Bitte beantworten Sie alle Fragen auf dieser Seite.")
               errors <- c(errors, error_msg)
               demo_page_error_added <- TRUE
             }
@@ -2118,13 +2133,13 @@ validate_page_progression <- function(current_page, input, config) {
       if (is.null(item_bank) && exists("item_bank", envir = parent.frame())) {
         item_bank <- get("item_bank", envir = parent.frame())
       }
-      
+
       if (!is.null(item_bank)) {
         # Determine which items to check
         items_to_check <- NULL
-        
+
         if (!is.null(page$item_indices) && !is.function(page$item_indices) &&
-            !identical(page$item_indices, "adaptive")) {
+          !identical(page$item_indices, "adaptive")) {
           # Fixed items page
           items_to_check <- page$item_indices
         } else {
@@ -2133,15 +2148,15 @@ validate_page_progression <- function(current_page, input, config) {
           if (exists("session", envir = parent.frame())) {
             session <- get("session", envir = parent.frame())
             page_id <- page$id %||% paste0("page_", current_page)
-            
-            if (!is.null(session$userData$page_selected_items) && 
-                !is.null(session$userData$page_selected_items[[page_id]])) {
+
+            if (!is.null(session$userData$page_selected_items) &&
+              !is.null(session$userData$page_selected_items[[page_id]])) {
               items_to_check <- session$userData$page_selected_items[[page_id]]
               .inrep_debug_cat("VALIDATION: Adaptive page", page_id, "- checking item", items_to_check, "\n")
             }
           }
         }
-        
+
         # One page-level message; every missing input is still listed in
         # missing_fields so that the UI can highlight it.
         if (!is.null(items_to_check) && length(items_to_check) > 0) {
@@ -2152,24 +2167,24 @@ validate_page_progression <- function(current_page, input, config) {
             if (is.na(i) || i < 1 || i > nrow(item_bank)) {
               next
             }
-            
+
             # Must match render_items_page(): item_id <- item$id %||% paste0("item_", actual_idx)
             item <- item_bank[i, , drop = FALSE]
-            item_id <- if(!is.null(item$id) && length(item$id) > 0 && !is.na(item$id[1])) item$id[1] else paste0("item_", i)
+            item_id <- if (!is.null(item$id) && length(item$id) > 0 && !is.na(item$id[1])) item$id[1] else paste0("item_", i)
             input_id <- .inrep_make_page_item_input_id(page_id, item_id)
-            
+
             # Missing: NULL, empty, NA or ""
             item_value <- input[[input_id]]
-            is_missing <- is.null(item_value) || 
-                          length(item_value) == 0 || 
-                          (length(item_value) == 1 && (is.na(item_value[1]) || identical(item_value, "")))
-            
+            is_missing <- is.null(item_value) ||
+              length(item_value) == 0 ||
+              (length(item_value) == 1 && (is.na(item_value[1]) || identical(item_value, "")))
+
             if (isTRUE(is_missing)) {
               # Add the page-level message once, but keep tracking each missing
               # field so UI highlighting can still mark all unanswered items.
               if (!item_page_error_added) {
                 error_msg <- error_text("Please answer all questions on this page.",
-                                        "Bitte beantworten Sie alle Fragen auf dieser Seite.")
+                  "Bitte beantworten Sie alle Fragen auf dieser Seite.")
                 errors <- c(errors, error_msg)
                 item_page_error_added <- TRUE
               }
@@ -2186,12 +2201,12 @@ validate_page_progression <- function(current_page, input, config) {
       for (field in page$required_fields) {
         value <- input[[field]]
         # Empty: NULL, length 0, NA or blank text
-        is_empty <- is.null(value) || length(value) == 0 || 
-                    (length(value) == 1 && (is.na(value[1]) || (is.character(value) && nchar(trimws(value)) == 0)))
+        is_empty <- is.null(value) || length(value) == 0 ||
+          (length(value) == 1 && (is.na(value[1]) || (is.character(value) && nchar(trimws(value)) == 0)))
         if (isTRUE(is_empty)) {
           # Get language - use current_lang from top of function
           labels <- get_language_labels(current_lang)
-          error_msg <- labels$demo_error %||% (if(current_lang == "en") "Please fill in required fields." else "Bitte f\u00FCllen Sie die erforderlichen Felder aus.")
+          error_msg <- labels$demo_error %||% (if (current_lang == "en") "Please fill in required fields." else "Bitte f\u00FCllen Sie die erforderlichen Felder aus.")
           errors <- c(errors, error_msg)
           missing_fields <- c(missing_fields, field)
         }
@@ -2209,7 +2224,7 @@ validate_page_progression <- function(current_page, input, config) {
       ), level = "WARNING")
     }
   }
-  
+
   return(list(
     valid = length(errors) == 0,
     errors = errors,
@@ -2222,17 +2237,17 @@ validate_page_progression <- function(current_page, input, config) {
 render_filter_page <- function(input, language) {
   # Get the selected study program
   studiengang <- input$demo_Studiengang
-  
+
   if (is.null(studiengang) || studiengang == "") {
     labels <- get_language_labels(language)
     return(shiny::div(
       class = "assessment-card",
       shiny::h3("Filter", class = "card-header"),
       shiny::p(labels$please_select,
-               style = "padding: 20px; color: #dc3545;")
+        style = "padding: 20px; color: #dc3545;")
     ))
   }
-  
+
   # Create different content based on Bachelor/Master
   content <- if (studiengang == "1") {  # Bachelor
     shiny::div(
@@ -2261,7 +2276,7 @@ render_filter_page <- function(input, language) {
       )
     )
   }
-  
+
   shiny::div(
     class = "assessment-card",
     shiny::h3("Filter", class = "card-header"),
@@ -2282,11 +2297,11 @@ render_filter_page <- function(input, language) {
 #' @export
 show_validation_errors <- function(errors, language = "de") {
   if (length(errors) == 0) return(NULL)
-  
+
   # Use passed language or default to German
   labels <- get_language_labels(language)
   header_text <- labels$demo_error
-  
+
   shiny::div(
     class = "validation-error",
     shiny::h4(header_text),

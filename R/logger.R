@@ -1,9 +1,9 @@
 logger <- function(message, level = "INFO") {
   try(
-    base::message(
-      base::sprintf(
+    message(
+      sprintf(
         "[%s] %s: %s",
-        base::format(base::Sys.time(), "%Y-%m-%d %H:%M:%S"),
+        format(Sys.time(), "%Y-%m-%d %H:%M:%S"),
         level,
         message
       )

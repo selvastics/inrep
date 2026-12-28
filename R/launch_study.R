@@ -253,38 +253,38 @@
 #' @importFrom shiny shinyApp fluidPage tags div numericInput selectInput actionButton downloadButton uiOutput renderUI plotOutput h2 h3 h4 p tagList
 #' @importFrom jsonlite write_json
 launch_study <- function(
-    config,
-    item_bank,
-    custom_css = NULL,
-    theme_config = NULL,
-    webdav_url = NULL,
-    password = NULL,
-    webdav_share_token = NULL,
-    webdav_user = NULL,
-    save_format = "rds",
-    logger = function(msg, ...) message(msg),
-    study_key = NULL,
-    accessibility = FALSE,
-    admin_dashboard_hook = NULL,
-    max_session_time = 7200,
-    session_save = FALSE,
-    save_data = FALSE,
-    data_preservation_interval = 30,
-    keep_alive_interval = 10,
-    enable_error_recovery = TRUE,
-    debug_mode = FALSE,
-    ui_render_delay = NULL,
-    package_loading_delay = NULL,
-    session_init_delay = NULL,
-    show_loading_screen = NULL,
-    immediate_ui = FALSE,
-    auto_close_time = 300,
-    auto_close_time_unit = "seconds",
-    disable_auto_close = FALSE,
-    port = 3838,
-    launch_browser = FALSE,
-    host = "127.0.0.1",
-    ...
+  config,
+  item_bank,
+  custom_css = NULL,
+  theme_config = NULL,
+  webdav_url = NULL,
+  password = NULL,
+  webdav_share_token = NULL,
+  webdav_user = NULL,
+  save_format = "rds",
+  logger = function(msg, ...) message(msg),
+  study_key = NULL,
+  accessibility = FALSE,
+  admin_dashboard_hook = NULL,
+  max_session_time = 7200,
+  session_save = FALSE,
+  save_data = FALSE,
+  data_preservation_interval = 30,
+  keep_alive_interval = 10,
+  enable_error_recovery = TRUE,
+  debug_mode = FALSE,
+  ui_render_delay = NULL,
+  package_loading_delay = NULL,
+  session_init_delay = NULL,
+  show_loading_screen = NULL,
+  immediate_ui = FALSE,
+  auto_close_time = 300,
+  auto_close_time_unit = "seconds",
+  disable_auto_close = FALSE,
+  port = 3838,
+  launch_browser = FALSE,
+  host = "127.0.0.1",
+  ...
 ) {
   .inrep_no_effect("launch_study", intersect(names(match.call()), c(
     "accessibility", "data_preservation_interval", "keep_alive_interval",
@@ -299,7 +299,7 @@ launch_study <- function(
       return("Bitte vervollst\u00E4ndigen Sie die folgenden Angaben:\nBitte beantworten Sie alle Fragen auf dieser Seite.")
     }
   }
-  
+
   # Scroll the participant's browser window to the top after a page change.
   # The scroll waits until the new page has arrived; scrolling right away
   # shows the top of the old page for a moment before the new one replaces it.
@@ -334,43 +334,49 @@ launch_study <- function(
     "
 
     if (requireNamespace("shinyjs", quietly = TRUE)) {
-      tryCatch({
-        shinyjs::runjs(scroll_js)
-      }, error = function(e) {
-        tryCatch({
-          shinyjs::runjs("window.scrollTo(0, 0);")
-        }, error = function(e2) {
-          logger(sprintf("Scroll to top failed: %s", e2$message), level = "WARNING")
+      tryCatch(
+        {
+          shinyjs::runjs(scroll_js)
+        },
+        error = function(e) {
+          tryCatch(
+            {
+              shinyjs::runjs("window.scrollTo(0, 0);")
+            },
+            error = function(e2) {
+              logger(sprintf("Scroll to top failed: %s", e2$message), level = "WARNING")
+            })
         })
-      })
     } else {
       logger("shinyjs not available, skipping scroll to top", level = "WARNING")
     }
   }
-  
+
   # Configuration checks and corrections (R/enhanced_features.R). Errors
   # here are logged and the study starts with the configuration as given.
-  tryCatch({
-    config <- validate_and_fix_config(config, item_bank)
+  tryCatch(
+    {
+      config <- validate_and_fix_config(config, item_bank)
 
-    # Show warnings if any
-    if (!is.null(config$validation_warnings)) {
-      for (warning_name in names(config$validation_warnings)) {
-        logger(paste("Config warning:", config$validation_warnings[[warning_name]]))
+      # Show warnings if any
+      if (!is.null(config$validation_warnings)) {
+        for (warning_name in names(config$validation_warnings)) {
+          logger(paste("Config warning:", config$validation_warnings[[warning_name]]))
+        }
       }
-    }
-    
-    config <- handle_extreme_parameters(config)
 
-  }, error = function(e) {
-    logger(paste("Configuration check failed:", e$message))
-  })
-  
+      config <- handle_extreme_parameters(config)
+
+    },
+    error = function(e) {
+      logger(paste("Configuration check failed:", e$message))
+    })
+
   # Check if shiny is available (required for UI)
   if (!requireNamespace("shiny", quietly = TRUE)) {
     stop("Package 'shiny' is required but not available. Please install it with: install.packages('shiny')")
   }
-  
+
   # 'later' is in Imports, so this is TRUE in an installed package.
   has_later <- requireNamespace("later", quietly = TRUE)
 
@@ -378,12 +384,12 @@ launch_study <- function(
   if (length(extra_params) > 0) {
     logger(paste("Ignoring unused parameters:", paste(names(extra_params), collapse = ", ")), level = "INFO")
   }
-  
+
   # Wire admin_dashboard_hook into config if provided
   if (!is.null(admin_dashboard_hook) && is.function(admin_dashboard_hook)) {
     config$admin_dashboard_hook <- admin_dashboard_hook
   }
-  
+
   # Check if item_bank is provided, if not try to extract from config
   if (missing(item_bank) || is.null(item_bank)) {
     if (!is.null(config$items)) {
@@ -393,7 +399,7 @@ launch_study <- function(
       stop("Argument 'item_bank' is required. Please provide the item bank data or include 'items' in your config.")
     }
   }
-  
+
   # Optional packages: loaded here when installed, so that the first page or
   # response does not wait for them. With immediate_ui = TRUE they are reported
   # as unavailable (no plots, no DT tables, no shinyWidgets buttons).
@@ -402,75 +408,77 @@ launch_study <- function(
     stats::setNames(nm = optional_packages),
     function(pkg) !isTRUE(immediate_ui) && requireNamespace(pkg, quietly = TRUE)
   )
-  
+
   # renderDT() when DT is installed, otherwise a text placeholder.
   safe_render_dt <- function(expr, ...) {
     if (available_packages$DT) {
-      tryCatch({
-        DT::renderDT(expr, ...)
-      }, error = function(e) {
-        logger(sprintf("DT::renderDT error: %s", e$message), level = "ERROR")
-        # Fallback to text output
-        shiny::renderPrint({
-          "Table rendering failed - displaying data as text instead"
+      tryCatch(
+        {
+          DT::renderDT(expr, ...)
+        },
+        error = function(e) {
+          logger(sprintf("DT::renderDT error: %s", e$message), level = "ERROR")
+          # Fallback to text output
+          shiny::renderPrint({
+            "Table rendering failed - displaying data as text instead"
+          })
         })
-      })
     } else {
       shiny::renderPrint({
         "Table rendering not available - DT package not installed"
       })
     }
   }
-  
-  if (base::is.null(config)) {
+
+  if (is.null(config)) {
     logger("Configuration is NULL", level = "ERROR")
-    base::stop("Configuration is NULL")
+    stop("Configuration is NULL")
   }
-  if (base::is.null(item_bank)) {
+  if (is.null(item_bank)) {
     logger("Item bank is NULL", level = "ERROR")
-    base::stop("Item bank is NULL")
+    stop("Item bank is NULL")
   }
-  if (!save_format %in% base::c("rds", "csv", "json", "pdf")) {
+  if (!save_format %in% c("rds", "csv", "json", "pdf")) {
     logger("Invalid save_format", level = "ERROR")
-    base::stop("Invalid save_format")
+    stop("Invalid save_format")
   }
-  
+
   # Cloud storage validation
-  if (!base::is.null(webdav_url) || !base::is.null(password)) {
-    if (base::is.null(webdav_url) && !base::is.null(password)) {
+  if (!is.null(webdav_url) || !is.null(password)) {
+    if (is.null(webdav_url) && !is.null(password)) {
       logger("Password provided without WebDAV URL", level = "ERROR")
-      base::stop("Cloud storage requires both 'webdav_url' and 'password' arguments.\n",
-                 "You provided a password but no WebDAV URL.\n",
-                 "Please provide both arguments together:\n",
-                 "  webdav_url = \"https://your-cloud-storage.com/path/\"\n",
-                 "  password = \"your-access-password\"\n",
-                 "Or remove both arguments to use local storage only.")
+      stop("Cloud storage requires both 'webdav_url' and 'password' arguments.\n",
+        "You provided a password but no WebDAV URL.\n",
+        "Please provide both arguments together:\n",
+        "  webdav_url = \"https://your-cloud-storage.com/path/\"\n",
+        "  password = \"your-access-password\"\n",
+        "Or remove both arguments to use local storage only.")
     }
-    if (!base::is.null(webdav_url) && base::is.null(password)) {
+    if (!is.null(webdav_url) && is.null(password)) {
       # Public shares without a password accept anonymous uploads
       logger("WebDAV URL without password - uploading anonymously", level = "INFO")
     }
-    if (!base::is.null(webdav_url)) {
+    if (!is.null(webdav_url)) {
       # Validate URL format
       if (!all(grepl("^https?://", webdav_url))) {
         logger("Invalid WebDAV URL format", level = "ERROR")
-        base::stop("WebDAV URL must start with 'http://' or 'https://'\n",
-                   "Provided: ", paste(webdav_url, collapse = ", "), "\n",
-                   "Example: webdav_url = \"https://cloud.example.org/index.php/s/YourShareToken\"")
+        stop("WebDAV URL must start with 'http://' or 'https://'\n",
+          "Provided: ", paste(webdav_url, collapse = ", "), "\n",
+          "Example: webdav_url = \"https://cloud.example.org/index.php/s/YourShareToken\"")
       }
       logger(paste("Cloud storage enabled:", paste(webdav_url, collapse = ", ")), level = "INFO")
     }
   } else {
     logger("No webdav_url given: data are stored locally only", level = "INFO")
   }
-  
+
   theme_display <- if (is.list(config$theme)) "custom" else (config$theme %||% "Light")
-  logger(base::sprintf("Launching study: %s with theme: %s", config$name, theme_display), level = "INFO")
-  
+  logger(sprintf("Launching study: %s with theme: %s", config$name, theme_display), level = "INFO")
+
   if (!is.null(config$admin_dashboard_hook) && is.function(config$admin_dashboard_hook)) {
     logger("Admin dashboard hook registered", level = "INFO")
   }
-  
+
   # Session log and time limit. This runs once per launch_study() call, not once
   # per participant (R/robust_session.R).
   initialize_robust_session(max_session_time = max_session_time)
@@ -480,13 +488,13 @@ launch_study <- function(
   if ("item_id" %in% names(item_bank) && !"Question" %in% names(item_bank)) item_bank$Question <- as.character(item_bank$item_id)
   if ("discrimination" %in% names(item_bank) && !"a" %in% names(item_bank)) item_bank$a <- item_bank$discrimination
   if ("difficulty" %in% names(item_bank) && !"b" %in% names(item_bank)) item_bank$b <- item_bank$difficulty
-  
+
   # Validate item bank; stop if critical mismatch detected.
   # IRT column checks are skipped for non-adaptive studies (adaptive = FALSE).
   validation <- inrep::validate_item_bank(item_bank, config$model, adaptive = isTRUE(config$adaptive))
   if (is.list(validation) && !isTRUE(validation$is_valid)) {
     stop(paste0("Item bank / model mismatch:\n", paste(validation$messages, collapse = "\n")),
-         call. = FALSE)
+      call. = FALSE)
   }
 
   # Validate custom page flow early with a direct, actionable error.
@@ -500,17 +508,17 @@ launch_study <- function(
       )
     }
   }
-  
+
   # Adjust max_items if necessary
-  if (base::is.null(config$max_items) || config$max_items > base::nrow(item_bank)) {
-    logger(base::sprintf("Adjusting max_items to item bank size: %d", base::nrow(item_bank)))
-    config$max_items <- base::nrow(item_bank)
+  if (is.null(config$max_items) || config$max_items > nrow(item_bank)) {
+    logger(sprintf("Adjusting max_items to item bank size: %d", nrow(item_bank)))
+    config$max_items <- nrow(item_bank)
   }
-  
+
   # Add default values for missing config parameters
-  if (base::is.null(config$adaptive_start)) {
+  if (is.null(config$adaptive_start)) {
     config$adaptive_start <- 1
-    logger(base::sprintf("Setting default adaptive_start: %d", config$adaptive_start))
+    logger(sprintf("Setting default adaptive_start: %d", config$adaptive_start))
   }
 
   # theme_config is not passed on: get_theme_css() expects a nested list
@@ -519,15 +527,15 @@ launch_study <- function(
     theme = config$theme %||% "Light",
     custom_css = custom_css
   )
-  
+
   # 1PL: the common slope of the bank is kept, without one it is 1
-  if (config$model == "1PL" && !"a" %in% base::names(item_bank)) {
-    item_bank$a <- base::rep(1, base::nrow(item_bank))
+  if (config$model == "1PL" && !"a" %in% names(item_bank)) {
+    item_bank$a <- rep(1, nrow(item_bank))
   }
-  
+
   # Base layout CSS using the theme's CSS variables
   enhanced_css <- paste0(theme_css, "
-    body { 
+    body {
       font-family: var(--font-family);
       color: var(--text-color);
       background-color: var(--background-color);
@@ -535,23 +543,23 @@ launch_study <- function(
       padding: 20px;
       line-height: 1.6;
     }
-    
+
     /* Container fluid - removed conflicting rules, handled by layout fixes below */
-    
+
     /* Prevent weird scaling */
     * {
       box-sizing: border-box;
     }
-    
+
     html {
       overflow-x: hidden;
       width: 100%;
     }
-    
+
     .card {
       border-radius: var(--border-radius);
     }
-    
+
     .assessment-card {
       border-radius: var(--border-radius);
       padding: 30px;
@@ -560,7 +568,7 @@ launch_study <- function(
       border: 1px solid var(--secondary-color);
       animation: fadeInCard 0.1s ease-in;
     }
-    
+
     @keyframes fadeInCard {
       from {
         opacity: 1;
@@ -569,7 +577,7 @@ launch_study <- function(
         opacity: 1;
       }
     }
-    
+
     .card-header {
       color: var(--text-color);
       margin-bottom: 25px;
@@ -577,23 +585,23 @@ launch_study <- function(
       font-weight: 600;
       text-align: center;
     }
-    
+
     .form-group {
       margin-bottom: 20px;
     }
-    
+
     .input-label {
       display: block;
       margin-bottom: 8px;
       font-weight: 500;
       color: var(--text-color);
     }
-    
+
     .nav-buttons {
       margin-top: 30px;
       text-align: center;
     }
-    
+
     .btn-klee {
       background-color: var(--primary-color);
       color: white;
@@ -606,32 +614,32 @@ launch_study <- function(
       font-weight: 500;
       transition: background-color 0.2s;
     }
-    
+
     .btn-klee:hover {
       background-color: var(--button-hover-color, var(--secondary-color));
     }
-    
+
     /* Use the theme colors for Bootstrap buttons (all themes) */
     .btn-primary {
       background-color: var(--primary-color) !important;
       border-color: var(--primary-color) !important;
     }
-    
+
     .btn-primary:hover {
       background-color: var(--button-hover-color, var(--secondary-color)) !important;
       border-color: var(--button-hover-color, var(--secondary-color)) !important;
     }
-    
+
     .btn-success {
       background-color: var(--success-color, var(--primary-color)) !important;
       border-color: var(--success-color, var(--primary-color)) !important;
     }
-    
+
     .btn-secondary {
       background-color: #6c757d !important;
       border-color: #6c757d !important;
     }
-    
+
     .test-question {
       font-size: 20px;
       font-weight: 500;
@@ -639,11 +647,11 @@ launch_study <- function(
       line-height: 1.5;
       color: var(--text-color);
     }
-    
+
     .radio-group-container {
       margin: 25px 0;
     }
-    
+
     .error-message {
       color: var(--error-color);
       background-color: rgba(var(--error-color), 0.1);
@@ -652,27 +660,27 @@ launch_study <- function(
       border-radius: var(--border-radius);
       margin: 15px 0;
     }
-    
+
     .error-card {
       border-color: var(--error-color);
       background-color: rgba(var(--error-color), 0.05);
     }
-    
+
     .error-header {
       color: var(--error-color);
     }
-    
+
     .session-status-indicator {
       font-family: 'Inter', sans-serif;
       box-shadow: 0 2px 8px rgba(0,0,0,0.3);
       transition: all 0.3s ease;
     }
-    
+
     .session-status-indicator:hover {
       /* Removed transform to prevent positioning issues */
       opacity: 0.95;
     }
-    
+
     .feedback-message {
       color: var(--success-color);
       background-color: rgba(var(--success-color), 0.1);
@@ -681,7 +689,7 @@ launch_study <- function(
       border-radius: var(--border-radius);
       margin: 15px 0;
     }
-    
+
     .welcome-text {
       color: var(--text-color);
       opacity: 0.8;
@@ -689,11 +697,11 @@ launch_study <- function(
       line-height: 1.6;
       font-size: 16px;
     }
-    
+
     .results-section {
       margin: 25px 0;
     }
-    
+
     .dimension-score {
       background: rgba(var(--primary-color), 0.05);
       padding: 20px;
@@ -701,19 +709,19 @@ launch_study <- function(
       margin: 15px 0;
       border-left: 4px solid var(--primary-color);
     }
-    
+
     .dimension-title {
       display: flex;
       justify-content: space-between;
       align-items: center;
       margin-bottom: 10px;
     }
-    
+
     .dimension-value {
       font-weight: bold;
       color: var(--primary-color);
     }
-    
+
     .dimension-bar {
       width: 100%;
       height: 8px;
@@ -721,13 +729,13 @@ launch_study <- function(
       border-radius: 4px;
       overflow: hidden;
     }
-    
+
     .dimension-fill {
       height: 100%;
       background: var(--primary-color);
       transition: width 0.3s ease;
     }
-    
+
     .progress-bar-container {
       width: 100%;
       background: var(--progress-bg-color, #e5e7eb);
@@ -736,34 +744,34 @@ launch_study <- function(
       margin: 25px 0;
       overflow: hidden;
     }
-    
+
     .progress-bar-fill {
       height: 100%;
       background: var(--primary-color, #2c3e50);
       transition: width 0.3s ease;
       border-radius: 6px;
     }
-    
+
     .progress-circle {
       text-align: center;
       margin: 20px 0;
     }
-    
+
     .progress-circle svg {
       display: block;
       margin: 0 auto;
     }
-    
+
     .progress-circle span {
       font-size: 18px;
       font-weight: bold;
       color: var(--primary-color);
     }
-    
+
     .shiny-input-radiogroup {
       margin: 15px 0;
     }
-    
+
     .shiny-input-radiogroup label {
       display: block;
       margin: 10px 0;
@@ -777,44 +785,44 @@ launch_study <- function(
       text-align: left;
       position: relative;  /* For absolute positioning of radio */
     }
-    
+
     /* Shiny's empty label of a group without its own label */
     .shiny-input-radiogroup label.shiny-label-null,
     .shiny-input-checkboxgroup label.shiny-label-null {
       display: none;
     }
-    
+
     /* response_layout = horizontal: options side by side */
     .shiny-input-radiogroup label.radio-inline {
       display: inline-block;
       margin: 5px 10px 5px 0 !important;
     }
-    
+
     /* Fix all labels to have same alignment */
     .shiny-input-radiogroup label {
       margin-left: 0 !important;
     }
-    
+
     .shiny-input-radiogroup label:hover {
       background-color: rgba(var(--primary-color), 0.1);
     }
-    
+
     .shiny-input-radiogroup input[type='radio'] {
       position: relative;
       margin-right: 8px;
       vertical-align: middle;
     }
-    
+
     /* Ensure text doesn't overlap with radio button */
     .shiny-input-radiogroup label span {
       display: inline-block;
       margin-left: 0;
     }
-    
+
     .slider-container {
       margin: 25px 0;
     }
-    
+
     .footer {
       text-align: center;
       margin-top: 30px;
@@ -823,12 +831,12 @@ launch_study <- function(
       color: var(--text-color);
       opacity: 0.7;
     }
-    
+
     .recommendation-list {
       list-style-type: none;
       padding: 0;
     }
-    
+
     .recommendation-list li {
       background: rgba(var(--primary-color), 0.05);
       padding: 10px;
@@ -837,16 +845,16 @@ launch_study <- function(
       border-left: 4px solid var(--primary-color);
     }
   ")
-  
+
   # Interface labels; the default language is German when config$language is unset
   default_language <- config$language %||% "de"
   ui_labels <- get_language_labels(default_language)
-  
+
   ui <- shiny::fluidPage(
     class = "full-width-app",
     if (requireNamespace("shinyjs", quietly = TRUE)) shinyjs::useShinyjs(),
-  
-    
+
+
     # Layout CSS/JS that keeps page content centred while Shiny swaps pages
     # (prevents content from briefly appearing in the top-left corner).
     shiny::tags$head(
@@ -864,7 +872,7 @@ launch_study <- function(
                 value: $(this).val()
               }, {priority: 'event'});
             });
-            
+
             // Track button clicks
             $(document).on('click', 'button, .btn, input[type=\"button\"], input[type=\"submit\"]', function() {
               Shiny.setInputValue('log_button_click', {
@@ -873,7 +881,7 @@ launch_study <- function(
                 timestamp: new Date().toISOString()
               }, {priority: 'event'});
             });
-            
+
             // Track page visibility changes (tab switching)
             document.addEventListener('visibilitychange', function() {
               Shiny.setInputValue('log_visibility_change', {
@@ -881,7 +889,7 @@ launch_study <- function(
                 timestamp: new Date().toISOString()
               }, {priority: 'event'});
             });
-            
+
             // Track mouse movements (throttled)
             var mouseMoveCount = 0;
             $(document).on('mousemove', function() {
@@ -908,15 +916,15 @@ launch_study <- function(
           top: 0 !important;
           transform: none !important;
         }
-        
+
         body, html {
           margin: 0 !important;
           padding: 0 !important;
           overflow-x: hidden !important;
         }
-        
+
         /* Centre the Shiny output containers */
-        .page-wrapper, .assessment-card, #study_ui, 
+        .page-wrapper, .assessment-card, #study_ui,
         .shiny-html-output, .shiny-bound-output, #stable-page-container,
         .container-fluid, #main-study-container, .shiny-output-binding {
           position: relative !important;
@@ -929,7 +937,7 @@ launch_study <- function(
           max-width: 1200px !important;
           display: block !important;
         }
-        
+
         /* Override inline absolute/fixed positioning */
         [style*='position: absolute']:not(.irs *), [style*='position: fixed']:not(.irs *),
         [style*='left:']:not(.irs *), [style*='right:']:not(.irs *), [style*='top:']:not(.irs *),
@@ -941,7 +949,7 @@ launch_study <- function(
           margin: 0 auto !important;
           transform: none !important;
         }
-        
+
         /* Progress circle (with #study_ui, so that these rules win over the
            position reset above) */
         #study_ui .progress-circle-gradient {
@@ -953,7 +961,7 @@ launch_study <- function(
           align-items: center !important;
           justify-content: center !important;
         }
-        
+
         #study_ui .progress-circle-gradient svg {
           position: absolute !important;
           top: 0 !important;
@@ -962,7 +970,7 @@ launch_study <- function(
           height: 120px !important;
           display: block !important;
         }
-        
+
         #study_ui .progress-circle-gradient span {
           position: absolute !important;
           top: 50% !important;
@@ -979,7 +987,7 @@ launch_study <- function(
           width: auto !important;
           height: auto !important;
         }
-        
+
         .session-status-indicator {
           position: relative !important;
           display: block !important;
@@ -987,9 +995,9 @@ launch_study <- function(
           text-align: center !important;
           max-width: 300px !important;
         }
-        
+
       ")),
-      
+
       # Debug shortcuts (empty unless debug_mode = TRUE)
       generate_debug_mode_js(debug_mode),
 
@@ -1004,12 +1012,12 @@ launch_study <- function(
         * {
           box-sizing: border-box;
         }
-        
+
         body, html {
           margin: 0 !important;
           padding: 0 !important;
         }
-        
+
         .page-wrapper,
         #study_ui,
         #study_ui > *,
@@ -1029,7 +1037,7 @@ launch_study <- function(
           width: 100% !important;
           max-width: 1200px !important;
         }
-        
+
         .container-fluid {
           display: block !important;
           width: 100% !important;
@@ -1038,14 +1046,14 @@ launch_study <- function(
           padding: 0 15px !important;
         }
       ")),
-      
+
       shiny::tags$style(shiny::HTML("
         @keyframes fadeInIndicator {
           from { opacity: 0; transform: translateX(20px); }
           to { opacity: 1; transform: translateX(0); }
         }
       ")),
-      
+
       # ion.rangeSlider (shiny::sliderInput) measures its own width when Shiny
       # binds it. inrep binds new page content before it is laid out, so the
       # width is 0 and the handle and value start in the left corner, then jump
@@ -1098,7 +1106,7 @@ launch_study <- function(
           max-width: 1200px !important;
           visibility: visible !important;
         }
-        
+
         #study_ui > *, .shiny-html-output > *, .page-wrapper > * {
           position: relative !important;
           left: 0 !important;
@@ -1109,7 +1117,7 @@ launch_study <- function(
           transform: none !important;
         }
       ")),
-        shiny::tags$style(shiny::HTML("
+      shiny::tags$style(shiny::HTML("
           /* Simple full-width fix */
           .full-width-app > .container-fluid {
             padding: 0 15px !important;
@@ -1117,13 +1125,13 @@ launch_study <- function(
             width: 100% !important;
             max-width: 100% !important;
           }
-          
+
           /* Ensure columns use full width */
           .full-width-app .col-sm-12 {
             width: 100% !important;
             padding: 0 !important;
           }
-          
+
           /* Study UI full width */
           #study_ui {
             width: 100% !important;
@@ -1131,22 +1139,22 @@ launch_study <- function(
             padding: 0 !important;
           }
         ")),
-        shiny::tags$style(type = "text/css", enhanced_css),
-        shiny::tags$style(shiny::HTML("
+      shiny::tags$style(type = "text/css", enhanced_css),
+      shiny::tags$style(shiny::HTML("
         /* Simple centered layout */
         body > .container-fluid {
           padding: 15px !important;
           margin: 0 auto !important;
           max-width: 100% !important;
         }
-        
+
         #main-study-container {
           width: 100%;
           max-width: 1200px;
           margin: 0 auto;
           min-height: 600px;
         }
-        
+
         .page-wrapper {
           width: 100% !important;
           max-width: 1200px !important;
@@ -1158,7 +1166,7 @@ launch_study <- function(
           opacity: 1 !important;
           transform: none !important;
         }
-        
+
         /* Ensure all child elements are also properly positioned */
         .page-wrapper > *,
         .assessment-card {
@@ -1171,7 +1179,7 @@ launch_study <- function(
           transform: none !important;
           opacity: 1 !important;
         }
-        
+
         /* Specifically target Shiny output containers */
         #study_ui,
         .shiny-html-output {
@@ -1183,7 +1191,7 @@ launch_study <- function(
           transform: none !important;
           width: 100% !important;
         }
-        
+
         /* Prevent any content flash in corners - apply to all possible containers */
         .container-fluid,
         .shiny-output-error,
@@ -1195,7 +1203,7 @@ launch_study <- function(
           margin: 0 auto !important;
           transform: none !important;
         }
-        
+
         /* Assessment card - stable and immediate */
         .assessment-card {
           min-height: 400px;
@@ -1210,7 +1218,7 @@ launch_study <- function(
           color: var(--text-color);
           /* Remove animation completely */
         }
-        
+
         /* Demographics, instructions, results pages */
         .demographics-page,
         .instructions-page,
@@ -1219,14 +1227,14 @@ launch_study <- function(
           width: 100% !important;
           margin: 0 auto !important;
         }
-        
+
         /* Container fluid - stable */
         .container-fluid {
           position: relative !important;
           width: 100% !important;
           padding: 0 15px;
         }
-        
+
         /* Force all content to be centered */
         .shiny-html-output {
           width: 100% !important;
@@ -1236,13 +1244,13 @@ launch_study <- function(
           left: 0 !important;
           right: 0 !important;
         }
-        
+
         /* Fix Shiny's default positioning */
         .shiny-html-output > * {
           position: relative !important;
           margin: 0 auto !important;
         }
-        
+
         /* Prevent any absolute positioning */
         #page_content {
           position: relative !important;
@@ -1252,35 +1260,35 @@ launch_study <- function(
           margin: 0 !important;
           padding: 0 !important;
         }
-        
+
         /* Main study container */
         #main-study-container {
           position: relative !important;
           width: 100% !important;
           overflow-x: hidden !important;
         }
-        
+
         #study_ui {
           position: relative !important;
           width: 100% !important;
         }
-        
+
         #page_content {
           position: relative !important;
           width: 100% !important;
         }
-        
+
         /* Buttons - smooth hover only */
         .btn-klee, .nav-buttons button {
           transition: background-color 0.2s ease, box-shadow 0.2s ease !important;
           transform: none !important;
           position: relative !important;
         }
-        
+
         .btn-klee:active, .nav-buttons button:active {
           transform: none !important;
         }
-        
+
         /* Validation highlighting - no animations */
         .shiny-input-container.has-error input,
         .shiny-input-container.has-error select,
@@ -1288,12 +1296,12 @@ launch_study <- function(
           border: 2px solid #dc3545 !important;
           background-color: #fff5f5 !important;
         }
-        
+
         .shiny-input-container.has-error label {
           color: #dc3545 !important;
           font-weight: bold;
         }
-        
+
         .shiny-input-container.has-error::after {
           content: 'This field is required';
           color: #dc3545;
@@ -1301,7 +1309,7 @@ launch_study <- function(
           display: block;
           margin-top: 5px;
         }
-        
+
         /* Validation error messages - no animation */
         .validation-error {
           background-color: #f8d7da;
@@ -1312,7 +1320,7 @@ launch_study <- function(
           margin: 10px 0;
           opacity: 1;
         }
-        
+
         /* Show Shiny's natural busy indicator more prominently */
         .shiny-busy {
           position: fixed;
@@ -1322,36 +1330,36 @@ launch_study <- function(
           margin-top: -50px;
           z-index: 1000;
         }
-        
+
         /* Stable content - no animations */
         body {
           opacity: 1;
         }
-        
+
         /* Stable form inputs */
         input, select, textarea {
           transition: none !important;
         }
-        
+
         /* Ensure stable rendering */
         body {
           overflow-x: hidden;
           overflow-y: auto;
         }
-        
+
         /* Prevent flicker */
         .page-wrapper, .assessment-card {
           backface-visibility: hidden !important;
         }
-        
+
         /* Prevent any zoom or scale */
         html, body {
           zoom: 1 !important;
           -webkit-text-size-adjust: 100% !important;
         }
-        
 
-        
+
+
         /* Override any theme-specific positioning for cards only */
         .card, .assessment-card {
           position: relative !important;
@@ -1361,9 +1369,9 @@ launch_study <- function(
           margin-right: auto !important;
         }
               ")),
-        
-        # Responsive design CSS
-        shiny::tags$style(shiny::HTML("
+
+      # Responsive design CSS
+      shiny::tags$style(shiny::HTML("
           /* Responsive Layout System */
           @media (max-width: 575px) {
             /* Mobile phones */
@@ -1371,65 +1379,65 @@ launch_study <- function(
               padding: 15px !important;
               margin: 10px 0 !important;
             }
-            
+
             .btn-klee, .btn-primary, .btn-secondary {
               width: 100% !important;
               margin: 5px 0 !important;
               padding: 12px 20px !important;
               font-size: 16px !important;
             }
-            
+
             .nav-buttons {
               display: flex !important;
               flex-direction: column !important;
               gap: 10px !important;
             }
-            
+
             h1, .card-header {
               font-size: 1.5rem !important;
             }
-            
+
             h2 {
               font-size: 1.3rem !important;
             }
-            
+
             h3 {
               font-size: 1.1rem !important;
             }
-            
+
             .container-fluid {
               padding: 10px !important;
             }
-            
+
             .shiny-input-container {
               margin-bottom: 15px !important;
             }
-            
+
             /* Stack radio buttons vertically on mobile */
             .shiny-input-radiogroup .radio {
               display: block !important;
               margin: 10px 0 !important;
             }
-            
+
             /* Adjust text size */
             body {
               font-size: 14px !important;
             }
-            
+
             /* Progress indicators */
             .progress {
               height: 30px !important;
             }
-            
+
             .progress-text {
               font-size: 12px !important;
             }
           }
-          
 
-          
 
-          
+
+
+
           /* Responsive form elements */
           input[type='text'],
           input[type='number'],
@@ -1439,38 +1447,38 @@ launch_study <- function(
             width: 100% !important;
             box-sizing: border-box !important;
           }
-          
+
           /* Responsive images and plots */
           img, svg {
             max-width: 100% !important;
             height: auto !important;
           }
-          
+
           /* Responsive tables */
           @media (max-width: 767px) {
             table {
               font-size: 12px !important;
             }
-            
+
             th, td {
               padding: 5px !important;
             }
           }
-          
+
           /* Viewport meta tag support */
           body {
             min-width: 320px !important;
           }
-          
+
           /* Prevent horizontal scroll */
           html, body {
             overflow-x: hidden !important;
           }
-          
+
           #main-study-container {
             overflow-x: hidden !important;
           }
-          
+
           /* Responsive navigation - buttons closer together */
           .nav-buttons {
             display: flex !important;
@@ -1480,18 +1488,18 @@ launch_study <- function(
             margin-top: 30px !important;
             padding: 0 20px !important;
           }
-          
+
           @media (min-width: 768px) {
             .nav-buttons {
               justify-content: center !important;
               gap: 30px !important;
             }
-            
+
             /* For pages with only one button, center it */
             .nav-buttons:has(button:only-child) {
               justify-content: center !important;
             }
-            
+
             /* For pages with two buttons, bring them closer */
             .nav-buttons:has(button:nth-child(2):last-child) {
               max-width: 400px !important;
@@ -1499,13 +1507,13 @@ launch_study <- function(
               margin-right: auto !important;
             }
           }
-          
+
           /* Responsive progress bars */
           .progress {
             width: 100% !important;
             margin: 10px 0 !important;
           }
-          
+
           /* Touch-friendly buttons */
           @media (hover: none) {
             .btn, button {
@@ -1514,8 +1522,8 @@ launch_study <- function(
             }
           }
         ")),
-        
-        shiny::tags$meta(name = "viewport", content = "width=device-width, initial-scale=1, maximum-scale=5"),
+
+      shiny::tags$meta(name = "viewport", content = "width=device-width, initial-scale=1, maximum-scale=5"),
       # Loaded from Google's servers, so participants' browsers contact Google.
       shiny::tags$link(href = "https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap", rel = "stylesheet"),
       # config$custom_css is added in addition to the custom_css argument
@@ -1529,7 +1537,6 @@ launch_study <- function(
           visibility: hidden;
         }
       "))
-
     ),
     if (is.character(config$theme) && tolower(config$theme) == "hildesheim") shiny::div(class = "hildesheim-logo"),
     # Session status indicator for session saving
@@ -1545,14 +1552,14 @@ launch_study <- function(
     },
     shiny::uiOutput("study_ui", style = "position: relative !important; left: 0 !important; right: 0 !important; top: 0 !important; margin: 0 auto !important; transform: none !important; width: 100% !important; max-width: 1200px !important; display: block !important; visibility: visible !important; opacity: 1 !important;")
   )
-  
+
   server <- function(input, output, session) {
     # Own copy per participant: a language change must not reach the others
     config <- config
 
     current_language <- shiny::reactiveVal(default_language)
     reactive_ui_labels <- shiny::reactiveVal(ui_labels)
-    
+
     output$study_ui <- shiny::renderUI({
       shiny::div(
         id = "main-study-container",
@@ -1572,10 +1579,10 @@ launch_study <- function(
               }
             }
           }
-          
+
           // Execute scroll on page load
           document.addEventListener('DOMContentLoaded', forceScrollToTop);
-          
+
           // Not for other outputs: the message about missing answers appears
           // next to the buttons, where the participant is
           $(document).on('shiny:value', function(event) {
@@ -1648,7 +1655,7 @@ launch_study <- function(
         "))
       )
     })
-    
+
     # Per-session initialization, run after the first render
     if (has_later) {
       later::later(function() {
@@ -1672,85 +1679,87 @@ launch_study <- function(
         later::run_now(timeoutSecs = 0, all = TRUE)
       }, delay = 0)
     }
-    
+
     # Single language observer - handles language switching efficiently
     shiny::observeEvent(input$study_language, {
       if (!is.null(input$study_language)) {
         new_lang <- input$study_language
-        
+
         # Only update if actually different to prevent toggle loops
         if (!is.null(rv$language) && rv$language == new_lang) {
           return()
         }
-        
+
         current_language(new_lang)
-        
+
         # Update UI labels
         new_labels <- get_language_labels(new_lang)
         reactive_ui_labels(new_labels)
-        
+
         # Store in session
         session$userData$language <- new_lang
-        
+
         # Store in rv for access by render functions
         rv$language <- new_lang
-        
+
         # Update config language
         config$language <<- new_lang
-        
+
         # Store in session only
         session$userData$study_language_preference <- new_lang
-        
+
         # Log the change
         cat("Language switched to:", new_lang, "\n")
-        
+
         # DO NOT force UI refresh - let JavaScript handle the switching
         # This prevents the page_content rendering loop
       }
     })
-    
+
     # Observe store_language_globally for any study that needs it
     # Guard against rapid repeats and initial firing to avoid render loops
-    shiny::observeEvent(input$store_language_globally, {
-      # ignore NULLs and empty values early
-      if (is.null(input$store_language_globally) || input$store_language_globally == "") return()
+    shiny::observeEvent(input$store_language_globally,
+      {
+        # ignore NULLs and empty values early
+        if (is.null(input$store_language_globally) || input$store_language_globally == "") return()
 
-      # Simple de-duplication: skip if identical to last value within short window
-      last_val <- session$userData$last_store_language %||% NULL
-      last_time <- session$userData$last_store_language_time %||% as.POSIXct(0)
-      now_time <- Sys.time()
-      # If same value and last seen less than 1 second ago, ignore to break event storms
-      if (!is.null(last_val) && identical(last_val, input$store_language_globally) && difftime(now_time, last_time, units = "secs") < 1) {
-        # Silently ignore near-duplicate events
-        return()
-      }
-
-      # Record last seen value/time
-      session$userData$last_store_language <- input$store_language_globally
-      session$userData$last_store_language_time <- now_time
-
-      # Store in session only
-      session$userData$study_language_preference <- input$store_language_globally
-      cat("Stored language globally:", input$store_language_globally, "\n")
-
-      # Update language for FUTURE pages only (not current page to prevent loops)
-      new_lang <- input$store_language_globally
-      if (new_lang %in% c("en", "de")) {
-        # Only update if we're NOT on page 1 to prevent re-rendering loops
-        current_page <- rv$current_page %||% 1
-        if (current_page != 1) {
-          current_language(new_lang)
-          rv$language <- new_lang
-          session$userData$language <- new_lang
-          cat("Language switched to:", new_lang, "\n")
-        } else {
-          # For page 1, just store for future use without triggering re-render
-          session$userData$language <- new_lang
-          cat("Language preference stored for future pages:", new_lang, "\n")
+        # Simple de-duplication: skip if identical to last value within short window
+        last_val <- session$userData$last_store_language %||% NULL
+        last_time <- session$userData$last_store_language_time %||% as.POSIXct(0)
+        now_time <- Sys.time()
+        # If same value and last seen less than 1 second ago, ignore to break event storms
+        if (!is.null(last_val) && identical(last_val, input$store_language_globally) && difftime(now_time, last_time, units = "secs") < 1) {
+          # Silently ignore near-duplicate events
+          return()
         }
-      }
-    }, ignoreInit = TRUE)
-    
+
+        # Record last seen value/time
+        session$userData$last_store_language <- input$store_language_globally
+        session$userData$last_store_language_time <- now_time
+
+        # Store in session only
+        session$userData$study_language_preference <- input$store_language_globally
+        cat("Stored language globally:", input$store_language_globally, "\n")
+
+        # Update language for FUTURE pages only (not current page to prevent loops)
+        new_lang <- input$store_language_globally
+        if (new_lang %in% c("en", "de")) {
+          # Only update if we're NOT on page 1 to prevent re-rendering loops
+          current_page <- rv$current_page %||% 1
+          if (current_page != 1) {
+            current_language(new_lang)
+            rv$language <- new_lang
+            session$userData$language <- new_lang
+            cat("Language switched to:", new_lang, "\n")
+          } else {
+            # For page 1, just store for future use without triggering re-render
+            session$userData$language <- new_lang
+            cat("Language preference stored for future pages:", new_lang, "\n")
+          }
+        }
+      },
+      ignoreInit = TRUE)
+
     # "Download PDF Report" opens the browser's print dialog, from which the
     # participant can save a PDF
     shiny::observeEvent(input$download_pdf_trigger, {
@@ -1761,95 +1770,98 @@ launch_study <- function(
         shiny::showNotification("PDF generation requires shinyjs package", type = "error")
       }
     })
-    
+
     # CSV export of the participant's data, triggered from page JavaScript
     shiny::observeEvent(input$download_csv_trigger, {
       if (isTRUE(getOption("inrep.debug", FALSE))) cat("CSV download triggered\n")
-      
+
       shiny::showNotification("Generating CSV export...", type = "message", duration = 2)
-      
-      tryCatch({
-        csv_data <- data.frame(
-          timestamp = format(Sys.time(), "%Y-%m-%d %H:%M:%S"),
-          session_id = rv$unique_session_id %||% paste0("session_", format(Sys.time(), "%Y%m%d_%H%M%S")),
-          study_name = config$name %||% "study",
-          study_language = rv$language %||% "en"
-        )
-        
-        # Add demographics (with last-chance input fallback)
-        if (!is.null(rv$demo_data)) {
-          # Last-chance: fill any still-empty demo fields from Shiny input
-          if (!is.null(config$demographics)) {
-            for (dem_name in config$demographics) {
-              fallback <- trimws(as.character(input[[paste0("demo_", dem_name)]]))
-              if (!.inrep_has_answer(rv$demo_data[[dem_name]]) && .inrep_has_answer(fallback)) {
-                rv$demo_data[[dem_name]] <- fallback
-                cat("CSV FALLBACK: Recovered demo field", dem_name, "from input\n")
+
+      tryCatch(
+        {
+          csv_data <- data.frame(
+            timestamp = format(Sys.time(), "%Y-%m-%d %H:%M:%S"),
+            session_id = rv$unique_session_id %||% paste0("session_", format(Sys.time(), "%Y%m%d_%H%M%S")),
+            study_name = config$name %||% "study",
+            study_language = rv$language %||% "en"
+          )
+
+          # Add demographics (with last-chance input fallback)
+          if (!is.null(rv$demo_data)) {
+            # Last-chance: fill any still-empty demo fields from Shiny input
+            if (!is.null(config$demographics)) {
+              for (dem_name in config$demographics) {
+                fallback <- trimws(as.character(input[[paste0("demo_", dem_name)]]))
+                if (!.inrep_has_answer(rv$demo_data[[dem_name]]) && .inrep_has_answer(fallback)) {
+                  rv$demo_data[[dem_name]] <- fallback
+                  cat("CSV FALLBACK: Recovered demo field", dem_name, "from input\n")
+                }
               }
             }
+            for (name in names(rv$demo_data)) {
+              value <- rv$demo_data[[name]]
+              # Several ticks (checkbox) go into one cell
+              if (length(value) > 1) value <- paste(value, collapse = ";")
+              if (length(value) == 1) csv_data[[name]] <- value
+            }
           }
-          for (name in names(rv$demo_data)) {
-            value <- rv$demo_data[[name]]
-            # Several ticks (checkbox) go into one cell
-            if (length(value) > 1) value <- paste(value, collapse = ";")
-            if (length(value) == 1) csv_data[[name]] <- value
+
+          # Add responses under the item ids (item_1, item_2, ... without an id
+          # column). The page flow keeps one response per item bank row, the
+          # built-in flow keeps them in the order administered.
+          if (length(rv$responses) > 0) {
+            id_column <- intersect(c("id", "ID", "item_id", "Item"), names(item_bank))
+            item_names <- if (length(id_column) > 0) {
+              as.character(item_bank[[id_column[1]]])
+            } else {
+              paste0("item_", seq_len(nrow(item_bank)))
+            }
+            rows <- if (is.null(config$custom_page_flow)) rv$administered else seq_along(rv$responses)
+            csv_data[item_names[rows]] <- as.list(rv$responses)
           }
-        }
-        
-        # Add responses under the item ids (item_1, item_2, ... without an id
-        # column). The page flow keeps one response per item bank row, the
-        # built-in flow keeps them in the order administered.
-        if (length(rv$responses) > 0) {
-          id_column <- intersect(c("id", "ID", "item_id", "Item"), names(item_bank))
-          item_names <- if (length(id_column) > 0) {
-            as.character(item_bank[[id_column[1]]])
-          } else {
-            paste0("item_", seq_len(nrow(item_bank)))
+
+          # The csv_processor gets the responses in item bank order, like the
+          # results_processor
+          bank_responses <- rv$responses
+          if (is.null(config$custom_page_flow) && length(rv$responses) > 0) {
+            bank_responses <- rep(NA_real_, max(rv$administered))
+            bank_responses[rv$administered] <- rv$responses
           }
-          rows <- if (is.null(config$custom_page_flow)) rv$administered else seq_along(rv$responses)
-          csv_data[item_names[rows]] <- as.list(rv$responses)
-        }
-        
-        # The csv_processor gets the responses in item bank order, like the
-        # results_processor
-        bank_responses <- rv$responses
-        if (is.null(config$custom_page_flow) && length(rv$responses) > 0) {
-          bank_responses <- rep(NA_real_, max(rv$administered))
-          bank_responses[rv$administered] <- rv$responses
-        }
-        
-        # Add ability estimates if available (for adaptive tests)
-        if (!is.null(rv$current_ability)) {
-          csv_data$theta <- rv$current_ability
-        }
-        if (!is.null(rv$current_se)) {
-          csv_data$se <- rv$current_se
-        }
-        
-        # Call study-specific CSV processor if defined
-        # This allows each study to add custom calculated columns
-        if (!is.null(config$csv_processor) && is.function(config$csv_processor)) {
-          tryCatch({
-            csv_data <- config$csv_processor(csv_data, bank_responses, rv$demo_data, item_bank)
-            cat("Applied custom CSV processor\n")
-          }, error = function(e) {
-            cat("Warning: Custom CSV processor failed:", e$message, "\n")
-          })
-        }
-        
-        # Convert to CSV string
-        temp_csv <- tempfile(fileext = ".csv")
-        write.csv(csv_data, temp_csv, row.names = FALSE, na = "")
-        csv_content <- readLines(temp_csv, warn = FALSE)
-        unlink(temp_csv)
-        
-        # Trigger download via JavaScript
-        if (requireNamespace("shinyjs", quietly = TRUE)) {
-          timestamp <- format(Sys.time(), "%Y%m%d_%H%M%S")
-          study_name <- gsub("[^a-zA-Z0-9_]", "_", config$name %||% "study")
-          filename <- paste0(study_name, "_results_", timestamp, ".csv")
-          
-          shinyjs::runjs(sprintf("
+
+          # Add ability estimates if available (for adaptive tests)
+          if (!is.null(rv$current_ability)) {
+            csv_data$theta <- rv$current_ability
+          }
+          if (!is.null(rv$current_se)) {
+            csv_data$se <- rv$current_se
+          }
+
+          # Call study-specific CSV processor if defined
+          # This allows each study to add custom calculated columns
+          if (!is.null(config$csv_processor) && is.function(config$csv_processor)) {
+            tryCatch(
+              {
+                csv_data <- config$csv_processor(csv_data, bank_responses, rv$demo_data, item_bank)
+                cat("Applied custom CSV processor\n")
+              },
+              error = function(e) {
+                cat("Warning: Custom CSV processor failed:", e$message, "\n")
+              })
+          }
+
+          # Convert to CSV string
+          temp_csv <- tempfile(fileext = ".csv")
+          write.csv(csv_data, temp_csv, row.names = FALSE, na = "")
+          csv_content <- readLines(temp_csv, warn = FALSE)
+          unlink(temp_csv)
+
+          # Trigger download via JavaScript
+          if (requireNamespace("shinyjs", quietly = TRUE)) {
+            timestamp <- format(Sys.time(), "%Y%m%d_%H%M%S")
+            study_name <- gsub("[^a-zA-Z0-9_]", "_", config$name %||% "study")
+            filename <- paste0(study_name, "_results_", timestamp, ".csv")
+
+            shinyjs::runjs(sprintf("
             var csv = %s;
             var blob = new Blob([csv], {type: 'text/csv;charset=utf-8;'});
             var url = window.URL.createObjectURL(blob);
@@ -1861,250 +1873,263 @@ launch_study <- function(
             document.body.removeChild(a);
             window.URL.revokeObjectURL(url);
           ", jsonlite::toJSON(paste(csv_content, collapse = "\n")), filename))
-          
-          shiny::showNotification("CSV downloaded successfully!", type = "message", duration = 3)
-        } else {
-          cat("shinyjs not available for CSV download\n")
-          shiny::showNotification("CSV download not available", type = "error")
-        }
-        
-      }, error = function(e) {
-        cat("Error generating CSV:", e$message, "\n")
-        shiny::showNotification(paste("Error generating CSV:", e$message), type = "error", duration = 5)
-      })
-    })
-    
-  generate_study_key <- function() {
-    generate_uuid()
-  }
 
-  rv <- shiny::reactiveValues()
+            shiny::showNotification("CSV downloaded successfully!", type = "message", duration = 3)
+          } else {
+            cat("shinyjs not available for CSV download\n")
+            shiny::showNotification("CSV download not available", type = "error")
+          }
 
-  # WebDAV settings are kept in rv so that the results pages
-  # (render_results_page) can upload, also when the participant chooses not
-  # to see the results.
-  rv$webdav_url <- webdav_url
-  rv$webdav_password <- password
-  rv$webdav_share_token <- webdav_share_token
-  rv$webdav_user <- webdav_user
-
-  tryCatch({
-    register_session_objects(
-      rv = rv,
-      config = config,
-      item_bank = item_bank
-    )
-  }, error = function(e) {})
-  
-  new_participant_id <- function() {
-    paste0("USER_", format(Sys.time(), "%Y%m%d_%H%M%S_%OS3"), "_",
-           paste0(sample(c(letters, LETTERS, 0:9), 12, replace = TRUE), collapse = ""))
-  }
-  unique_session_id <- new_participant_id()
-
-  rv$session_start_time <- Sys.time()
-  rv$unique_session_id <- unique_session_id
-
-  # Maximum session time ----
-  # Checked once a minute; the session is closed after max_session_time
-  # seconds.
-  rv$max_session_duration <- max_session_time %||% 7200
-
-  shiny::observe({
-    shiny::invalidateLater(60000, session)
-
-    session_duration <- as.numeric(difftime(Sys.time(), rv$session_start_time, units = "secs"))
-
-    if (session_duration > rv$max_session_duration) {
-      logger(sprintf("Maximum session time reached (%.0f seconds) - ending session", session_duration), level = "INFO")
-
-      .inrep_end_session(session)
-    }
-  })
-
-  # Skipped pages ----
-  # If the current page is listed in rv$skipped_pages (for example an
-  # adaptive page whose prerequisite items were not answered), move forward
-  # to the next page that is not skipped.
-  shiny::observe({
-    req(rv$current_page)
-    
-    # Check if current page is in skip list
-    if (!is.null(rv$skipped_pages) && length(rv$skipped_pages) > 0) {
-      if (rv$current_page %in% rv$skipped_pages) {
-        # Current page should be skipped - auto-advance
-        logger(sprintf("AUTO-SKIP: Page %d is marked as skipped, auto-advancing", rv$current_page))
-        
-        new_page <- rv$current_page + 1
-        # Keep skipping until we find a non-skipped page
-        while (new_page %in% rv$skipped_pages && new_page <= rv$total_pages) {
-          new_page <- new_page + 1
-        }
-        
-        if (new_page <= rv$total_pages) {
-          shiny::isolate(if (goes_to_results(rv$current_page, new_page)) build_results())
-          rv$current_page <- new_page
-          logger(sprintf("AUTO-SKIP: Jumped to page %d", new_page))
-        }
-      }
-    }
-  })
-  
-  logger(sprintf("New participant session: %s", unique_session_id), level = "INFO")
-
-  # Local session file ----
-  # All sessions of a study share study_data/<study_key>/session.rds (a new
-  # key is generated per session only when no study_key is given). Any
-  # existing file is deleted when a new session starts.
-  effective_study_key <- study_key %||% config$study_key %||% generate_study_key()
-  data_dir <- base::file.path("study_data", effective_study_key)
-  if (!base::dir.exists(data_dir)) base::dir.create(data_dir, recursive = TRUE)
-  session_file <- base::file.path(data_dir, "session.rds")
-  
-  if (base::file.exists(session_file)) {
-    if (isTRUE(file.remove(session_file))) {
-      logger("Removed existing session file", level = "INFO")
-    } else {
-      logger("Failed to remove existing session file", level = "WARNING")
-    }
-  }
-  
-  # Initial participant state
-  rv$demo_data <- base::as.list(stats::setNames(base::rep(NA, base::length(config$demographics)), config$demographics))
-  rv$config <- config  # Store config in rv for access by validation functions
-  rv$language <- config$language %||% "de"  # Initialize language in rv
-  
-  tryCatch({
-    rv$session_dataset <- initialize_session_dataset(config, item_bank, effective_study_key, session = session)
-    logger("Session dataset initialized", level = "INFO")
-  }, error = function(e) {
-    logger(sprintf("Failed to initialize session dataset: %s", e$message), level = "WARNING")
-  })
-  if (config$log_data %||% FALSE) update_page_start_time("page_1", session = session)
-  rv$stage <- if (!is.null(config$custom_page_flow)) {
-    "custom_page_flow"
-  } else if (!is.null(config$custom_study_flow) && config$enable_custom_navigation) {
-    config$custom_study_flow$start_with %||% "demographics"
-  } else if (config$show_introduction) {
-    "instructions"
-  } else {
-    # Skip demographics if not provided
-    if (length(config$demographics) > 0) "demographics" else "assessment"
-  }
-  rv$current_page <- 1
-  rv$total_pages <- if (!is.null(config$custom_page_flow)) length(config$custom_page_flow) else 1
-  rv$item_page <- 1
-  rv$item_responses <- list()
-  rv$current_ability <- config$theta_prior[1]
-  rv$current_se <- config$theta_prior[2]
-  rv$administered <- base::c()
-  rv$responses <- if (!is.null(config$custom_page_flow)) {
-    rep(NA_real_, nrow(item_bank))  # Pre-allocate responses vector
-  } else {
-    base::c()
-  }
-  rv$response_times <- base::c()
-  rv$start_time <- NULL
-  rv$session_start <- base::Sys.time()
-  rv$current_item <- NULL
-  rv$theta_history <- as.numeric(base::c())
-  rv$se_history <- as.numeric(base::c())
-  rv$cat_result <- NULL
-  rv$item_counter <- 0
-  rv$error_message <- NULL
-  rv$feedback_message <- NULL
-  rv$item_info_cache <- base::list()
-  rv$session_active <- TRUE
-  rv$submission_in_progress <- FALSE
-  rv$initialized <- TRUE
-
-  # First item of the built-in assessment, and start of its response timer.
-  # Without the timer the first response could not be stored.
-  start_assessment <- function() {
-    if (config$adaptive) {
-      temp_rv <- list(
-        administered = base::integer(0),
-        responses = base::numeric(0),
-        current_ability = config$theta_prior[1] %||% 0,
-        current_se = config$theta_prior[2] %||% 1
-      )
-      rv$current_item <- if (isTRUE(config$fast_item_selection)) {
-        inrep::fast_select_next_item(temp_rv, item_bank, config)
-      } else {
-        inrep::select_next_item(temp_rv, item_bank, config)
-      }
-    } else {
-      rv$current_item <- if (base::is.null(config$fixed_items)) 1 else config$fixed_items[1]
-    }
-    rv$start_time <- base::Sys.time()
-    logger(sprintf("Starting with item %s (adaptive: %s)", rv$current_item, config$adaptive))
-  }
-  # Without introduction and demographics the first item is shown right away
-  shiny::isolate(if (rv$stage == "assessment") start_assessment())
-
-  # Storage for all session persistence paths. Local saving requires
-  # session_save (argument and config); the WebDAV upload at the end of the
-  # built-in assessment only requires webdav_url.
-  run_storage_pipeline <- function(trigger = "event", force = FALSE, include_cloud = FALSE) {
-    save_local <- isTRUE(session_save) && isTRUE(config$session_save)
-    save_cloud <- isTRUE(include_cloud) && !base::is.null(webdav_url)
-    if (!save_local && !save_cloud) {
-      return(invisible(FALSE))
-    }
-
-    preserved <- FALSE
-
-    if (save_local) {
-      preserved <- isTRUE(tryCatch({
-        preserve_session_data(force = force)
-      }, error = function(e) {
-        logger(sprintf("Storage pipeline preserve failed [%s]: %s", trigger, e$message), level = "ERROR")
-        FALSE
-      }))
-
-      tryCatch({
-        # isolate(): also called at session end, outside a reactive context
-        state <- shiny::isolate(shiny::reactiveValuesToList(rv))
-        secrets <- c("webdav_password", "webdav_share_token")
-        state[secrets] <- NULL
-        state$config[secrets] <- NULL
-        base::saveRDS(state, session_file)
-      }, error = function(e) {
-        logger(sprintf("Storage pipeline local save failed [%s]: %s", trigger, e$message), level = "WARNING")
-      })
-    }
-
-    if (save_cloud) {
-      tryCatch({
-        save_session_to_cloud(rv, config, webdav_url, password, session = session,
-                              share_token = webdav_share_token, user = webdav_user)
-      }, error = function(e) {
-        logger(sprintf("Storage pipeline cloud save failed [%s]: %s", trigger, e$message), level = "WARNING")
-      })
-    }
-
-    invisible(preserved)
-  }
-  
-  # Participant data file (save_data), written when the results are reached:
-  # rv$cat_result is set by both the page flow and the built-in flow. Going
-  # back, changing an answer and submitting again replaces the same file.
-  if (!isFALSE(save_data) && !is.null(save_data)) {
-    participant_dir <- if (is.character(save_data)) save_data else .inrep_participant_dir(effective_study_key)
-    shiny::observeEvent(rv$cat_result, {
-      file <- tryCatch(
-        .inrep_write_participant_file(rv, item_bank, config, participant_dir,
-                                      study_key = effective_study_key,
-                                      items_shown = session$userData$items_shown),
+        },
         error = function(e) {
-          logger(sprintf("Participant data file could not be written: %s", e$message), level = "ERROR")
-          NULL
+          cat("Error generating CSV:", e$message, "\n")
+          shiny::showNotification(paste("Error generating CSV:", e$message), type = "error", duration = 5)
         })
-      if (!is.null(file)) logger(sprintf("Participant data written to %s", file), level = "INFO")
-    }, ignoreNULL = TRUE)
-  }
+    })
 
-  logger("Participant state initialized", level = "DEBUG")
+    generate_study_key <- function() {
+      generate_uuid()
+    }
+
+    rv <- shiny::reactiveValues()
+
+    # WebDAV settings are kept in rv so that the results pages
+    # (render_results_page) can upload, also when the participant chooses not
+    # to see the results.
+    rv$webdav_url <- webdav_url
+    rv$webdav_password <- password
+    rv$webdav_share_token <- webdav_share_token
+    rv$webdav_user <- webdav_user
+
+    tryCatch(
+      {
+        register_session_objects(
+          rv = rv,
+          config = config,
+          item_bank = item_bank
+        )
+      },
+      error = function(e) {})
+
+    new_participant_id <- function() {
+      paste0("USER_", format(Sys.time(), "%Y%m%d_%H%M%S_%OS3"), "_",
+        paste0(sample(c(letters, LETTERS, 0:9), 12, replace = TRUE), collapse = ""))
+    }
+    unique_session_id <- new_participant_id()
+
+    rv$session_start_time <- Sys.time()
+    rv$unique_session_id <- unique_session_id
+
+    # Maximum session time ----
+    # Checked once a minute; the session is closed after max_session_time
+    # seconds.
+    rv$max_session_duration <- max_session_time %||% 7200
+
+    shiny::observe({
+      shiny::invalidateLater(60000, session)
+
+      session_duration <- as.numeric(difftime(Sys.time(), rv$session_start_time, units = "secs"))
+
+      if (session_duration > rv$max_session_duration) {
+        logger(sprintf("Maximum session time reached (%.0f seconds) - ending session", session_duration), level = "INFO")
+
+        .inrep_end_session(session)
+      }
+    })
+
+    # Skipped pages ----
+    # If the current page is listed in rv$skipped_pages (for example an
+    # adaptive page whose prerequisite items were not answered), move forward
+    # to the next page that is not skipped.
+    shiny::observe({
+      req(rv$current_page)
+
+      # Check if current page is in skip list
+      if (!is.null(rv$skipped_pages) && length(rv$skipped_pages) > 0) {
+        if (rv$current_page %in% rv$skipped_pages) {
+          # Current page should be skipped - auto-advance
+          logger(sprintf("AUTO-SKIP: Page %d is marked as skipped, auto-advancing", rv$current_page))
+
+          new_page <- rv$current_page + 1
+          # Keep skipping until we find a non-skipped page
+          while (new_page %in% rv$skipped_pages && new_page <= rv$total_pages) {
+            new_page <- new_page + 1
+          }
+
+          if (new_page <= rv$total_pages) {
+            shiny::isolate(if (goes_to_results(rv$current_page, new_page)) build_results())
+            rv$current_page <- new_page
+            logger(sprintf("AUTO-SKIP: Jumped to page %d", new_page))
+          }
+        }
+      }
+    })
+
+    logger(sprintf("New participant session: %s", unique_session_id), level = "INFO")
+
+    # Local session file ----
+    # All sessions of a study share study_data/<study_key>/session.rds (a new
+    # key is generated per session only when no study_key is given). Any
+    # existing file is deleted when a new session starts.
+    effective_study_key <- study_key %||% config$study_key %||% generate_study_key()
+    data_dir <- file.path("study_data", effective_study_key)
+    if (!dir.exists(data_dir)) dir.create(data_dir, recursive = TRUE)
+    session_file <- file.path(data_dir, "session.rds")
+
+    if (file.exists(session_file)) {
+      if (isTRUE(file.remove(session_file))) {
+        logger("Removed existing session file", level = "INFO")
+      } else {
+        logger("Failed to remove existing session file", level = "WARNING")
+      }
+    }
+
+    # Initial participant state
+    rv$demo_data <- as.list(stats::setNames(rep(NA, length(config$demographics)), config$demographics))
+    rv$config <- config  # Store config in rv for access by validation functions
+    rv$language <- config$language %||% "de"  # Initialize language in rv
+
+    tryCatch(
+      {
+        rv$session_dataset <- initialize_session_dataset(config, item_bank, effective_study_key, session = session)
+        logger("Session dataset initialized", level = "INFO")
+      },
+      error = function(e) {
+        logger(sprintf("Failed to initialize session dataset: %s", e$message), level = "WARNING")
+      })
+    if (config$log_data %||% FALSE) update_page_start_time("page_1", session = session)
+    rv$stage <- if (!is.null(config$custom_page_flow)) {
+      "custom_page_flow"
+    } else if (!is.null(config$custom_study_flow) && config$enable_custom_navigation) {
+      config$custom_study_flow$start_with %||% "demographics"
+    } else if (config$show_introduction) {
+      "instructions"
+    } else {
+      # Skip demographics if not provided
+      if (length(config$demographics) > 0) "demographics" else "assessment"
+    }
+    rv$current_page <- 1
+    rv$total_pages <- if (!is.null(config$custom_page_flow)) length(config$custom_page_flow) else 1
+    rv$item_page <- 1
+    rv$item_responses <- list()
+    rv$current_ability <- config$theta_prior[1]
+    rv$current_se <- config$theta_prior[2]
+    rv$administered <- c()
+    rv$responses <- if (!is.null(config$custom_page_flow)) {
+      rep(NA_real_, nrow(item_bank))  # Pre-allocate responses vector
+    } else {
+      c()
+    }
+    rv$response_times <- c()
+    rv$start_time <- NULL
+    rv$session_start <- Sys.time()
+    rv$current_item <- NULL
+    rv$theta_history <- as.numeric(c())
+    rv$se_history <- as.numeric(c())
+    rv$cat_result <- NULL
+    rv$item_counter <- 0
+    rv$error_message <- NULL
+    rv$feedback_message <- NULL
+    rv$item_info_cache <- list()
+    rv$session_active <- TRUE
+    rv$submission_in_progress <- FALSE
+    rv$initialized <- TRUE
+
+    # First item of the built-in assessment, and start of its response timer.
+    # Without the timer the first response could not be stored.
+    start_assessment <- function() {
+      if (config$adaptive) {
+        temp_rv <- list(
+          administered = integer(0),
+          responses = numeric(0),
+          current_ability = config$theta_prior[1] %||% 0,
+          current_se = config$theta_prior[2] %||% 1
+        )
+        rv$current_item <- if (isTRUE(config$fast_item_selection)) {
+          inrep::fast_select_next_item(temp_rv, item_bank, config)
+        } else {
+          inrep::select_next_item(temp_rv, item_bank, config)
+        }
+      } else {
+        rv$current_item <- if (is.null(config$fixed_items)) 1 else config$fixed_items[1]
+      }
+      rv$start_time <- Sys.time()
+      logger(sprintf("Starting with item %s (adaptive: %s)", rv$current_item, config$adaptive))
+    }
+    # Without introduction and demographics the first item is shown right away
+    shiny::isolate(if (rv$stage == "assessment") start_assessment())
+
+    # Storage for all session persistence paths. Local saving requires
+    # session_save (argument and config); the WebDAV upload at the end of the
+    # built-in assessment only requires webdav_url.
+    run_storage_pipeline <- function(trigger = "event", force = FALSE, include_cloud = FALSE) {
+      save_local <- isTRUE(session_save) && isTRUE(config$session_save)
+      save_cloud <- isTRUE(include_cloud) && !is.null(webdav_url)
+      if (!save_local && !save_cloud) {
+        return(invisible(FALSE))
+      }
+
+      preserved <- FALSE
+
+      if (save_local) {
+        preserved <- isTRUE(tryCatch(
+          {
+            preserve_session_data(force = force)
+          },
+          error = function(e) {
+            logger(sprintf("Storage pipeline preserve failed [%s]: %s", trigger, e$message), level = "ERROR")
+            FALSE
+          }))
+
+        tryCatch(
+          {
+            # isolate(): also called at session end, outside a reactive context
+            state <- shiny::isolate(shiny::reactiveValuesToList(rv))
+            secrets <- c("webdav_password", "webdav_share_token")
+            state[secrets] <- NULL
+            state$config[secrets] <- NULL
+            saveRDS(state, session_file)
+          },
+          error = function(e) {
+            logger(sprintf("Storage pipeline local save failed [%s]: %s", trigger, e$message), level = "WARNING")
+          })
+      }
+
+      if (save_cloud) {
+        tryCatch(
+          {
+            save_session_to_cloud(rv, config, webdav_url, password, session = session,
+              share_token = webdav_share_token, user = webdav_user)
+          },
+          error = function(e) {
+            logger(sprintf("Storage pipeline cloud save failed [%s]: %s", trigger, e$message), level = "WARNING")
+          })
+      }
+
+      invisible(preserved)
+    }
+
+    # Participant data file (save_data), written when the results are reached:
+    # rv$cat_result is set by both the page flow and the built-in flow. Going
+    # back, changing an answer and submitting again replaces the same file.
+    if (!isFALSE(save_data) && !is.null(save_data)) {
+      participant_dir <- if (is.character(save_data)) save_data else .inrep_participant_dir(effective_study_key)
+      shiny::observeEvent(rv$cat_result,
+        {
+          file <- tryCatch(
+            .inrep_write_participant_file(rv, item_bank, config, participant_dir,
+              study_key = effective_study_key,
+              items_shown = session$userData$items_shown),
+            error = function(e) {
+              logger(sprintf("Participant data file could not be written: %s", e$message), level = "ERROR")
+              NULL
+            })
+          if (!is.null(file)) logger(sprintf("Participant data written to %s", file), level = "INFO")
+        },
+        ignoreNULL = TRUE)
+    }
+
+    logger("Participant state initialized", level = "DEBUG")
 
     if (session_save) {
       # Save whenever rv changes, i.e. on page changes and responses (a
@@ -2123,13 +2148,13 @@ launch_study <- function(
       shiny::div(
         class = "session-status-indicator",
         style = sprintf("position: fixed; top: 10px; right: 10px; z-index: 1000; background: %s; color: white; padding: 8px 12px; border-radius: 6px; font-size: 12px; opacity: 0; animation: fadeInIndicator 0.5s ease-out 0.5s forwards;",
-                        if (expired) "rgba(255,0,0,0.8)" else "rgba(0,0,0,0.8)"),
+          if (expired) "rgba(255,0,0,0.8)" else "rgba(0,0,0,0.8)"),
         shiny::div(if (expired) "Session Expired" else "Session Active", style = "font-weight: bold;"),
         shiny::div(if (expired) "Please refresh or restart" else
           sprintf("Time remaining: %s min", round(status$remaining_time / 60, 1)))
       )
     })
-    
+
     # Save local data when the participant's session ends (session_save only)
     session$onSessionEnded(function() {
       if (session_save) {
@@ -2146,7 +2171,7 @@ launch_study <- function(
         try(shiny::stopApp(), silent = TRUE)
       }
     })
-    
+
     # Record activity after each flush to the browser
     session$onFlush(function() {
       if (session_save) {
@@ -2163,371 +2188,375 @@ launch_study <- function(
         item$Question <- item$Question_EN
         return(item)
       }
-      
-      if (base::is.null(config$item_translations) || base::is.null(config$item_translations[[lang]])) {
+
+      if (is.null(config$item_translations) || is.null(config$item_translations[[lang]])) {
         # Ensure minimal fields exist
-        if (!"Question" %in% base::names(item_bank) && "content" %in% base::names(item_bank)) item_bank$Question <- item_bank$content
+        if (!"Question" %in% names(item_bank) && "content" %in% names(item_bank)) item_bank$Question <- item_bank$content
         return(item_bank[item_idx, ])
       }
       translations <- config$item_translations[[lang]][item_idx, ]
       item <- item_bank[item_idx, ]
       item$Question <- translations$Question %||% item$Question
       if (config$model != "GRM") {
-        for (i in 1:4) item[[base::paste0("Option", i)]] <- translations[[base::paste0("Option", i)]] %||% item[[base::paste0("Option", i)]]
+        for (i in 1:4) item[[paste0("Option", i)]] <- translations[[paste0("Option", i)]] %||% item[[paste0("Option", i)]]
         item$Answer <- translations$Answer %||% item$Answer
       }
       item
     }
-    
+
     check_stopping_criteria <- function() {
       if (!config$adaptive) {
-        group_items <- if (!base::is.null(config$fixed_items)) config$fixed_items else base::unlist(config$item_groups)
-        if (base::is.null(group_items)) group_items <- base::seq_len(base::nrow(item_bank))
-        return(base::length(rv$administered) >= config$max_items || base::length(rv$administered) >= base::length(group_items))
+        group_items <- if (!is.null(config$fixed_items)) config$fixed_items else unlist(config$item_groups)
+        if (is.null(group_items)) group_items <- seq_len(nrow(item_bank))
+        return(length(rv$administered) >= config$max_items || length(rv$administered) >= length(group_items))
       }
-      if (!base::is.null(config$stopping_rule)) {
-        base::tryCatch({
-          return(config$stopping_rule(rv$current_ability, rv$current_se, base::length(rv$administered), rv))
-        }, error = function(e) {
-          logger(base::sprintf("Custom stopping rule failed: %s. Using default rules.", e$message))
-        })
+      if (!is.null(config$stopping_rule)) {
+        tryCatch(
+          {
+            return(config$stopping_rule(rv$current_ability, rv$current_se, length(rv$administered), rv))
+          },
+          error = function(e) {
+            logger(sprintf("Custom stopping rule failed: %s. Using default rules.", e$message))
+          })
       }
-      base::length(rv$administered) >= config$min_items &&
-        (base::length(rv$administered) >= config$max_items || rv$current_se <= config$min_SEM)
+      length(rv$administered) >= config$min_items &&
+        (length(rv$administered) >= config$max_items || rv$current_se <= config$min_SEM)
     }
-    
-      # Content of the current stage or page
-      output$page_content <- shiny::renderUI({
-        current_page <- rv$current_page
-        stage <- rv$stage
-        
-        logger(sprintf("page_content rendering: stage=%s, page=%s, session_active=%s, initialized=%s", 
-               stage %||% "NULL", current_page %||% "NULL", rv$session_active %||% "NULL", rv$initialized %||% "NULL"), level = "DEBUG")
 
-        if (!isTRUE(rv$session_active)) {
-          logger("Session not active - showing timeout message", level = "DEBUG")
-          return(
-            shiny::div(class = "assessment-card",
-                       shiny::h3(ui_labels$timeout_message, class = "card-header"),
-                       shiny::div(class = "nav-buttons",
-                                  shiny::actionButton("restart_test", ui_labels$restart_button, class = "btn-klee",
-                                                     onclick = "this.disabled = true; setTimeout(() => this.disabled = false, 1500);")
-                       )
+    # Content of the current stage or page
+    output$page_content <- shiny::renderUI({
+      current_page <- rv$current_page
+      stage <- rv$stage
+
+      logger(sprintf("page_content rendering: stage=%s, page=%s, session_active=%s, initialized=%s",
+        stage %||% "NULL", current_page %||% "NULL", rv$session_active %||% "NULL", rv$initialized %||% "NULL"), level = "DEBUG")
+
+      if (!isTRUE(rv$session_active)) {
+        logger("Session not active - showing timeout message", level = "DEBUG")
+        return(
+          shiny::div(class = "assessment-card",
+            shiny::h3(ui_labels$timeout_message, class = "card-header"),
+            shiny::div(class = "nav-buttons",
+              shiny::actionButton("restart_test", ui_labels$restart_button, class = "btn-klee",
+                onclick = "this.disabled = true; setTimeout(() => this.disabled = false, 1500);")
             )
           )
-        }
-        
-          # The container id stays the same across pages; the positioning
-          # scripts in the page head rely on it.
-          shiny::div(
-            id = "stable-page-container",
-            class = "page-wrapper",
-            style = "width: 100% !important; max-width: 1200px !important; margin: 0 auto !important; position: relative !important; left: 0 !important; right: 0 !important; top: 0 !important; transform: none !important; display: block !important;",
-          base::switch(stage,
-                   "custom_page_flow" = {
-                     # Process and render custom page flow
-                     shiny::tagList(
-                       process_page_flow(config, rv, input, output, session, item_bank, ui_labels, logger, auto_close_time, auto_close_time_unit, disable_auto_close),
-                       # Page number read by the click guard (see study_ui)
-                       shiny::tags$span(id = "inrep-nav-page", `data-page` = rv$current_page, style = "display: none;")
-                     )
-                   },
-                   "demographics" = {
-                                         demo_inputs <- base::lapply(base::seq_along(config$demographics), function(i) {
-                      dem <- config$demographics[i]
-                      input_type <- config$input_types[[dem]]
-                      input_id <- base::paste0("demo_", i)
-                      
-                      # Get demographic configuration if available
-                      demo_config <- NULL
-                      if (!base::is.null(config$demographic_configs) && 
-                          !base::is.null(config$demographic_configs[[dem]])) {
-                        demo_config <- config$demographic_configs[[dem]]
-                      }
-                      
-                      # A demographic entry with html_content is shown as raw HTML
-                      if (!base::is.null(demo_config) && !base::is.null(demo_config$html_content)) {
-                        if (isTRUE(getOption("inrep.debug", FALSE))) cat("DEBUG: Found HTML content in demographics stage for", dem, "\n")
-                        if (isTRUE(getOption("inrep.debug", FALSE))) cat("DEBUG: HTML content length:", nchar(demo_config$html_content), "\n")
+        )
+      }
 
-                        return(shiny::div(
-                          class = "demographic-field custom-html-content",
-                          shiny::HTML(demo_config$html_content)
-                        ))
-                      }
-                      
-                      # Label text: question_en (English), question, label, or the field name
-                      current_lang <- rv$language %||% config$language %||% "de"
-                      label_text <- if (current_lang == "en" && !base::is.null(demo_config$question_en)) {
-                        demo_config$question_en
-                      } else if (!base::is.null(demo_config$question)) {
-                        demo_config$question
-                      } else if (!base::is.null(demo_config$label)) {
-                        demo_config$label
-                      } else {
-                        dem
-                      }
-                      
-                      # Create appropriate input based on type
-                      input_element <- base::switch(input_type,
-                        "numeric" = shiny::numericInput(
-                          inputId = input_id,
-                          label = NULL,
-                          value = rv$demo_data[i] %||% NA,
-                          min = if (!base::is.null(demo_config$min)) demo_config$min else 1,
-                          max = if (!base::is.null(demo_config$max)) demo_config$max else 150,
-                          width = "100%"
-                        ),
-                        "select" = shiny::selectInput(
-                          inputId = input_id,
-                          label = NULL,
-                          choices = if (!base::is.null(demo_config$options)) {
-                            setNames(c("", demo_config$options), c(ui_labels$please_select, names(demo_config$options) %||% demo_config$options))
-                          } else {
-                            setNames(c("", ui_labels$gender_male, ui_labels$gender_female, ui_labels$gender_other, ui_labels$gender_prefer_not), c(ui_labels$select_option, ui_labels$gender_male, ui_labels$gender_female, ui_labels$gender_other, ui_labels$gender_prefer_not))
-                          },
-                          selected = rv$demo_data[i] %||% "",
-                          width = "100%"
-                        ),
-                        "radio" = shiny::radioButtons(
-                          inputId = input_id,
-                          label = NULL,
-                          choices = if (!base::is.null(demo_config$options)) {
-                            demo_config$options
-                          } else {
-                            base::c("Yes" = "yes", "No" = "no")
-                          },
-                          selected = rv$demo_data[i] %||% base::character(0),
-                          width = "100%"
-                        ),
-                        "checkbox" = shiny::checkboxGroupInput(
-                          inputId = input_id,
-                          label = NULL,
-                          choices = if (!base::is.null(demo_config$options)) {
-                            demo_config$options
-                          } else {
-                            base::c("Option 1" = "opt1", "Option 2" = "opt2")
-                          },
-                          selected = base::unlist(base::strsplit(as.character(rv$demo_data[[i]]), ";", fixed = TRUE)),
-                          width = "100%"
-                        ),
-                                                "slider" = {
-                          min_val <- if (!base::is.null(demo_config$min)) demo_config$min else 0
-                          max_val <- if (!base::is.null(demo_config$max)) demo_config$max else 100
-                          step_val <- if (!base::is.null(demo_config$step)) demo_config$step else 1
-                          current_val <- rv$demo_data[[dem]]
-                          if (base::is.null(current_val) || base::is.na(current_val)) {
-                            current_val <- if (!base::is.null(demo_config$default)) demo_config$default else base::round((min_val + max_val) / 2)
-                          }
-                          current_val <- base::as.numeric(current_val)
-                          if (base::is.na(current_val)) {
-                            current_val <- if (!base::is.null(demo_config$default)) demo_config$default else base::round((min_val + max_val) / 2)
-                          }
-                          current_val <- base::max(base::min(current_val, max_val), min_val)
-                          
-                          shiny::sliderInput(
-                            inputId = input_id,
-                            label = NULL,
-                            min = min_val,
-                            max = max_val,
-                            value = current_val,
-                            step = step_val,
-                            width = "100%"
-                          )
-                        },
-                        # Default to text input
-                        shiny::textInput(
-                          inputId = input_id,
-                          label = NULL,
-                          value = rv$demo_data[i] %||% "",
-                          placeholder = if (!base::is.null(demo_config$placeholder)) demo_config$placeholder else "",
-                          width = "100%"
-                        )
-                      )
-                      
-                      # Return the complete form group
-                      shiny::div(
-                        class = "form-group",
-                        # Check if label_text contains HTML tags, if so render as HTML
-                        if (grepl("<[^>]+>", label_text)) {
-                          shiny::div(class = "input-label", shiny::HTML(label_text))
-                        } else {
-                          shiny::tags$label(label_text, class = "input-label")
-                        },
-                        input_element,
-                        if (!base::is.null(demo_config$help_text)) {
-                          shiny::tags$small(class = "form-text text-muted", demo_config$help_text)
-                        }
-                      )
-                    })
-                     
-                     shiny::tagList(
-                       shiny::div(class = "assessment-card",
-                                  shiny::h3(ui_labels$demo_title, class = "card-header"),
-                                  shiny::p(ui_labels$welcome_text, class = "welcome-text"),
-                                  demo_inputs,
-                                  if (!base::is.null(rv$error_message)) shiny::div(class = "error-message", rv$error_message),
-                                  shiny::div(class = "nav-buttons",
-                                             shiny::actionButton("start_test", ui_labels$start_button, class = "btn-klee",
-                                                                onclick = "this.disabled = true; setTimeout(() => this.disabled = false, 1500);")
-                                  )
-                       )
-                     )
-                   },
-                   "instructions" = {
-                     # Use custom instructions if provided, otherwise use default labels.
-                     # Instructions given as plain text are shown as the purpose.
-                     if (base::is.character(config$instructions)) {
-                       config$instructions <- if (base::is.null(base::names(config$instructions))) {
-                         base::list(purpose = base::paste(config$instructions, collapse = "<br>"))
-                       } else {
-                         base::as.list(config$instructions)
-                       }
-                     }
-                     instructions_content <- if (!base::is.null(config$instructions)) {
-                       shiny::tagList(
-                         if (!base::is.null(config$instructions$welcome)) {
-                           shiny::h3(config$instructions$welcome, class = "card-header")
-                         } else {
-                           shiny::h3(ui_labels$instructions_title, class = "card-header")
-                         },
-                         if (!base::is.null(config$instructions$purpose)) {
-                           shiny::HTML(paste0("<div class='welcome-text'>", config$instructions$purpose, "</div>"))
-                         } else {
-                           shiny::p(ui_labels$instructions_text, class = "welcome-text")
-                         },
-                         if (!base::is.null(config$instructions$duration)) {
-                           shiny::p(config$instructions$duration, class = "welcome-text")
-                         },
-                         if (!base::is.null(config$instructions$structure)) {
-                           shiny::HTML(paste0("<div class='welcome-text'>", config$instructions$structure, "</div>"))
-                         }
-                       )
-                     } else {
-                       shiny::tagList(
-                         shiny::h3(ui_labels$instructions_title, class = "card-header"),
-                         shiny::p(ui_labels$instructions_text, class = "welcome-text"),
-                         # Only true for an adaptive study
-                         if (isTRUE(config$adaptive)) shiny::p("The assessment will adapt based on your responses.", class = "welcome-text")
-                       )
-                     }
-                     
-                    shiny::div(class = "assessment-card",
-                               instructions_content,
-                               shiny::div(class = "nav-buttons",
-                                          shiny::actionButton("begin_test", ui_labels$begin_button, class = "btn-klee",
-                                                             onclick = "this.disabled = true; setTimeout(() => this.disabled = false, 1500);")
-                               )
-                    )
-                   },
-                   "assessment" = {
-                     # Debug: Log item display state
-                     logger(sprintf("Rendering assessment UI - stage: %s, current_item: %s", rv$stage, rv$current_item))
-                     
-                     if (base::is.null(rv$current_item)) {
-                       logger("current_item is NULL in assessment stage; showing placeholder", level = "ERROR")
-                                                return(shiny::div(class = "assessment-card",
-                                           shiny::h3(ui_labels$preparing, class = "card-header"),
-                                         shiny::p(ui_labels$loading_question)))
-                     }
-                     
-                     logger(sprintf("Getting content for item %d", rv$current_item))
-                     item <- get_item_content(rv$current_item)
-                     logger(sprintf("Item content retrieved - Question: %s", substr(item$Question, 1, 50)))
-                     
-                     # Determine effective layout: per-item column overrides global config
-                     item_layout <- tryCatch({
-                       rl <- item$response_layout
-                       if (!is.null(rl) && length(rl) > 0 && !is.na(rl) && base::nzchar(as.character(rl))) as.character(rl)
-                       else config$response_layout %||% "vertical"
-                     }, error = function(e) config$response_layout %||% "vertical")
-                     is_inline <- item_layout %in% c("horizontal", "horizontal_all", "horizontal_endpoints")
-                     is_endpoint_only <- item_layout == "horizontal_endpoints"
-                     
-                     response_ui <- if (config$model == "GRM") {
-                       choices <- base::as.numeric(base::unlist(base::strsplit(item$ResponseCategories, ",")))
-                       
-                       # Ensure we have valid choices
-                       if (length(choices) == 0 || all(is.na(choices))) {
-                         choices <- 1:5
-                       }
-                       
-                       labels <- get_response_labels(
-                         scale_type = "likert",
-                         choices = choices,
-                         language = current_language()
-                       )
-                       base::switch(config$response_ui_type,
-                                    "slider" = shiny::div(class = "slider-container",
-                                                          shiny::sliderInput(
-                                                            inputId = "item_response",
-                                                            label = NULL,
-                                                            min = base::min(choices),
-                                                            max = base::max(choices),
-                                                            value = base::min(choices),
-                                                            step = 1,
-                                                            ticks = TRUE,
-                                                            width = "100%"
-                                                          )),
-                                    "dropdown" = shiny::selectInput(
-                                      inputId = "item_response",
-                                      label = NULL,
-                                      choices = stats::setNames(choices, labels),
-                                      selected = NULL,
-                                      width = "100%"
-                                    ),
-                                    if (available_packages$shinyWidgets) {
-                                      shinyWidgets::radioGroupButtons(
-                                        inputId = "item_response",
-                                        label = NULL,
-                                        choices = stats::setNames(choices, labels),
-                                        selected = base::character(0),
-                                        direction = if (is_inline) "horizontal" else "vertical",
-                                        status = "default",
-                                        individual = TRUE,
-                                        width = "100%"
-                                      )
-                                    } else {
-                                      radio_ui <- shiny::radioButtons(
-                                        inputId = "item_response",
-                                        label = NULL,
-                                        choices = stats::setNames(choices, labels),
-                                        selected = base::character(0),
-                                        inline = is_inline,
-                                        width = "100%"
-                                      )
-                                      if (is_endpoint_only) shiny::div(class = "rl-endpoint-only", radio_ui) else radio_ui
-                                    }
-                       )
-                                          } else {
-                        choices <- base::c(item$Option1, item$Option2, item$Option3, item$Option4)
-                         # If options are missing for dichotomous model, synthesize simple options
-                         if (length(choices) == 0 || all(is.na(choices) | choices == "")) {
-                           choices <- c("1", "2")
-                           item$Answer <- item$Answer %||% "1"
-                         } else {
-                           choices <- choices[!is.na(choices) & choices != ""]
-                         }
-                        
-                        shiny::radioButtons(
-                          inputId = "item_response",
-                          label = NULL,
-                          choices = choices,
-                          selected = base::character(0),
-                          inline = is_inline,
-                          width = "100%"
-                        )
-                      }
-                     progress_pct <- base::round((base::length(rv$administered) / (config$max_items %||% max(1, nrow(item_bank)))) * 100)
-                     # Theme primary color for the progress indicator
-                     progress_theme_primary <- .inrep_theme_primary(config$theme, theme_config)
-                     progress_ui <- base::switch(config$progress_style %||% "circle",
-                       "none" = NULL,
-                       "circle" = {
-                         theme_primary <- progress_theme_primary
-                         shiny::div(
-                           class = "progress-circle progress-circle-gradient",
-                           shiny::tags$style(base::sprintf("
+      # The container id stays the same across pages; the positioning
+      # scripts in the page head rely on it.
+      shiny::div(
+        id = "stable-page-container",
+        class = "page-wrapper",
+        style = "width: 100% !important; max-width: 1200px !important; margin: 0 auto !important; position: relative !important; left: 0 !important; right: 0 !important; top: 0 !important; transform: none !important; display: block !important;",
+        switch(stage,
+          "custom_page_flow" = {
+            # Process and render custom page flow
+            shiny::tagList(
+              process_page_flow(config, rv, input, output, session, item_bank, ui_labels, logger, auto_close_time, auto_close_time_unit, disable_auto_close),
+              # Page number read by the click guard (see study_ui)
+              shiny::tags$span(id = "inrep-nav-page", `data-page` = rv$current_page, style = "display: none;")
+            )
+          },
+          "demographics" = {
+            demo_inputs <- lapply(seq_along(config$demographics), function(i) {
+              dem <- config$demographics[i]
+              input_type <- config$input_types[[dem]]
+              input_id <- paste0("demo_", i)
+
+              # Get demographic configuration if available
+              demo_config <- NULL
+              if (!is.null(config$demographic_configs) &&
+                !is.null(config$demographic_configs[[dem]])) {
+                demo_config <- config$demographic_configs[[dem]]
+              }
+
+              # A demographic entry with html_content is shown as raw HTML
+              if (!is.null(demo_config) && !is.null(demo_config$html_content)) {
+                if (isTRUE(getOption("inrep.debug", FALSE))) cat("DEBUG: Found HTML content in demographics stage for", dem, "\n")
+                if (isTRUE(getOption("inrep.debug", FALSE))) cat("DEBUG: HTML content length:", nchar(demo_config$html_content), "\n")
+
+                return(shiny::div(
+                  class = "demographic-field custom-html-content",
+                  shiny::HTML(demo_config$html_content)
+                ))
+              }
+
+              # Label text: question_en (English), question, label, or the field name
+              current_lang <- rv$language %||% config$language %||% "de"
+              label_text <- if (current_lang == "en" && !is.null(demo_config$question_en)) {
+                demo_config$question_en
+              } else if (!is.null(demo_config$question)) {
+                demo_config$question
+              } else if (!is.null(demo_config$label)) {
+                demo_config$label
+              } else {
+                dem
+              }
+
+              # Create appropriate input based on type
+              input_element <- switch(input_type,
+                "numeric" = shiny::numericInput(
+                  inputId = input_id,
+                  label = NULL,
+                  value = rv$demo_data[i] %||% NA,
+                  min = if (!is.null(demo_config$min)) demo_config$min else 1,
+                  max = if (!is.null(demo_config$max)) demo_config$max else 150,
+                  width = "100%"
+                ),
+                "select" = shiny::selectInput(
+                  inputId = input_id,
+                  label = NULL,
+                  choices = if (!is.null(demo_config$options)) {
+                    setNames(c("", demo_config$options), c(ui_labels$please_select, names(demo_config$options) %||% demo_config$options))
+                  } else {
+                    setNames(c("", ui_labels$gender_male, ui_labels$gender_female, ui_labels$gender_other, ui_labels$gender_prefer_not), c(ui_labels$select_option, ui_labels$gender_male, ui_labels$gender_female, ui_labels$gender_other, ui_labels$gender_prefer_not))
+                  },
+                  selected = rv$demo_data[i] %||% "",
+                  width = "100%"
+                ),
+                "radio" = shiny::radioButtons(
+                  inputId = input_id,
+                  label = NULL,
+                  choices = if (!is.null(demo_config$options)) {
+                    demo_config$options
+                  } else {
+                    c("Yes" = "yes", "No" = "no")
+                  },
+                  selected = rv$demo_data[i] %||% character(0),
+                  width = "100%"
+                ),
+                "checkbox" = shiny::checkboxGroupInput(
+                  inputId = input_id,
+                  label = NULL,
+                  choices = if (!is.null(demo_config$options)) {
+                    demo_config$options
+                  } else {
+                    c("Option 1" = "opt1", "Option 2" = "opt2")
+                  },
+                  selected = unlist(strsplit(as.character(rv$demo_data[[i]]), ";", fixed = TRUE)),
+                  width = "100%"
+                ),
+                "slider" = {
+                  min_val <- if (!is.null(demo_config$min)) demo_config$min else 0
+                  max_val <- if (!is.null(demo_config$max)) demo_config$max else 100
+                  step_val <- if (!is.null(demo_config$step)) demo_config$step else 1
+                  current_val <- rv$demo_data[[dem]]
+                  if (is.null(current_val) || is.na(current_val)) {
+                    current_val <- if (!is.null(demo_config$default)) demo_config$default else round((min_val + max_val) / 2)
+                  }
+                  current_val <- as.numeric(current_val)
+                  if (is.na(current_val)) {
+                    current_val <- if (!is.null(demo_config$default)) demo_config$default else round((min_val + max_val) / 2)
+                  }
+                  current_val <- max(min(current_val, max_val), min_val)
+
+                  shiny::sliderInput(
+                    inputId = input_id,
+                    label = NULL,
+                    min = min_val,
+                    max = max_val,
+                    value = current_val,
+                    step = step_val,
+                    width = "100%"
+                  )
+                },
+                # Default to text input
+                shiny::textInput(
+                  inputId = input_id,
+                  label = NULL,
+                  value = rv$demo_data[i] %||% "",
+                  placeholder = if (!is.null(demo_config$placeholder)) demo_config$placeholder else "",
+                  width = "100%"
+                )
+              )
+
+              # Return the complete form group
+              shiny::div(
+                class = "form-group",
+                # Check if label_text contains HTML tags, if so render as HTML
+                if (grepl("<[^>]+>", label_text)) {
+                  shiny::div(class = "input-label", shiny::HTML(label_text))
+                } else {
+                  shiny::tags$label(label_text, class = "input-label")
+                },
+                input_element,
+                if (!is.null(demo_config$help_text)) {
+                  shiny::tags$small(class = "form-text text-muted", demo_config$help_text)
+                }
+              )
+            })
+
+            shiny::tagList(
+              shiny::div(class = "assessment-card",
+                shiny::h3(ui_labels$demo_title, class = "card-header"),
+                shiny::p(ui_labels$welcome_text, class = "welcome-text"),
+                demo_inputs,
+                if (!is.null(rv$error_message)) shiny::div(class = "error-message", rv$error_message),
+                shiny::div(class = "nav-buttons",
+                  shiny::actionButton("start_test", ui_labels$start_button, class = "btn-klee",
+                    onclick = "this.disabled = true; setTimeout(() => this.disabled = false, 1500);")
+                )
+              )
+            )
+          },
+          "instructions" = {
+            # Use custom instructions if provided, otherwise use default labels.
+            # Instructions given as plain text are shown as the purpose.
+            if (is.character(config$instructions)) {
+              config$instructions <- if (is.null(names(config$instructions))) {
+                list(purpose = paste(config$instructions, collapse = "<br>"))
+              } else {
+                as.list(config$instructions)
+              }
+            }
+            instructions_content <- if (!is.null(config$instructions)) {
+              shiny::tagList(
+                if (!is.null(config$instructions$welcome)) {
+                  shiny::h3(config$instructions$welcome, class = "card-header")
+                } else {
+                  shiny::h3(ui_labels$instructions_title, class = "card-header")
+                },
+                if (!is.null(config$instructions$purpose)) {
+                  shiny::HTML(paste0("<div class='welcome-text'>", config$instructions$purpose, "</div>"))
+                } else {
+                  shiny::p(ui_labels$instructions_text, class = "welcome-text")
+                },
+                if (!is.null(config$instructions$duration)) {
+                  shiny::p(config$instructions$duration, class = "welcome-text")
+                },
+                if (!is.null(config$instructions$structure)) {
+                  shiny::HTML(paste0("<div class='welcome-text'>", config$instructions$structure, "</div>"))
+                }
+              )
+            } else {
+              shiny::tagList(
+                shiny::h3(ui_labels$instructions_title, class = "card-header"),
+                shiny::p(ui_labels$instructions_text, class = "welcome-text"),
+                # Only true for an adaptive study
+                if (isTRUE(config$adaptive)) shiny::p("The assessment will adapt based on your responses.", class = "welcome-text")
+              )
+            }
+
+            shiny::div(class = "assessment-card",
+              instructions_content,
+              shiny::div(class = "nav-buttons",
+                shiny::actionButton("begin_test", ui_labels$begin_button, class = "btn-klee",
+                  onclick = "this.disabled = true; setTimeout(() => this.disabled = false, 1500);")
+              )
+            )
+          },
+          "assessment" = {
+            # Debug: Log item display state
+            logger(sprintf("Rendering assessment UI - stage: %s, current_item: %s", rv$stage, rv$current_item))
+
+            if (is.null(rv$current_item)) {
+              logger("current_item is NULL in assessment stage; showing placeholder", level = "ERROR")
+              return(shiny::div(class = "assessment-card",
+                shiny::h3(ui_labels$preparing, class = "card-header"),
+                shiny::p(ui_labels$loading_question)))
+            }
+
+            logger(sprintf("Getting content for item %d", rv$current_item))
+            item <- get_item_content(rv$current_item)
+            logger(sprintf("Item content retrieved - Question: %s", substr(item$Question, 1, 50)))
+
+            # Determine effective layout: per-item column overrides global config
+            item_layout <- tryCatch(
+              {
+                rl <- item$response_layout
+                if (!is.null(rl) && length(rl) > 0 && !is.na(rl) && nzchar(as.character(rl))) as.character(rl)
+                else config$response_layout %||% "vertical"
+              },
+              error = function(e) config$response_layout %||% "vertical")
+            is_inline <- item_layout %in% c("horizontal", "horizontal_all", "horizontal_endpoints")
+            is_endpoint_only <- item_layout == "horizontal_endpoints"
+
+            response_ui <- if (config$model == "GRM") {
+              choices <- as.numeric(unlist(strsplit(item$ResponseCategories, ",")))
+
+              # Ensure we have valid choices
+              if (length(choices) == 0 || all(is.na(choices))) {
+                choices <- 1:5
+              }
+
+              labels <- get_response_labels(
+                scale_type = "likert",
+                choices = choices,
+                language = current_language()
+              )
+              switch(config$response_ui_type,
+                "slider" = shiny::div(class = "slider-container",
+                  shiny::sliderInput(
+                    inputId = "item_response",
+                    label = NULL,
+                    min = min(choices),
+                    max = max(choices),
+                    value = min(choices),
+                    step = 1,
+                    ticks = TRUE,
+                    width = "100%"
+                )),
+                "dropdown" = shiny::selectInput(
+                  inputId = "item_response",
+                  label = NULL,
+                  choices = stats::setNames(choices, labels),
+                  selected = NULL,
+                  width = "100%"
+                ),
+                if (available_packages$shinyWidgets) {
+                  shinyWidgets::radioGroupButtons(
+                    inputId = "item_response",
+                    label = NULL,
+                    choices = stats::setNames(choices, labels),
+                    selected = character(0),
+                    direction = if (is_inline) "horizontal" else "vertical",
+                    status = "default",
+                    individual = TRUE,
+                    width = "100%"
+                  )
+                } else {
+                  radio_ui <- shiny::radioButtons(
+                    inputId = "item_response",
+                    label = NULL,
+                    choices = stats::setNames(choices, labels),
+                    selected = character(0),
+                    inline = is_inline,
+                    width = "100%"
+                  )
+                  if (is_endpoint_only) shiny::div(class = "rl-endpoint-only", radio_ui) else radio_ui
+                }
+              )
+            } else {
+              choices <- c(item$Option1, item$Option2, item$Option3, item$Option4)
+              # If options are missing for dichotomous model, synthesize simple options
+              if (length(choices) == 0 || all(is.na(choices) | choices == "")) {
+                choices <- c("1", "2")
+                item$Answer <- item$Answer %||% "1"
+              } else {
+                choices <- choices[!is.na(choices) & choices != ""]
+              }
+
+              shiny::radioButtons(
+                inputId = "item_response",
+                label = NULL,
+                choices = choices,
+                selected = character(0),
+                inline = is_inline,
+                width = "100%"
+              )
+            }
+            progress_pct <- round((length(rv$administered) / (config$max_items %||% max(1, nrow(item_bank)))) * 100)
+            # Theme primary color for the progress indicator
+            progress_theme_primary <- .inrep_theme_primary(config$theme, theme_config)
+            progress_ui <- switch(config$progress_style %||% "circle",
+              "none" = NULL,
+              "circle" = {
+                theme_primary <- progress_theme_primary
+                shiny::div(
+                  class = "progress-circle progress-circle-gradient",
+                  shiny::tags$style(sprintf("
                              .progress-circle-gradient {
                                position: relative;
                                display: flex;
@@ -2572,240 +2601,242 @@ launch_study <- function(
                                color: var(--text-color);
                              }
                            ", theme_primary)),
-                           shiny::tags$svg(
-                             width = "120", height = "120",
-                             shiny::tags$defs(
-                               shiny::tags$linearGradient(id = "progressGradient",
-                                 shiny::tags$stop(offset = "0%", style = base::sprintf("stop-color: %s;", theme_primary)),
-                                 shiny::tags$stop(offset = "100%", style = base::sprintf("stop-color: %s; stop-opacity: 0.7;", theme_primary))
-                               )
-                             ),
-                             # Tiny full circle indicator (background)
-                             shiny::tags$circle(cx = "60", cy = "60", r = "52", class = "tiny-full"),
-                             # Main progress background circle
-                             shiny::tags$circle(cx = "60", cy = "60", r = "50", class = "progress-bg"),
-                             # Main progress arc (foreground) as SVG path
-                             {
-                               # Calculate arc sweep for progress
-                               pct <- max(0, min(progress_pct, 100))
-                               theta <- (pct / 100) * 2 * pi
-                               r <- 50
-                               cx <- 60
-                               cy <- 60
-                               x <- cx + r * cos(pi/2 - theta)
-                               y <- cy - r * sin(pi/2 - theta)
-                               large_arc <- ifelse(pct > 50, 1, 0)
-                               path_d <- if (pct == 0) {
-                                 # No progress
-                                 sprintf("M %f %f", cx, cy - r)
-                               } else {
-                                 sprintf("M %f %f A %d %d 0 %d 1 %f %f", cx, cy - r, r, r, large_arc, x, y)
-                               }
-                               shiny::tags$path(
-                                 d = path_d,
-                                 class = "progress",
-                                 stroke = "url(#progressGradient)",
-                                 strokeWidth = 8,
-                                 fill = "none"
-                               )
-                             },
-                           ),
-                           shiny::span(base::sprintf("%d%%", progress_pct))
-                         )
-                       },
-                       "bar" = shiny::div(
-                         class = "progress-bar-container",
-                         style = "background: #e5e7eb;",
-                         shiny::div(class = "progress-bar-fill", style = base::sprintf("width: %d%%; background: %s;", progress_pct, progress_theme_primary))
-                       ),
-                       # Default fallback for unknown style values
-                       shiny::div(
-                         class = "progress-bar-container",
-                         style = "background: #e5e7eb;",
-                         shiny::div(class = "progress-bar-fill", style = base::sprintf("width: %d%%; background: %s;", progress_pct, progress_theme_primary))
-                       )
-                     )
-                     shiny::tagList(
-                       shiny::div(class = "assessment-card",
-                         shiny::h3(config$name, class = "card-header"),
-                         shiny::div(
-                           style = "display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%;",
-                           progress_ui,
-                                                    shiny::p(
-                                                      base::tryCatch(
-                                                        base::sprintf(
-                                                          ui_labels$question_progress %||% "Question %d of %d",
-                                                          base::length(rv$administered) + 1,
-                                                          config$max_items
-                                                        ),
-                                                        error = function(e) base::sprintf(
-                                                          "Question %d of %d",
-                                                          base::length(rv$administered) + 1,
-                                                          config$max_items
-                                                        )
-                                                      ),
-                                                      style = "text-align: center; margin: 15px 0; width: 100%;"
-                                                    )
-                         ),
-                         shiny::div(class = "test-question", item$Question),
-                         shiny::div(class = "radio-group-container", response_ui),
-                         if (!base::is.null(rv$error_message)) shiny::div(class = "error-message", rv$error_message),
-                         if (!base::is.null(rv$feedback_message)) shiny::div(class = "feedback-message", rv$feedback_message),
-                         shiny::div(class = "nav-buttons",
-                           # The button is disabled for 2 s after a click
-        shiny::div(
-          style = "position: relative;",
-          shiny::actionButton(
-            "submit_response", 
-            ui_labels$submit_button, 
-            class = "btn-klee",
-            onclick = "this.disabled = true; setTimeout(() => this.disabled = false, 2000);"
-          ),
-          shiny::uiOutput("submission_status")
-        )
-                         )
-                       )
-                     )
-                   },
-                   "results" = {
-                     if (base::is.null(rv$cat_result)) return()
+                  shiny::tags$svg(
+                    width = "120", height = "120",
+                    shiny::tags$defs(
+                      shiny::tags$linearGradient(id = "progressGradient",
+                        shiny::tags$stop(offset = "0%", style = sprintf("stop-color: %s;", theme_primary)),
+                        shiny::tags$stop(offset = "100%", style = sprintf("stop-color: %s; stop-opacity: 0.7;", theme_primary))
+                      )
+                    ),
+                    # Tiny full circle indicator (background)
+                    shiny::tags$circle(cx = "60", cy = "60", r = "52", class = "tiny-full"),
+                    # Main progress background circle
+                    shiny::tags$circle(cx = "60", cy = "60", r = "50", class = "progress-bg"),
+                    # Main progress arc (foreground) as SVG path
+                    {
+                      # Calculate arc sweep for progress
+                      pct <- max(0, min(progress_pct, 100))
+                      theta <- (pct / 100) * 2 * pi
+                      r <- 50
+                      cx <- 60
+                      cy <- 60
+                      x <- cx + r * cos(pi / 2 - theta)
+                      y <- cy - r * sin(pi / 2 - theta)
+                      large_arc <- ifelse(pct > 50, 1, 0)
+                      path_d <- if (pct == 0) {
+                        # No progress
+                        sprintf("M %f %f", cx, cy - r)
+                      } else {
+                        sprintf("M %f %f A %d %d 0 %d 1 %f %f", cx, cy - r, r, r, large_arc, x, y)
+                      }
+                      shiny::tags$path(
+                        d = path_d,
+                        class = "progress",
+                        stroke = "url(#progressGradient)",
+                        strokeWidth = 8,
+                        fill = "none"
+                      )
+                    },
+                  ),
+                  shiny::span(sprintf("%d%%", progress_pct))
+                )
+              },
+              "bar" = shiny::div(
+                class = "progress-bar-container",
+                style = "background: #e5e7eb;",
+                shiny::div(class = "progress-bar-fill", style = sprintf("width: %d%%; background: %s;", progress_pct, progress_theme_primary))
+              ),
+              # Default fallback for unknown style values
+              shiny::div(
+                class = "progress-bar-container",
+                style = "background: #e5e7eb;",
+                shiny::div(class = "progress-bar-fill", style = sprintf("width: %d%%; background: %s;", progress_pct, progress_theme_primary))
+              )
+            )
+            shiny::tagList(
+              shiny::div(class = "assessment-card",
+                shiny::h3(config$name, class = "card-header"),
+                shiny::div(
+                  style = "display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%;",
+                  progress_ui,
+                  shiny::p(
+                    tryCatch(
+                      sprintf(
+                        ui_labels$question_progress %||% "Question %d of %d",
+                        length(rv$administered) + 1,
+                        config$max_items
+                      ),
+                      error = function(e) sprintf(
+                        "Question %d of %d",
+                        length(rv$administered) + 1,
+                        config$max_items
+                      )
+                    ),
+                    style = "text-align: center; margin: 15px 0; width: 100%;"
+                  )
+                ),
+                shiny::div(class = "test-question", item$Question),
+                shiny::div(class = "radio-group-container", response_ui),
+                if (!is.null(rv$error_message)) shiny::div(class = "error-message", rv$error_message),
+                if (!is.null(rv$feedback_message)) shiny::div(class = "feedback-message", rv$feedback_message),
+                shiny::div(class = "nav-buttons",
+                  # The button is disabled for 2 s after a click
+                  shiny::div(
+                    style = "position: relative;",
+                    shiny::actionButton(
+                      "submit_response",
+                      ui_labels$submit_button,
+                      class = "btn-klee",
+                      onclick = "this.disabled = true; setTimeout(() => this.disabled = false, 2000);"
+                    ),
+                    shiny::uiOutput("submission_status")
+                  )
+                )
+              )
+            )
+          },
+          "results" = {
+            if (is.null(rv$cat_result)) return()
 
-                     # A results_processor replaces the default summary here as
-                     # well, not only on a results page of a custom_page_flow.
-                     # The responses are passed in item bank order, with NA for
-                     # items that were not administered.
-                     if (base::is.function(config$results_processor)) {
-                       resp_full <- base::rep(NA_real_, base::nrow(item_bank))
-                       n_given <- base::min(base::length(rv$cat_result$administered),
-                                            base::length(rv$cat_result$responses))
-                       if (n_given > 0) {
-                         idx <- rv$cat_result$administered[base::seq_len(n_given)]
-                         resp_full[idx] <- base::as.numeric(rv$cat_result$responses[base::seq_len(n_given)])
-                       }
-                       report <- base::tryCatch({
-                         .inrep_call_results_processor(config$results_processor, resp_full, rv, item_bank,
-                                                       config, session = session, input = input)
-                       }, error = function(e) {
-                         logger(base::sprintf("results_processor failed: %s", e$message), level = "ERROR")
-                         shiny::p(base::paste("The report could not be created:", e$message))
-                       })
-                       return(shiny::div(class = "assessment-card", report))
-                     }
+            # A results_processor replaces the default summary here as
+            # well, not only on a results page of a custom_page_flow.
+            # The responses are passed in item bank order, with NA for
+            # items that were not administered.
+            if (is.function(config$results_processor)) {
+              resp_full <- rep(NA_real_, nrow(item_bank))
+              n_given <- min(length(rv$cat_result$administered),
+                length(rv$cat_result$responses))
+              if (n_given > 0) {
+                idx <- rv$cat_result$administered[seq_len(n_given)]
+                resp_full[idx] <- as.numeric(rv$cat_result$responses[seq_len(n_given)])
+              }
+              report <- tryCatch(
+                {
+                  .inrep_call_results_processor(config$results_processor, resp_full, rv, item_bank,
+                    config, session = session, input = input)
+                },
+                error = function(e) {
+                  logger(sprintf("results_processor failed: %s", e$message), level = "ERROR")
+                  shiny::p(paste("The report could not be created:", e$message))
+                })
+              return(shiny::div(class = "assessment-card", report))
+            }
 
-                     results_content <- base::list(
-                       shiny::h3(ui_labels$results_title, class = "card-header"),
-                       shiny::div(class = "results-section",
-                                  shiny::h4("Assessment Summary"),
-                                  shiny::p(base::paste("Items completed:", base::length(rv$cat_result$administered))),
-                                  if (config$adaptive) shiny::p(base::paste("Estimated ability:", base::round(rv$cat_result$theta, 2))),
-                                  if (config$adaptive) shiny::p(base::paste("Standard error:", base::round(rv$cat_result$se, 3)))
-                       )
-                     )
-                     
-                                           # Participant report controls
-                      pr <- config$participant_report %||% list()
-                      if (isTRUE(pr$show_theta_plot) && config$adaptive && base::length(rv$theta_history) > 1 && base::length(rv$se_history) > 1) {
-                         logger(sprintf("Adding plot to results - theta_history length: %d", base::length(rv$theta_history)))
-                         results_content <- base::c(results_content, base::list(
-                           shiny::plotOutput("theta_plot", height = "220px")
-                         ))
-                       } else {
-                         logger(sprintf("Plot not added - adaptive: %s, theta_history length: %d, se_history length: %d", config$adaptive, base::length(rv$theta_history), base::length(rv$se_history)))
-                       }
-                      
-                      # Domain breakdown visualization (if available)
-                      if (isTRUE(pr$show_domain_breakdown) && "domain" %in% base::names(item_bank)) {
-                        results_content <- base::c(results_content, base::list(
-                          shiny::div(class = "results-section",
-                                     shiny::h4("Domain Coverage", class = "results-title"),
-                                     shiny::plotOutput("domain_plot", height = "220px")
-                          )
-                        ))
-                      }
-                      
-                      # Difficulty trend visualization (if available)
-                      if (isTRUE(pr$show_item_difficulty_trend) && "b" %in% base::names(item_bank)) {
-                        results_content <- base::c(results_content, base::list(
-                          shiny::div(class = "results-section",
-                                     shiny::h4("Item Difficulty Trend", class = "results-title"),
-                                     shiny::plotOutput("difficulty_trend", height = "220px")
-                          )
-                        ))
-                      }
-                      
-                      # Response table (enhanced or basic)
-                      if (!isFALSE(pr$show_response_table)) {
-                        results_content <- base::c(results_content, base::list(
-                          shiny::div(class = "results-section",
-                                     shiny::h4(ui_labels$items_administered, class = "results-title"),
-                                     if (available_packages$DT) DT::DTOutput("item_table") else shiny::verbatimTextOutput("item_table")
-                          )
-                        ))
-                      }
-                     
-                     # Recommendations
-                     if (!isFALSE(pr$show_recommendations)) {
-                       results_content <- base::c(results_content, base::list(
-                         shiny::div(class = "results-section",
-                                    shiny::h4(ui_labels$recommendations, class = "results-title"),
-                                    shiny::uiOutput("recommendations")
-                         )
-                       ))
-                     }
-                     
-                     # PDF button in the theme's primary color
-                     theme_primary_color <- .inrep_theme_primary(
-                       if (is.character(config$theme)) config$theme else "professional",
-                       theme_config, light = "#212529", default = "#667eea"
-                     )
-                     
-                     results_content <- base::c(results_content, base::list(
-                       shiny::div(
-                        class = "download-section",
-                        style = "padding: 20px; border-radius: 5px; margin: 20px 0; text-align: center;",
-                        shiny::h4("Export Your Results", style = "color: var(--text-color); margin-bottom: 15px;"),
-                         shiny::div(
-                           style = "display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;",
-                           shiny::tags$button(
-                             onclick = "if(typeof Shiny !== 'undefined') { Shiny.setInputValue('download_pdf_trigger', Math.random(), {priority: 'event'}); } else { alert('Download not available'); }",
-                             class = "btn btn-primary",
-                             style = sprintf("background: %s; border: none; color: white; padding: 12px 24px; border-radius: 6px; cursor: pointer; font-size: 16px; font-weight: 500;", theme_primary_color),
-                             shiny::tags$i(class = "fas fa-file-pdf", style = "margin-right: 8px;"),
-                             "Download PDF Report"
-                           )
-                         )
-                       )
-                     ))
-                     
-                     # Footer and controls
-                     results_content <- base::c(results_content, base::list(
-                       shiny::div(class = "footer",
-                                  shiny::p(config$name),
-                                  shiny::p(base::format(base::Sys.time(), "%B %d, %Y"))
-                       )
-                     ))
-                     
-                     # Optional legacy download/restart buttons (disabled by default)
-                     # Can be enabled via participant_report$show_legacy_buttons = TRUE
-                     if (isTRUE(pr$show_legacy_buttons)) {
-                       results_content <- base::c(results_content, base::list(
-                         shiny::div(class = "nav-buttons",
-                                    shiny::downloadButton("save_report", ui_labels$save_button, class = "btn-klee"),
-                                    shiny::downloadButton("download_session_dataset", "Download Complete Dataset", class = "btn-klee"),
-                                    shiny::actionButton("restart_test", ui_labels$restart_button, class = "btn-klee",
-                                                       onclick = "this.disabled = true; setTimeout(() => this.disabled = false, 1500);")
-                         )
-                       ))
-                     }
-                     
-                     shiny::tagList(
-                                             shiny::div(id = "report-content", class = "assessment-card", results_content)
-                    )
-                  }
-          ) # End of switch
-          ) # End of page-wrapper div
-      })
-    
+            results_content <- list(
+              shiny::h3(ui_labels$results_title, class = "card-header"),
+              shiny::div(class = "results-section",
+                shiny::h4("Assessment Summary"),
+                shiny::p(paste("Items completed:", length(rv$cat_result$administered))),
+                if (config$adaptive) shiny::p(paste("Estimated ability:", round(rv$cat_result$theta, 2))),
+                if (config$adaptive) shiny::p(paste("Standard error:", round(rv$cat_result$se, 3)))
+              )
+            )
+
+            # Participant report controls
+            pr <- config$participant_report %||% list()
+            if (isTRUE(pr$show_theta_plot) && config$adaptive && length(rv$theta_history) > 1 && length(rv$se_history) > 1) {
+              logger(sprintf("Adding plot to results - theta_history length: %d", length(rv$theta_history)))
+              results_content <- c(results_content, list(
+                shiny::plotOutput("theta_plot", height = "220px")
+              ))
+            } else {
+              logger(sprintf("Plot not added - adaptive: %s, theta_history length: %d, se_history length: %d", config$adaptive, length(rv$theta_history), length(rv$se_history)))
+            }
+
+            # Domain breakdown visualization (if available)
+            if (isTRUE(pr$show_domain_breakdown) && "domain" %in% names(item_bank)) {
+              results_content <- c(results_content, list(
+                shiny::div(class = "results-section",
+                  shiny::h4("Domain Coverage", class = "results-title"),
+                  shiny::plotOutput("domain_plot", height = "220px")
+                )
+              ))
+            }
+
+            # Difficulty trend visualization (if available)
+            if (isTRUE(pr$show_item_difficulty_trend) && "b" %in% names(item_bank)) {
+              results_content <- c(results_content, list(
+                shiny::div(class = "results-section",
+                  shiny::h4("Item Difficulty Trend", class = "results-title"),
+                  shiny::plotOutput("difficulty_trend", height = "220px")
+                )
+              ))
+            }
+
+            # Response table (enhanced or basic)
+            if (!isFALSE(pr$show_response_table)) {
+              results_content <- c(results_content, list(
+                shiny::div(class = "results-section",
+                  shiny::h4(ui_labels$items_administered, class = "results-title"),
+                  if (available_packages$DT) DT::DTOutput("item_table") else shiny::verbatimTextOutput("item_table")
+                )
+              ))
+            }
+
+            # Recommendations
+            if (!isFALSE(pr$show_recommendations)) {
+              results_content <- c(results_content, list(
+                shiny::div(class = "results-section",
+                  shiny::h4(ui_labels$recommendations, class = "results-title"),
+                  shiny::uiOutput("recommendations")
+                )
+              ))
+            }
+
+            # PDF button in the theme's primary color
+            theme_primary_color <- .inrep_theme_primary(
+              if (is.character(config$theme)) config$theme else "professional",
+              theme_config, light = "#212529", default = "#667eea"
+            )
+
+            results_content <- c(results_content, list(
+              shiny::div(
+                class = "download-section",
+                style = "padding: 20px; border-radius: 5px; margin: 20px 0; text-align: center;",
+                shiny::h4("Export Your Results", style = "color: var(--text-color); margin-bottom: 15px;"),
+                shiny::div(
+                  style = "display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;",
+                  shiny::tags$button(
+                    onclick = "if(typeof Shiny !== 'undefined') { Shiny.setInputValue('download_pdf_trigger', Math.random(), {priority: 'event'}); } else { alert('Download not available'); }",
+                    class = "btn btn-primary",
+                    style = sprintf("background: %s; border: none; color: white; padding: 12px 24px; border-radius: 6px; cursor: pointer; font-size: 16px; font-weight: 500;", theme_primary_color),
+                    shiny::tags$i(class = "fas fa-file-pdf", style = "margin-right: 8px;"),
+                    "Download PDF Report"
+                  )
+                )
+              )
+            ))
+
+            # Footer and controls
+            results_content <- c(results_content, list(
+              shiny::div(class = "footer",
+                shiny::p(config$name),
+                shiny::p(format(Sys.time(), "%B %d, %Y"))
+              )
+            ))
+
+            # Optional legacy download/restart buttons (disabled by default)
+            # Can be enabled via participant_report$show_legacy_buttons = TRUE
+            if (isTRUE(pr$show_legacy_buttons)) {
+              results_content <- c(results_content, list(
+                shiny::div(class = "nav-buttons",
+                  shiny::downloadButton("save_report", ui_labels$save_button, class = "btn-klee"),
+                  shiny::downloadButton("download_session_dataset", "Download Complete Dataset", class = "btn-klee"),
+                  shiny::actionButton("restart_test", ui_labels$restart_button, class = "btn-klee",
+                    onclick = "this.disabled = true; setTimeout(() => this.disabled = false, 1500);")
+                )
+              ))
+            }
+
+            shiny::tagList(
+              shiny::div(id = "report-content", class = "assessment-card", results_content)
+            )
+          }
+        ) # End of switch
+      ) # End of page-wrapper div
+    })
+
     # Countdown timer output for auto-close functionality
     output$countdown_timer <- shiny::renderText({
       if (isTRUE(rv$auto_close_timer_active) && !is.null(rv$countdown_time)) {
@@ -2862,34 +2893,38 @@ launch_study <- function(
         "
 
         if (requireNamespace("shinyjs", quietly = TRUE)) {
-          tryCatch({
-            shinyjs::runjs(auto_close_js)
-          }, error = function(e) {
-            logger(sprintf("Auto-close failed: %s", e$message), level = "WARNING")
-          })
+          tryCatch(
+            {
+              shinyjs::runjs(auto_close_js)
+            },
+            error = function(e) {
+              logger(sprintf("Auto-close failed: %s", e$message), level = "WARNING")
+            })
         } else {
           logger("shinyjs not available for auto-close", level = "WARNING")
         }
 
         logger("Ending participant session after study completion", level = "INFO")
-        tryCatch({
-          later::later(function() .inrep_end_session(session), delay = 3)
-        }, error = function(e) {
-          logger(sprintf("App stop failed: %s", e$message), level = "ERROR")
-          .inrep_end_session(session)
-        })
+        tryCatch(
+          {
+            later::later(function() .inrep_end_session(session), delay = 3)
+          },
+          error = function(e) {
+            logger(sprintf("App stop failed: %s", e$message), level = "ERROR")
+            .inrep_end_session(session)
+          })
       })
       session$userData$countdown_observer <- countdown_observer
     }
 
     output$theta_plot <- shiny::renderPlot({
-      logger(sprintf("Plot rendering triggered - adaptive: %s, theta_history length: %d", config$adaptive, base::length(rv$theta_history)))
-      
-      if (!config$adaptive || base::length(rv$theta_history) < 2 || base::length(rv$se_history) < 2) {
+      logger(sprintf("Plot rendering triggered - adaptive: %s, theta_history length: %d", config$adaptive, length(rv$theta_history)))
+
+      if (!config$adaptive || length(rv$theta_history) < 2 || length(rv$se_history) < 2) {
         logger("Plot not rendered - conditions not met")
         return(NULL)
       }
-      
+
       # Get theme colors for plot
       theme_colors <- list(
         primary = .inrep_theme_primary(
@@ -2898,77 +2933,79 @@ launch_study <- function(
         ),
         secondary = "#6c757d"
       )
-      
+
       # Align history vectors to same length to avoid rendering errors
-      n <- base::min(base::length(rv$theta_history), base::length(rv$se_history))
+      n <- min(length(rv$theta_history), length(rv$se_history))
       if (n < 2) return(NULL)
-      data <- base::data.frame(
+      data <- data.frame(
         Item = 1:n,
         Theta = rv$theta_history[1:n],
         SE = rv$se_history[1:n]
       )
-      
+
       # Robust plotting with multiple fallbacks
-      tryCatch({
-        # Try ggplot2 first
-        if (available_packages$ggplot2) {
-          p <- ggplot2::ggplot(data, ggplot2::aes(x = Item, y = Theta)) +
-            ggplot2::geom_line(color = theme_colors$primary, linewidth = 1) +
-            ggplot2::geom_ribbon(ggplot2::aes(ymin = Theta - SE, ymax = Theta + SE), alpha = 0.2, fill = theme_colors$primary) +
-            ggplot2::theme_minimal() +
-            ggplot2::labs(y = "Trait Score", x = "Item Number", title = "Ability Progression") +
-            ggplot2::theme(
-              text = ggplot2::element_text(family = "Inter", size = 12),
-              plot.title = ggplot2::element_text(face = "bold", size = 14),
-              axis.title = ggplot2::element_text(size = 12)
-            )
-          print(p)  # Explicitly print the plot
-        } else {
-          # Fallback to base R plot
-          plot(data$Item, data$Theta, type = "l", col = theme_colors$primary, 
-               xlab = "Item Number", ylab = "Trait Score", main = "Ability Progression",
-               lwd = 2, ylim = range(c(data$Theta - data$SE, data$Theta + data$SE)))
-          polygon(c(data$Item, rev(data$Item)), 
-                  c(data$Theta - data$SE, rev(data$Theta + data$SE)), 
-                  col = paste0(theme_colors$primary, "20"), border = NA)
+      tryCatch(
+        {
+          # Try ggplot2 first
+          if (available_packages$ggplot2) {
+            p <- ggplot2::ggplot(data, ggplot2::aes(x = Item, y = Theta)) +
+              ggplot2::geom_line(color = theme_colors$primary, linewidth = 1) +
+              ggplot2::geom_ribbon(ggplot2::aes(ymin = Theta - SE, ymax = Theta + SE), alpha = 0.2, fill = theme_colors$primary) +
+              ggplot2::theme_minimal() +
+              ggplot2::labs(y = "Trait Score", x = "Item Number", title = "Ability Progression") +
+              ggplot2::theme(
+                text = ggplot2::element_text(family = "Inter", size = 12),
+                plot.title = ggplot2::element_text(face = "bold", size = 14),
+                axis.title = ggplot2::element_text(size = 12)
+              )
+            print(p)  # Explicitly print the plot
+          } else {
+            # Fallback to base R plot
+            plot(data$Item, data$Theta, type = "l", col = theme_colors$primary,
+              xlab = "Item Number", ylab = "Trait Score", main = "Ability Progression",
+              lwd = 2, ylim = range(c(data$Theta - data$SE, data$Theta + data$SE)))
+            polygon(c(data$Item, rev(data$Item)),
+              c(data$Theta - data$SE, rev(data$Theta + data$SE)),
+              col = paste0(theme_colors$primary, "20"), border = NA)
+            grid()
+          }
+        },
+        error = function(e) {
+          # Ultimate fallback to base R plot
+          logger(sprintf("Plot rendering failed: %s", e$message), level = "WARNING")
+          plot(data$Item, data$Theta, type = "l", col = theme_colors$primary,
+            xlab = "Item Number", ylab = "Trait Score", main = "Ability Progression (Fallback)",
+            lwd = 2)
           grid()
-        }
-      }, error = function(e) {
-        # Ultimate fallback to base R plot
-        logger(sprintf("Plot rendering failed: %s", e$message), level = "WARNING")
-        plot(data$Item, data$Theta, type = "l", col = theme_colors$primary, 
-             xlab = "Item Number", ylab = "Trait Score", main = "Ability Progression (Fallback)",
-             lwd = 2)
-        grid()
-      })
+        })
     })
-    
+
     # Optional domain breakdown plot
     output$domain_plot <- shiny::renderPlot({
       pr <- config$participant_report %||% list()
-      if (!isTRUE(pr$show_domain_breakdown) || !("domain" %in% base::names(item_bank))) return(NULL)
+      if (!isTRUE(pr$show_domain_breakdown) || !("domain" %in% names(item_bank))) return(NULL)
       if (!available_packages$ggplot2) return(NULL)
-      
-      if (base::length(rv$cat_result$administered) < 1) return(NULL)
+
+      if (length(rv$cat_result$administered) < 1) return(NULL)
       used <- rv$cat_result$administered
-      dat <- base::as.data.frame(table(item_bank$domain[used]))
-      base::names(dat) <- c("Domain", "Count")
+      dat <- as.data.frame(table(item_bank$domain[used]))
+      names(dat) <- c("Domain", "Count")
       ggplot2::ggplot(dat, ggplot2::aes(x = Domain, y = Count)) +
         ggplot2::geom_col(fill = "#2c3e50") +
         ggplot2::theme_minimal() +
         ggplot2::labs(title = "Domain Coverage", x = NULL, y = "Items") +
         ggplot2::theme(text = ggplot2::element_text(family = "Inter", size = 11))
     })
-    
+
     # Optional difficulty trend plot
     output$difficulty_trend <- shiny::renderPlot({
       pr <- config$participant_report %||% list()
-      if (!isTRUE(pr$show_item_difficulty_trend) || !("b" %in% base::names(item_bank))) return(NULL)
+      if (!isTRUE(pr$show_item_difficulty_trend) || !("b" %in% names(item_bank))) return(NULL)
       if (!available_packages$ggplot2) return(NULL)
-      
-      if (base::length(rv$cat_result$administered) < 2) return(NULL)
+
+      if (length(rv$cat_result$administered) < 2) return(NULL)
       used <- rv$cat_result$administered
-      dat <- base::data.frame(
+      dat <- data.frame(
         Order = seq_along(used),
         Difficulty = item_bank$b[used]
       )
@@ -2979,9 +3016,9 @@ launch_study <- function(
         ggplot2::labs(title = "Item Difficulty Trend", x = "Item Order", y = "b") +
         ggplot2::theme(text = ggplot2::element_text(family = "Inter", size = 11))
     })
-    
+
     output$item_table <- safe_render_dt({
-      if (base::is.null(rv$cat_result)) return()
+      if (is.null(rv$cat_result)) return()
       items <- rv$cat_result$administered
       responses <- rv$cat_result$responses
       # Align lengths defensively
@@ -2996,40 +3033,40 @@ launch_study <- function(
         dat <- create_response_report(config, rv$cat_result, item_bank)
       } else {
         dat <- if (config$model == "GRM") {
-          base::data.frame(
-            Item = 1:base::length(items),
+          data.frame(
+            Item = 1:length(items),
             Question = item_bank$Question[items],
             Response = responses,
-            Time = base::round(rv$cat_result$response_times[seq_len(length(items))], 1),
+            Time = round(rv$cat_result$response_times[seq_len(length(items))], 1),
             check.names = FALSE
           )
         } else {
-          base::data.frame(
-            Item = 1:base::length(items),
+          data.frame(
+            Item = 1:length(items),
             Question = item_bank$Question[items],
-            Response = base::ifelse(responses == 1, "Correct", "Incorrect"),
+            Response = ifelse(responses == 1, "Correct", "Incorrect"),
             Correct = item_bank$Answer[items],
-            Time = base::round(rv$cat_result$response_times[seq_len(length(items))], 1),
+            Time = round(rv$cat_result$response_times[seq_len(length(items))], 1),
             check.names = FALSE
           )
         }
       }
-      columnDefs <- base::list(
-        base::list(width = '50%', targets = 0),
-        base::list(width = '25%', targets = 1)
+      columnDefs <- list(
+        list(width = '50%', targets = 0),
+        list(width = '25%', targets = 1)
       )
       if (config$model == "GRM") {
-        columnDefs[[3]] <- base::list(width = '25%', targets = 2)
-      } else if ("Correct" %in% base::names(dat)) {
-        columnDefs[[3]] <- base::list(width = '25%', targets = 2)
-        columnDefs[[4]] <- base::list(width = '25%', targets = 3)
+        columnDefs[[3]] <- list(width = '25%', targets = 2)
+      } else if ("Correct" %in% names(dat)) {
+        columnDefs[[3]] <- list(width = '25%', targets = 2)
+        columnDefs[[4]] <- list(width = '25%', targets = 3)
       } else {
-        columnDefs[[3]] <- base::list(width = '25%', targets = 2)
+        columnDefs[[3]] <- list(width = '25%', targets = 2)
       }
       DT::datatable(
         dat,
         rownames = FALSE,
-        options = base::list(
+        options = list(
           dom = 't',
           paging = FALSE,
           searching = FALSE,
@@ -3037,41 +3074,41 @@ launch_study <- function(
           columnDefs = columnDefs
         )
       ) -> dt_table
-      
-      DT::formatStyle(dt_table, columns = base::names(dat), color = 'var(--text-color)', fontFamily = 'var(--font-family)')
+
+      DT::formatStyle(dt_table, columns = names(dat), color = 'var(--text-color)', fontFamily = 'var(--font-family)')
     })
-    
+
     output$recommendations <- shiny::renderUI({
       shiny::req(rv$cat_result)
-      recs <- base::tryCatch(
-        config$recommendation_fun(if (config$adaptive) rv$cat_result$theta else base::mean(rv$cat_result$responses, na.rm = TRUE), rv$demo_data),
+      recs <- tryCatch(
+        config$recommendation_fun(if (config$adaptive) rv$cat_result$theta else mean(rv$cat_result$responses, na.rm = TRUE), rv$demo_data),
         error = function(e) {
-          logger(base::sprintf("Recommendation function error: %s", e$message))
+          logger(sprintf("Recommendation function error: %s", e$message))
           NULL
         }
       )
-      if (base::is.null(recs) || base::length(recs) == 0) {
+      if (is.null(recs) || length(recs) == 0) {
         shiny::p("No recommendations available.")
       } else {
-        shiny::tags$ul(class = "recommendation-list", base::lapply(recs, shiny::tags$li))
+        shiny::tags$ul(class = "recommendation-list", lapply(recs, shiny::tags$li))
       }
     })
-    
+
     output$save_report <- shiny::downloadHandler(
       filename = function() {
-        base::paste0(config$study_key %||% "study", "_", base::format(base::Sys.time(), "%Y%m%d_%H%M%S"), ".", save_format)
+        paste0(config$study_key %||% "study", "_", format(Sys.time(), "%Y%m%d_%H%M%S"), ".", save_format)
       },
       content = function(file) {
-        report_data <- base::as.list(base::list(
+        report_data <- as.list(list(
           config = config,
-          demographics = base::as.list(rv$demo_data),
+          demographics = as.list(rv$demo_data),
           theta = if (config$adaptive) rv$cat_result$theta else NULL,
           se = if (config$adaptive) rv$cat_result$se else NULL,
           administered = item_bank$Question[rv$cat_result$administered],
           responses = rv$cat_result$responses,
           response_times = rv$cat_result$response_times,
-          recommendations = config$recommendation_fun(if (config$adaptive) rv$cat_result$theta else base::mean(rv$cat_result$responses, na.rm = TRUE), rv$demo_data),
-          timestamp = base::Sys.time(),
+          recommendations = config$recommendation_fun(if (config$adaptive) rv$cat_result$theta else mean(rv$cat_result$responses, na.rm = TRUE), rv$demo_data),
+          timestamp = Sys.time(),
           theta_history = if (config$adaptive) rv$theta_history else NULL,
           se_history = if (config$adaptive) rv$se_history else NULL
         ))
@@ -3085,23 +3122,23 @@ launch_study <- function(
             \\usepackage{amsmath}
             \\geometry{margin=0.75in}
             \\begin{document}
-            
+
             \\title{%s}
             \\author{}
             \\date{%s}
             \\maketitle
-            
+
             \\section{Participant Information}
             \\begin{tabular}{ll}
             %s
             \\end{tabular}
-            
+
             \\section{Assessment Results}
             \\begin{itemize}
             %s
                 \\item \\textbf{Items Administered}: %d
             \\end{itemize}
-            
+
             \\section{Responses}
             \\begin{table}[h]
             \\centering
@@ -3115,39 +3152,41 @@ launch_study <- function(
             \\end{tabular}
             \\caption{Individual Item Results}
             \\end{table}
-            
+
             \\section{Recommendations}
             \\begin{itemize}
             %s
             \\end{itemize}
-            
+
             \\end{document}
             ',
-                                   safe_title,
-                                   format(Sys.time(), "%B %d, %Y"),
-                                   base::paste(base::sapply(base::names(rv$demo_data), function(d) base::sprintf("%s & %s \\\\", d, rv$demo_data[d] %||% "N/A")), collapse = "\n"),
-                                   if (config$adaptive) base::sprintf("\\item \\textbf{Trait Score}: %.2f\n\\item \\textbf{Standard Error}: %.3f", rv$cat_result$theta, rv$cat_result$se) else "",
-                                   base::length(rv$cat_result$administered),
-                                   base::paste(base::sapply(base::seq_along(rv$cat_result$administered), function(i) {
-                                     base::sprintf("%s & %s & %.1f \\\\", 
-                                                   item_bank$Question[rv$cat_result$administered[i]], 
-                                                   rv$cat_result$responses[i],
-                                                   rv$cat_result$response_times[i])
-                                   }), collapse = "\n"),
-                                   base::paste(base::sprintf("\\item %s", report_data$recommendations), collapse = "\n")
+            safe_title,
+            format(Sys.time(), "%B %d, %Y"),
+            paste(sapply(names(rv$demo_data), function(d) sprintf("%s & %s \\\\", d, rv$demo_data[d] %||% "N/A")), collapse = "\n"),
+            if (config$adaptive) sprintf("\\item \\textbf{Trait Score}: %.2f\n\\item \\textbf{Standard Error}: %.3f", rv$cat_result$theta, rv$cat_result$se) else "",
+            length(rv$cat_result$administered),
+            paste(sapply(seq_along(rv$cat_result$administered), function(i) {
+              sprintf("%s & %s & %.1f \\\\",
+                item_bank$Question[rv$cat_result$administered[i]],
+                rv$cat_result$responses[i],
+                rv$cat_result$response_times[i])
+            }), collapse = "\n"),
+            paste(sprintf("\\item %s", report_data$recommendations), collapse = "\n")
           )
-          temp_dir <- base::tempdir()
-          tex_file <- base::file.path(temp_dir, "report.tex")
-          base::writeLines(latex_content, tex_file)
-          base::tryCatch({
-            tinytex::latexmk(tex_file, "pdflatex")
-            base::file.copy(base::paste0(tools::file_path_sans_ext(tex_file), ".pdf"), file)
-          }, error = function(e) {
-            logger(base::sprintf("PDF generation failed: %s", e$message))
-            jsonlite::write_json(report_data, file, pretty = TRUE, auto_unbox = TRUE)
-          })
+          temp_dir <- tempdir()
+          tex_file <- file.path(temp_dir, "report.tex")
+          writeLines(latex_content, tex_file)
+          tryCatch(
+            {
+              tinytex::latexmk(tex_file, "pdflatex")
+              file.copy(paste0(tools::file_path_sans_ext(tex_file), ".pdf"), file)
+            },
+            error = function(e) {
+              logger(sprintf("PDF generation failed: %s", e$message))
+              jsonlite::write_json(report_data, file, pretty = TRUE, auto_unbox = TRUE)
+            })
         } else if (save_format == "rds") {
-          base::saveRDS(report_data, file)
+          saveRDS(report_data, file)
         } else if (save_format == "csv") {
           utils::write.csv(get_session_dataset(session = session), file, row.names = FALSE)
         } else if (save_format == "json") {
@@ -3155,62 +3194,66 @@ launch_study <- function(
         }
       }
     )
-    
+
     # Session dataset download handler
     output$download_session_dataset <- shiny::downloadHandler(
       filename = function() {
-        base::paste0("session_data_", config$study_key %||% "study", "_", base::format(base::Sys.time(), "%Y%m%d_%H%M%S"), ".csv")
+        paste0("session_data_", config$study_key %||% "study", "_", format(Sys.time(), "%Y%m%d_%H%M%S"), ".csv")
       },
       content = function(file) {
         utils::write.csv(get_session_dataset(session = session), file, row.names = FALSE)
       }
     )
-    
+
     # Paradata logging (config$log_data = TRUE), fed by the script in the page head
     if (config$log_data %||% FALSE) {
       log_paradata <- function(input_id, action) {
-        shiny::observeEvent(input[[input_id]], {
-          data <- input[[input_id]]
-          tryCatch(
-            log_action(if (is.function(action)) action(data) else action, data,
-                       paste0("page_", rv$current_page), session = session),
-            error = function(e) logger(sprintf("Failed to log %s: %s", input_id, e$message), level = "WARNING")
-          )
-        }, ignoreInit = TRUE)
+        shiny::observeEvent(input[[input_id]],
+          {
+            data <- input[[input_id]]
+            tryCatch(
+              log_action(if (is.function(action)) action(data) else action, data,
+                paste0("page_", rv$current_page), session = session),
+              error = function(e) logger(sprintf("Failed to log %s: %s", input_id, e$message), level = "WARNING")
+            )
+          },
+          ignoreInit = TRUE)
       }
       log_paradata("log_input_change", "input_change")
       log_paradata("log_button_click", "button_click")
       log_paradata("log_visibility_change",
-                   function(data) if (data$hidden) "tab_switch_away" else "tab_switch_back")
+        function(data) if (data$hidden) "tab_switch_away" else "tab_switch_back")
       log_paradata("log_mouse_activity", "mouse_activity")
     }
-    
+
     # Run a page's completion_handler (used by both "next" and the final submit,
     # so the last page before the results page gets its handler too).
     run_page_completion_handler <- function(current_page) {
       handler <- current_page$completion_handler
       if (is.null(handler) || !is.function(handler)) return(invisible(NULL))
-      tryCatch({
-        # Pass arguments by name, according to the handler's formals, so that
-        # function(input, rv, ...) and function(session, rv, input, config)
-        # both work.
-        handler_args <- tryCatch(names(formals(handler)), error = function(e) NULL)
-        if (!is.null(handler_args)) {
-          call_args <- list()
-          if ("session" %in% handler_args) call_args$session <- session
-          if ("input"   %in% handler_args) call_args$input   <- input
-          if ("inputs"  %in% handler_args) call_args$inputs  <- input   # alias used by some studies (e.g. HilFo)
-          if ("rv"      %in% handler_args) call_args$rv      <- rv
-          if ("config"  %in% handler_args) call_args$config  <- config
-          do.call(handler, call_args)
-        } else {
-          # Fallback: pass all four positionally (legacy behaviour)
-          handler(session, rv, input, config)
-        }
-        logger(sprintf("Called completion handler for %s page", current_page$type), level = "DEBUG")
-      }, error = function(e) {
-        logger(sprintf("Error in completion handler for %s page: %s", current_page$type, e$message), level = "WARNING")
-      })
+      tryCatch(
+        {
+          # Pass arguments by name, according to the handler's formals, so that
+          # function(input, rv, ...) and function(session, rv, input, config)
+          # both work.
+          handler_args <- tryCatch(names(formals(handler)), error = function(e) NULL)
+          if (!is.null(handler_args)) {
+            call_args <- list()
+            if ("session" %in% handler_args) call_args$session <- session
+            if ("input"   %in% handler_args) call_args$input   <- input
+            if ("inputs"  %in% handler_args) call_args$inputs  <- input   # alias used by some studies (e.g. HilFo)
+            if ("rv"      %in% handler_args) call_args$rv      <- rv
+            if ("config"  %in% handler_args) call_args$config  <- config
+            do.call(handler, call_args)
+          } else {
+            # Fallback: pass all four positionally (legacy behaviour)
+            handler(session, rv, input, config)
+          }
+          logger(sprintf("Called completion handler for %s page", current_page$type), level = "DEBUG")
+        },
+        error = function(e) {
+          logger(sprintf("Error in completion handler for %s page: %s", current_page$type, e$message), level = "WARNING")
+        })
       invisible(NULL)
     }
 
@@ -3266,38 +3309,42 @@ launch_study <- function(
 
       valid <- TRUE
       if (is.function(config$validation_function)) {
-        tryCatch({
-          current_page <- config$custom_page_flow[[rv$current_page]]
-          page_id <- current_page$id %||% paste0("page_", rv$current_page)
-          custom_validation <- config$validation_function(page_id, input, rv)
+        tryCatch(
+          {
+            current_page <- config$custom_page_flow[[rv$current_page]]
+            page_id <- current_page$id %||% paste0("page_", rv$current_page)
+            custom_validation <- config$validation_function(page_id, input, rv)
 
-          if (!is.null(custom_validation) && !custom_validation$valid) {
-            output$validation_errors <- shiny::renderUI({
-              current_lang <- rv$language %||% config$language %||% "de"
-              show_validation_errors(
-                custom_validation$message %||% get_validation_fallback_message(current_lang),
-                language = current_lang
-              )
-            })
-            valid <- FALSE
-          }
-        }, error = function(e) {
-          # An error in the study's own function does not hold participants up
-          logger(sprintf("Error in custom validation function: %s", e$message), level = "WARNING")
-        })
+            if (!is.null(custom_validation) && !custom_validation$valid) {
+              output$validation_errors <- shiny::renderUI({
+                current_lang <- rv$language %||% config$language %||% "de"
+                show_validation_errors(
+                  custom_validation$message %||% get_validation_fallback_message(current_lang),
+                  language = current_lang
+                )
+              })
+              valid <- FALSE
+            }
+          },
+          error = function(e) {
+            # An error in the study's own function does not hold participants up
+            logger(sprintf("Error in custom validation function: %s", e$message), level = "WARNING")
+          })
       }
       valid
     }
 
     record_page_data <- function(section, page_data, page_id = NULL) {
       if (length(page_data) == 0) return(invisible(NULL))
-      tryCatch({
-        update_session_dataset(section, page_data, page_id = page_id, stage = rv$stage,
-                               current_page = rv$current_page, session = session)
-        logger(sprintf("Updated session dataset (%s)", section), level = "DEBUG")
-      }, error = function(e) {
-        logger(sprintf("Failed to update session dataset (%s): %s", section, e$message), level = "WARNING")
-      })
+      tryCatch(
+        {
+          update_session_dataset(section, page_data, page_id = page_id, stage = rv$stage,
+            current_page = rv$current_page, session = session)
+          logger(sprintf("Updated session dataset (%s)", section), level = "DEBUG")
+        },
+        error = function(e) {
+          logger(sprintf("Failed to update session dataset (%s): %s", section, e$message), level = "WARNING")
+        })
       invisible(NULL)
     }
 
@@ -3431,19 +3478,19 @@ launch_study <- function(
 
       logger(sprintf("Study completed with %d total responses (including NAs)", length(all_responses)))
       logger(sprintf("Non-NA responses: %d", sum(!is.na(all_responses))))
-      logger(sprintf("Response indices with data: %s", paste(which(!is.na(all_responses)), collapse=", ")))
-      
+      logger(sprintf("Response indices with data: %s", paste(which(!is.na(all_responses)), collapse = ", ")))
+
       # With config$fixed_items there is one response per fixed item, in that
       # order. If other items were answered as well, all responses are kept.
       # administered holds the bank position of each response.
       administered <- seq_along(all_responses)
       fixed <- as.integer(config$fixed_items)
       if (length(fixed) > 0 && length(all_responses) != length(fixed) &&
-          all(which(!is.na(all_responses)) %in% fixed)) {
+        all(which(!is.na(all_responses)) %in% fixed)) {
         all_responses <- all_responses[fixed]
         administered <- fixed
       }
-      
+
       # administered is every bank position (or every fixed item), not only
       # the items shown; responses is aligned with it and holds NA for items
       # not shown or not answered.
@@ -3455,19 +3502,21 @@ launch_study <- function(
         response_times = rv$response_times,
         demo_data = rv$demo_data
       )
-      
+
       # Update session dataset with final results
-      tryCatch({
-        results_data <- list(
-          theta = rv$current_ability,
-          se = rv$current_se,
-          administered = administered
-        )
-        update_session_dataset("results", results_data, stage = "results", current_page = length(config$custom_page_flow), session = session)
-        logger("Updated session dataset with final results", level = "INFO")
-      }, error = function(e) {
-        logger(sprintf("Failed to update session dataset with final results: %s", e$message), level = "WARNING")
-      })
+      tryCatch(
+        {
+          results_data <- list(
+            theta = rv$current_ability,
+            se = rv$current_se,
+            administered = administered
+          )
+          update_session_dataset("results", results_data, stage = "results", current_page = length(config$custom_page_flow), session = session)
+          logger("Updated session dataset with final results", level = "INFO")
+        },
+        error = function(e) {
+          logger(sprintf("Failed to update session dataset with final results: %s", e$message), level = "WARNING")
+        })
       invisible(NULL)
     }
     goes_to_results <- function(from, to) {
@@ -3477,12 +3526,14 @@ launch_study <- function(
 
     # Time spent on the page that is left, and start time of the next one
     log_page_left <- function() {
-      tryCatch({
-        time_spent <- as.numeric(difftime(Sys.time(), session$userData$logging_data$current_page_start, units = "secs"))
-        log_page_time(paste0("page_", rv$current_page), time_spent, session = session)
-      }, error = function(e) {
-        logger(sprintf("Failed to log page time: %s", e$message), level = "WARNING")
-      })
+      tryCatch(
+        {
+          time_spent <- as.numeric(difftime(Sys.time(), session$userData$logging_data$current_page_start, units = "secs"))
+          log_page_time(paste0("page_", rv$current_page), time_spent, session = session)
+        },
+        error = function(e) {
+          logger(sprintf("Failed to log page time: %s", e$message), level = "WARNING")
+        })
     }
     log_page_entered <- function() {
       update_page_start_time(paste0("page_", rv$current_page), session = session)
@@ -3497,7 +3548,9 @@ launch_study <- function(
         if (!page_is_valid()) return()  # Don't proceed if validation fails
 
         # Clear any previous validation errors
-        output$validation_errors <- shiny::renderUI({ NULL })
+        output$validation_errors <- shiny::renderUI({
+          NULL
+        })
 
         # Save the answers of this page
         current_page <- config$custom_page_flow[[rv$current_page]]
@@ -3508,43 +3561,43 @@ launch_study <- function(
         copy_missing_demographics()
 
         log_page_left()
-          
-                  # Move to next page immediately - CSS handles the transition
-          old_page <- rv$current_page
-          rv$current_page <- rv$current_page + 1
-          
-          # Skip over any pages marked as skipped (e.g., adaptive pages when prerequisites not met)
-          if (!is.null(rv$skipped_pages) && length(rv$skipped_pages) > 0) {
-            while (rv$current_page %in% rv$skipped_pages && rv$current_page <= rv$total_pages) {
-              rv$current_page <- rv$current_page + 1
-              logger(sprintf("Skipping page %d (marked as skipped)", rv$current_page - 1))
-            }
-          }
-          
-          logger(sprintf("Moving to page %d of %d", rv$current_page, rv$total_pages))
-          if (goes_to_results(old_page, rv$current_page)) build_results()
-          
-          # Apply language preference when moving FROM page 1 (language selection page)
-          # ONLY if user clicked a language button in THIS session (not from old sessions)
-          # DO NOT call current_language() as it triggers page re-render
-          if (old_page == 1 && !is.null(session$userData$language)) {
-            stored_lang <- session$userData$language
 
-             if (stored_lang %in% c("en", "de") && !identical(rv$language, stored_lang)) {
-              # Only update rv$language when it actually changes to avoid double re-render
-              rv$language <- stored_lang
-              cat("Applied language preference when leaving page 1:", stored_lang, "\n")
-            }
+        # Move to next page immediately - CSS handles the transition
+        old_page <- rv$current_page
+        rv$current_page <- rv$current_page + 1
+
+        # Skip over any pages marked as skipped (e.g., adaptive pages when prerequisites not met)
+        if (!is.null(rv$skipped_pages) && length(rv$skipped_pages) > 0) {
+          while (rv$current_page %in% rv$skipped_pages && rv$current_page <= rv$total_pages) {
+            rv$current_page <- rv$current_page + 1
+            logger(sprintf("Skipping page %d (marked as skipped)", rv$current_page - 1))
           }
-          
-          log_page_entered()
-          
-          # Scroll to top of page when navigating to next page (enhanced for mobile/app)
-          scroll_to_top_enhanced()
-          
+        }
+
+        logger(sprintf("Moving to page %d of %d", rv$current_page, rv$total_pages))
+        if (goes_to_results(old_page, rv$current_page)) build_results()
+
+        # Apply language preference when moving FROM page 1 (language selection page)
+        # ONLY if user clicked a language button in THIS session (not from old sessions)
+        # DO NOT call current_language() as it triggers page re-render
+        if (old_page == 1 && !is.null(session$userData$language)) {
+          stored_lang <- session$userData$language
+
+          if (stored_lang %in% c("en", "de") && !identical(rv$language, stored_lang)) {
+            # Only update rv$language when it actually changes to avoid double re-render
+            rv$language <- stored_lang
+            cat("Applied language preference when leaving page 1:", stored_lang, "\n")
+          }
+        }
+
+        log_page_entered()
+
+        # Scroll to top of page when navigating to next page (enhanced for mobile/app)
+        scroll_to_top_enhanced()
+
       }
     })
-    
+
     shiny::observeEvent(input$prev_page, {
       start_page <- rv$current_page
       on.exit(if (isTRUE(rv$current_page == start_page)) nav_release() else nav_changed(), add = TRUE)
@@ -3554,38 +3607,40 @@ launch_study <- function(
         collect_page_answers(config$custom_page_flow[[rv$current_page]])
 
         # Clear any validation errors when going back
-        output$validation_errors <- shiny::renderUI({ NULL })
-        
+        output$validation_errors <- shiny::renderUI({
+          NULL
+        })
+
         log_page_left()
-        
-                  # Move to previous page immediately - CSS handles the transition
-          old_page <- rv$current_page
-          new_page <- rv$current_page - 1
-          
-          # Skip over any pages marked as skipped (e.g., adaptive pages when prerequisites not met)
-          if (!is.null(rv$skipped_pages) && length(rv$skipped_pages) > 0) {
-            while (new_page %in% rv$skipped_pages && new_page > 1) {
-              logger(sprintf("Skipping backwards over page %d (was skipped during forward navigation)", new_page))
-              new_page <- new_page - 1
-            }
+
+        # Move to previous page immediately - CSS handles the transition
+        old_page <- rv$current_page
+        new_page <- rv$current_page - 1
+
+        # Skip over any pages marked as skipped (e.g., adaptive pages when prerequisites not met)
+        if (!is.null(rv$skipped_pages) && length(rv$skipped_pages) > 0) {
+          while (new_page %in% rv$skipped_pages && new_page > 1) {
+            logger(sprintf("Skipping backwards over page %d (was skipped during forward navigation)", new_page))
+            new_page <- new_page - 1
           }
-          
-          rv$current_page <- new_page
-          logger(sprintf("Moving back to page %d of %d", rv$current_page, rv$total_pages))
-          
-          # When moving TO page 1, don't apply language changes to prevent loops
-          if (rv$current_page == 1) {
-            cat("Moved back to page 1 - language switching handled by page itself\n")
-          }
-          
-          log_page_entered()
-          
-          # Scroll to top of page when navigating to previous page (enhanced for mobile/app)
-          scroll_to_top_enhanced()
-          
+        }
+
+        rv$current_page <- new_page
+        logger(sprintf("Moving back to page %d of %d", rv$current_page, rv$total_pages))
+
+        # When moving TO page 1, don't apply language changes to prevent loops
+        if (rv$current_page == 1) {
+          cat("Moved back to page 1 - language switching handled by page itself\n")
+        }
+
+        log_page_entered()
+
+        # Scroll to top of page when navigating to previous page (enhanced for mobile/app)
+        scroll_to_top_enhanced()
+
       }
     })
-    
+
     shiny::observeEvent(input$submit_study, {
       start_page <- rv$current_page
       on.exit(if (isTRUE(rv$current_page == start_page)) nav_release() else nav_changed(), add = TRUE)
@@ -3597,7 +3652,11 @@ launch_study <- function(
           return()
         }
         rv$submission_in_progress <- TRUE
-        on.exit({ rv$submission_in_progress <- FALSE }, add = TRUE)
+        on.exit(
+          {
+            rv$submission_in_progress <- FALSE
+          },
+          add = TRUE)
 
         # Identify results pages (supports multi-part results sections)
         results_indices <- which(vapply(config$custom_page_flow, function(p) identical(p$type, "results"), logical(1)))
@@ -3634,17 +3693,17 @@ launch_study <- function(
         # Route into the FIRST results page (supports multiple results pages)
         rv$current_page <- first_results_idx
         rv$stage <- "custom_page_flow"  # Stay in custom flow to show results pages
-        
+
         # Scroll to top of page when showing results (enhanced for mobile/app)
         scroll_to_top_enhanced()
-        
+
         # Auto-close timer is started on the last results page when the user finishes.
         # (See the auto-close countdown observer.)
-        
+
         logger("Study completed via custom page flow")
       }
     })
-    
+
     shiny::observeEvent(input$start_test, {
       # Log demographic submission
       if (session_save) {
@@ -3660,18 +3719,18 @@ launch_study <- function(
           )
         )
       }
-      
-      rv$demo_data <- base::sapply(base::seq_along(config$demographics), function(i) {
-        val <- input[[base::paste0("demo_", i)]]
+
+      rv$demo_data <- sapply(seq_along(config$demographics), function(i) {
+        val <- input[[paste0("demo_", i)]]
         dem <- config$demographics[i]
         if (!.inrep_has_answer(val)) return(NA)
 
         if (identical(config$input_types[[dem]], "numeric")) {
           # 1 to 150, or wider when the field has wider limits of its own
           demo_config <- config$demographic_configs[[dem]]
-          if (!base::is.numeric(val) || val < base::min(1, demo_config$min) || val > base::max(150, demo_config$max)) {
+          if (!is.numeric(val) || val < min(1, demo_config$min) || val > max(150, demo_config$max)) {
             rv$error_message <- ui_labels$age_error
-            logger(base::sprintf("Invalid input for %s: %s", dem, val))
+            logger(sprintf("Invalid input for %s: %s", dem, val))
             return(NA)
           }
           return(val)
@@ -3680,43 +3739,45 @@ launch_study <- function(
         # Check for language-specific placeholder text
         placeholder_text <- get_language_labels(rv$language %||% config$language %||% "de")$please_select
         if (identical(val, placeholder_text)) return(NA)
-        if (base::is.character(val)) {
-          val <- base::trimws(base::gsub("[<>\"&]", "", val))
+        if (is.character(val)) {
+          val <- trimws(gsub("[<>\"&]", "", val))
         }
         # Several ticks (checkbox) are stored in one value, as in the data file
-        if (length(val) > 1) val <- base::paste(val, collapse = ";")
+        if (length(val) > 1) val <- paste(val, collapse = ";")
         val
       })
-      base::names(rv$demo_data) <- config$demographics
-      
+      names(rv$demo_data) <- config$demographics
+
       # Update session dataset with demographic data
-      tryCatch({
-        # Convert to list format for session dataset
-        demo_list <- as.list(rv$demo_data)
-        update_session_dataset("demographics", demo_list, stage = rv$stage, current_page = rv$current_page, session = session)
-        logger("Updated session dataset with demographic data", level = "DEBUG")
-      }, error = function(e) {
-        logger(sprintf("Failed to update session dataset with demographics: %s", e$message), level = "WARNING")
-      })
-      
-      # More flexible demographic validation - allow some empty fields
-      non_age_dems <- base::setdiff(config$demographics, "Age")
-      if (base::length(non_age_dems) > 0) {
-        # Check if at least N non-age demographics are filled
-        filled_dems <- base::sapply(non_age_dems, function(dem) {
-          !base::is.na(rv$demo_data[dem]) && rv$demo_data[dem] != ""
+      tryCatch(
+        {
+          # Convert to list format for session dataset
+          demo_list <- as.list(rv$demo_data)
+          update_session_dataset("demographics", demo_list, stage = rv$stage, current_page = rv$current_page, session = session)
+          logger("Updated session dataset with demographic data", level = "DEBUG")
+        },
+        error = function(e) {
+          logger(sprintf("Failed to update session dataset with demographics: %s", e$message), level = "WARNING")
         })
-        
+
+      # More flexible demographic validation - allow some empty fields
+      non_age_dems <- setdiff(config$demographics, "Age")
+      if (length(non_age_dems) > 0) {
+        # Check if at least N non-age demographics are filled
+        filled_dems <- sapply(non_age_dems, function(dem) {
+          !is.na(rv$demo_data[dem]) && rv$demo_data[dem] != ""
+        })
+
         min_required <- config$min_required_non_age_demographics %||% 1
-        if (base::sum(filled_dems) < min_required) {
+        if (sum(filled_dems) < min_required) {
           rv$error_message <- ui_labels$demo_error
-          logger(base::sprintf("Insufficient non-age demographics: %d < required %d", base::sum(filled_dems), min_required))
+          logger(sprintf("Insufficient non-age demographics: %d < required %d", sum(filled_dems), min_required))
           return()
         }
       }
-      
+
       rv$error_message <- NULL
-      
+
       # Custom or standard flow navigation
       if (!is.null(config$custom_study_flow) && config$enable_custom_navigation) {
         # Custom flow: get next stage from configuration
@@ -3730,7 +3791,7 @@ launch_study <- function(
         rv$stage <- "assessment"
         logger("Standard flow: proceeding to assessment stage after demographics")
       }
-      
+
       start_assessment()
     })
 
@@ -3747,16 +3808,16 @@ launch_study <- function(
           )
         )
       }
-      
+
       # After introduction, go to demographics if provided, otherwise start assessment
       rv$stage <- if (length(config$demographics) > 0) "demographics" else "assessment"
-      
+
       # Scroll to top of page when transitioning
       scroll_to_top_enhanced()
-      
+
       start_assessment()
     })
-    
+
     # Response submission in the built-in assessment ----
     shiny::observeEvent(input$submit_response, {
       # Ignore a second click while a submission is processed
@@ -3776,129 +3837,133 @@ launch_study <- function(
       # that, the handler stops below and the same item stays on screen.
       response_recorded <- FALSE
 
-      tryCatch({
-        if (is.null(input$item_response)) {
-          logger("No response selected - resetting submission lock", level = "WARNING")
-          rv$submission_in_progress <- FALSE
-          current_lang <- rv$language %||% config$language %||% "de"
-          labels <- get_language_labels(current_lang)
-          rv$error_message <- labels$select_answer
-          return()
-        }
+      tryCatch(
+        {
+          if (is.null(input$item_response)) {
+            logger("No response selected - resetting submission lock", level = "WARNING")
+            rv$submission_in_progress <- FALSE
+            current_lang <- rv$language %||% config$language %||% "de"
+            labels <- get_language_labels(current_lang)
+            rv$error_message <- labels$select_answer
+            return()
+          }
 
-        if (!config$response_validation_fun(input$item_response)) {
-          logger(sprintf("Invalid response submitted for item %d", rv$current_item), level = "WARNING")
-          rv$submission_in_progress <- FALSE
-          current_lang <- rv$language %||% config$language %||% "de"
-          labels <- get_language_labels(current_lang)
-          rv$error_message <- labels$select_answer
-          return()
-        }
-        
-        rv$error_message <- NULL
+          if (!config$response_validation_fun(input$item_response)) {
+            logger(sprintf("Invalid response submitted for item %d", rv$current_item), level = "WARNING")
+            rv$submission_in_progress <- FALSE
+            current_lang <- rv$language %||% config$language %||% "de"
+            labels <- get_language_labels(current_lang)
+            rv$error_message <- labels$select_answer
+            return()
+          }
 
-        response_time <- base::as.numeric(base::difftime(base::Sys.time(), rv$start_time, units = "secs"))
+          rv$error_message <- NULL
 
-        # Very fast responses are logged but recorded as given
-        if (response_time < 0.2) {
-          logger(sprintf("Quick response: item %d (%.3fs)", rv$current_item, response_time), level = "DEBUG")
-        }
+          response_time <- as.numeric(difftime(Sys.time(), rv$start_time, units = "secs"))
 
-        item_index <- rv$current_item
-        correct_answer <- item_bank$Answer[item_index] %||% NULL
-        
-        # Score with config$scoring_fun; if it fails, use a fallback
-        response_score <- base::tryCatch(
-          config$scoring_fun(input$item_response, correct_answer),
-          error = function(e) {
-            logger(base::sprintf("Scoring function error, using fallback: %s", e$message), level = "WARNING")
-            if (config$model == "GRM") {
-              as.numeric(input$item_response)
-            } else {
-              opts <- base::c(item_bank$Option1[item_index], item_bank$Option2[item_index], item_bank$Option3[item_index], item_bank$Option4[item_index])
-              opts <- opts[!is.na(opts) & opts != ""]
-              if (is.null(correct_answer) || is.na(correct_answer) || !(correct_answer %in% opts)) {
-                # No usable key: the first option is treated as the keyed
-                # answer. This is an assumption, not information from the bank.
-                correct_answer_fallback <- (opts)[1] %||% "1"
-                as.numeric(input$item_response == correct_answer_fallback)
+          # Very fast responses are logged but recorded as given
+          if (response_time < 0.2) {
+            logger(sprintf("Quick response: item %d (%.3fs)", rv$current_item, response_time), level = "DEBUG")
+          }
+
+          item_index <- rv$current_item
+          correct_answer <- item_bank$Answer[item_index] %||% NULL
+
+          # Score with config$scoring_fun; if it fails, use a fallback
+          response_score <- tryCatch(
+            config$scoring_fun(input$item_response, correct_answer),
+            error = function(e) {
+              logger(sprintf("Scoring function error, using fallback: %s", e$message), level = "WARNING")
+              if (config$model == "GRM") {
+                as.numeric(input$item_response)
               } else {
-                as.numeric(input$item_response == correct_answer)
+                opts <- c(item_bank$Option1[item_index], item_bank$Option2[item_index], item_bank$Option3[item_index], item_bank$Option4[item_index])
+                opts <- opts[!is.na(opts) & opts != ""]
+                if (is.null(correct_answer) || is.na(correct_answer) || !(correct_answer %in% opts)) {
+                  # No usable key: the first option is treated as the keyed
+                  # answer. This is an assumption, not information from the bank.
+                  correct_answer_fallback <- (opts)[1] %||% "1"
+                  as.numeric(input$item_response == correct_answer_fallback)
+                } else {
+                  as.numeric(input$item_response == correct_answer)
+                }
               }
             }
-          }
-        )
-        
-        rv$response_times <- base::c(rv$response_times, response_time)
-        rv$responses <- base::c(rv$responses, response_score)
-        rv$administered <- base::c(rv$administered, item_index)
-        response_recorded <- TRUE
-
-        # Correct/incorrect feedback: only with feedback_enabled = TRUE and an
-        # Answer key for the item. Rating-scale (GRM) items have no key, so
-        # no feedback is shown for them.
-        if (isTRUE(config$feedback_enabled)) {
-          item_answer <- if ("Answer" %in% names(item_bank)) item_bank$Answer[item_index] else NULL
-          if (!is.null(item_answer) && !is.na(item_answer) &&
-              nchar(trimws(as.character(item_answer))) > 0) {
-            is_correct <- isTRUE(response_score >= 0.5)
-            shiny::showNotification(
-              ui       = if (is_correct) ui_labels$feedback_correct   %||% "Correct"
-                         else            ui_labels$feedback_incorrect %||% "Incorrect",
-              type     = if (is_correct) "message" else "warning",
-              duration = 2.5,
-              session  = session
-            )
-          }
-        }
-
-        if (session_save) {
-          log_session_event(
-            event_type = "response_submitted",
-            message = "Response submitted by participant",
-            details = list(
-              item_index = item_index,
-              response = input$item_response,
-              response_score = response_score,
-              response_time = response_time,
-              current_ability = if (config$adaptive) rv$current_ability else NULL,
-              current_se = if (config$adaptive) rv$current_se else NULL,
-              items_administered = length(rv$administered),
-              timestamp = Sys.time()
-            )
           )
-        }
-        
-        logger(sprintf("Response successfully processed for item %d", item_index), level = "INFO")
-        
-        if (!is.null(config$admin_dashboard_hook) && is.function(config$admin_dashboard_hook)) {
-          base::tryCatch({
-            config$admin_dashboard_hook(list(
-              participant_id = study_key %||% config$study_key %||% "unknown",
-              progress = (length(rv$administered) / (config$max_items %||% max(1, nrow(item_bank)))) * 100,
-              theta = rv$current_ability,
-              se = rv$current_se,
-              items_administered = rv$administered,
-              responses = rv$responses
-            ))
-          }, error = function(e) {
-            logger(base::sprintf("admin_dashboard_hook failed: %s", e$message), level = "WARNING")
-          })
-        }
-        
-      }, error = function(e) {
-        logger(sprintf("Error in response processing: %s", e$message), level = "ERROR")
 
-        if (session_save) {
-          emergency_data_preservation()
-          logger("Emergency data preservation completed", level = "INFO")
-        }
+          rv$response_times <- c(rv$response_times, response_time)
+          rv$responses <- c(rv$responses, response_score)
+          rv$administered <- c(rv$administered, item_index)
+          response_recorded <- TRUE
 
-        if (!response_recorded) {
-          rv$error_message <- "Your response could not be processed. Please answer this question again."
-        }
-        rv$submission_in_progress <- FALSE
-      })
+          # Correct/incorrect feedback: only with feedback_enabled = TRUE and an
+          # Answer key for the item. Rating-scale (GRM) items have no key, so
+          # no feedback is shown for them.
+          if (isTRUE(config$feedback_enabled)) {
+            item_answer <- if ("Answer" %in% names(item_bank)) item_bank$Answer[item_index] else NULL
+            if (!is.null(item_answer) && !is.na(item_answer) &&
+              nchar(trimws(as.character(item_answer))) > 0) {
+              is_correct <- isTRUE(response_score >= 0.5)
+              shiny::showNotification(
+                ui       = if (is_correct) ui_labels$feedback_correct   %||% "Correct"
+                else            ui_labels$feedback_incorrect %||% "Incorrect",
+                type     = if (is_correct) "message" else "warning",
+                duration = 2.5,
+                session  = session
+              )
+            }
+          }
+
+          if (session_save) {
+            log_session_event(
+              event_type = "response_submitted",
+              message = "Response submitted by participant",
+              details = list(
+                item_index = item_index,
+                response = input$item_response,
+                response_score = response_score,
+                response_time = response_time,
+                current_ability = if (config$adaptive) rv$current_ability else NULL,
+                current_se = if (config$adaptive) rv$current_se else NULL,
+                items_administered = length(rv$administered),
+                timestamp = Sys.time()
+              )
+            )
+          }
+
+          logger(sprintf("Response successfully processed for item %d", item_index), level = "INFO")
+
+          if (!is.null(config$admin_dashboard_hook) && is.function(config$admin_dashboard_hook)) {
+            tryCatch(
+              {
+                config$admin_dashboard_hook(list(
+                  participant_id = study_key %||% config$study_key %||% "unknown",
+                  progress = (length(rv$administered) / (config$max_items %||% max(1, nrow(item_bank)))) * 100,
+                  theta = rv$current_ability,
+                  se = rv$current_se,
+                  items_administered = rv$administered,
+                  responses = rv$responses
+                ))
+              },
+              error = function(e) {
+                logger(sprintf("admin_dashboard_hook failed: %s", e$message), level = "WARNING")
+              })
+          }
+
+        },
+        error = function(e) {
+          logger(sprintf("Error in response processing: %s", e$message), level = "ERROR")
+
+          if (session_save) {
+            emergency_data_preservation()
+            logger("Emergency data preservation completed", level = "INFO")
+          }
+
+          if (!response_recorded) {
+            rv$error_message <- "Your response could not be processed. Please answer this question again."
+          }
+          rv$submission_in_progress <- FALSE
+        })
 
       # Response not stored: keep the current item, do not estimate or advance
       if (!response_recorded) {
@@ -3909,38 +3974,42 @@ launch_study <- function(
       rv$submission_in_progress <- FALSE
 
       if (config$adaptive) {
-        base::tryCatch({
-          ability <- inrep::estimate_ability(
-            list(responses = graded_responses(rv$responses, rv$administered, item_bank, config),
-                 administered = rv$administered),
-            item_bank, config)
-          rv$current_ability <- ability$theta
-          rv$current_se <- ability$se
-          logger(base::sprintf("Estimated ability: theta=%.2f, se=%.3f", ability$theta, ability$se))
-          rv$theta_history <- base::c(rv$theta_history, rv$current_ability)
-          rv$se_history <- base::c(rv$se_history, rv$current_se)
-          
-          if (!is.null(config$admin_dashboard_hook) && is.function(config$admin_dashboard_hook)) {
-            base::tryCatch({
-              config$admin_dashboard_hook(list(
-            participant_id = study_key %||% config$study_key %||% "unknown",
-            progress = (length(rv$administered) / (config$max_items %||% max(1, nrow(item_bank)))) * 100,
-            theta = rv$current_ability,
-            se = rv$current_se,
-                items_administered = rv$administered,
-                responses = rv$responses,
-                theta_history = rv$theta_history,
-                se_history = rv$se_history
-              ))
-            }, error = function(e) {
-              logger(base::sprintf("admin_dashboard_hook failed: %s", e$message), level = "WARNING")
-            })
-          }
-        }, error = function(e) {
-          # Keep the previous theta and SE: a mean of raw scores would not be
-          # on the theta scale that the stopping rule needs.
-          logger(base::sprintf("Ability estimation failed; keeping the previous estimate: %s", e$message), level = "WARNING")
-        })
+        tryCatch(
+          {
+            ability <- inrep::estimate_ability(
+              list(responses = graded_responses(rv$responses, rv$administered, item_bank, config),
+                administered = rv$administered),
+              item_bank, config)
+            rv$current_ability <- ability$theta
+            rv$current_se <- ability$se
+            logger(sprintf("Estimated ability: theta=%.2f, se=%.3f", ability$theta, ability$se))
+            rv$theta_history <- c(rv$theta_history, rv$current_ability)
+            rv$se_history <- c(rv$se_history, rv$current_se)
+
+            if (!is.null(config$admin_dashboard_hook) && is.function(config$admin_dashboard_hook)) {
+              tryCatch(
+                {
+                  config$admin_dashboard_hook(list(
+                    participant_id = study_key %||% config$study_key %||% "unknown",
+                    progress = (length(rv$administered) / (config$max_items %||% max(1, nrow(item_bank)))) * 100,
+                    theta = rv$current_ability,
+                    se = rv$current_se,
+                    items_administered = rv$administered,
+                    responses = rv$responses,
+                    theta_history = rv$theta_history,
+                    se_history = rv$se_history
+                  ))
+                },
+                error = function(e) {
+                  logger(sprintf("admin_dashboard_hook failed: %s", e$message), level = "WARNING")
+                })
+            }
+          },
+          error = function(e) {
+            # Keep the previous theta and SE: a mean of raw scores would not be
+            # on the theta scale that the stopping rule needs.
+            logger(sprintf("Ability estimation failed; keeping the previous estimate: %s", e$message), level = "WARNING")
+          })
       }
 
       # Data preservation is handled by observeEvent(rv$responses).
@@ -3950,139 +4019,147 @@ launch_study <- function(
       }
 
       # Stop or select the next item
-      base::tryCatch({
-        if (base::tryCatch({
-          check_stopping_criteria()
-        }, error = function(e) {
-          logger(sprintf("Stopping criteria check failed, continuing assessment: %s", e$message), level = "WARNING")
-          FALSE  # Continue assessment if stopping criteria fails
-        })) {
-          rv$cat_result <- base::list(
-            theta = if (config$adaptive) rv$current_ability else base::mean(rv$responses, na.rm = TRUE),
-            se = if (config$adaptive) rv$current_se else NULL,
-            responses = rv$responses,
-            administered = rv$administered,
-            response_times = rv$response_times
-          )
-          rv$stage <- "results"
-          logger("Test completed, proceeding to results")
-        
-        # Log test completion
-        if (session_save) {
-          log_session_event(
-            event_type = "test_completed",
-            message = "Assessment test completed",
-            details = list(
-              final_theta = if (config$adaptive) rv$current_ability else NULL,
-              final_se = if (config$adaptive) rv$current_se else NULL,
-              total_items = length(rv$administered),
-              total_time = as.numeric(difftime(Sys.time(), rv$session_start, units = "secs")),
-              completion_reason = "stopping_criteria_met",
-              timestamp = Sys.time()
+      tryCatch(
+        {
+          if (tryCatch(
+            {
+              check_stopping_criteria()
+            },
+            error = function(e) {
+              logger(sprintf("Stopping criteria check failed, continuing assessment: %s", e$message), level = "WARNING")
+              FALSE  # Continue assessment if stopping criteria fails
+            })) {
+            rv$cat_result <- list(
+              theta = if (config$adaptive) rv$current_ability else mean(rv$responses, na.rm = TRUE),
+              se = if (config$adaptive) rv$current_se else NULL,
+              responses = rv$responses,
+              administered = rv$administered,
+              response_times = rv$response_times
             )
-          )
-        }
-        
-        run_storage_pipeline(trigger = "assessment_complete_stopping", force = TRUE, include_cloud = TRUE)
-        logger("Final assessment data preserved", level = "INFO")
-      } else {
-        next_item_result <- base::tryCatch({
-          if (isTRUE(config$fast_item_selection)) {
-            inrep::fast_select_next_item(rv, item_bank, config)
-          } else {
-            inrep::select_next_item(rv, item_bank, config)
-          }
-        }, error = function(e) {
-          logger(sprintf("Next item selection failed; using the first item not yet administered: %s", e$message), level = "WARNING")
-          remaining_items <- setdiff(1:nrow(item_bank), rv$administered)
-          if (length(remaining_items) > 0) {
-            remaining_items[1]
-          } else {
-            NULL
-          }
-        })
-        
-        rv$current_item <- next_item_result
-        
-        if (base::is.null(rv$current_item)) {
-          rv$cat_result <- base::list(
-            theta = if (config$adaptive) rv$current_ability else base::mean(rv$responses, na.rm = TRUE),
-            se = if (config$adaptive) rv$current_se else NULL,
-            responses = rv$responses,
-            administered = rv$administered,
-            response_times = rv$response_times
-          )
-          rv$stage = "results"
-          logger("No more items available, proceeding to results")
-          
-          # Update session dataset with final results
-          tryCatch({
-            results_data <- list(
-              theta = rv$current_ability,
-              se = rv$current_se,
-              administered = rv$administered
-            )
-            update_session_dataset("results", results_data, stage = "results", current_page = rv$current_page, session = session)
-            logger("Updated session dataset with assessment results", level = "INFO")
-          }, error = function(e) {
-            logger(sprintf("Failed to update session dataset with assessment results: %s", e$message), level = "WARNING")
-          })
-          
-          # Scroll to top of page when showing results
-          scroll_to_top_enhanced()
-          
-          # Log test completion
-          if (session_save) {
-            log_session_event(
-              event_type = "test_completed",
-              message = "Assessment test completed (no more items)",
-              details = list(
-                final_theta = if (config$adaptive) rv$current_ability else NULL,
-                final_se = if (config$adaptive) rv$current_se else NULL,
-                total_items = length(rv$administered),
-                total_time = as.numeric(difftime(Sys.time(), rv$session_start, units = "secs")),
-                completion_reason = "no_more_items",
-                timestamp = Sys.time()
+            rv$stage <- "results"
+            logger("Test completed, proceeding to results")
+
+            # Log test completion
+            if (session_save) {
+              log_session_event(
+                event_type = "test_completed",
+                message = "Assessment test completed",
+                details = list(
+                  final_theta = if (config$adaptive) rv$current_ability else NULL,
+                  final_se = if (config$adaptive) rv$current_se else NULL,
+                  total_items = length(rv$administered),
+                  total_time = as.numeric(difftime(Sys.time(), rv$session_start, units = "secs")),
+                  completion_reason = "stopping_criteria_met",
+                  timestamp = Sys.time()
+                )
               )
-            )
-          }
-          
-          run_storage_pipeline(trigger = "assessment_complete_no_items", force = TRUE, include_cloud = TRUE)
-          logger("Final assessment data preserved", level = "INFO")
-        } else {
-          rv$start_time <- base::Sys.time()
-          if (config$response_ui_type == "slider") {
-            shiny::updateSliderInput(session, "item_response", value = base::min(base::as.numeric(base::unlist(base::strsplit(item_bank$ResponseCategories[rv$current_item], ",")))))
-          } else if (config$response_ui_type == "dropdown") {
-            shiny::updateSelectInput(session, "item_response", selected = NULL)
+            }
+
+            run_storage_pipeline(trigger = "assessment_complete_stopping", force = TRUE, include_cloud = TRUE)
+            logger("Final assessment data preserved", level = "INFO")
           } else {
-            if (available_packages$shinyWidgets) {
-              shinyWidgets::updateRadioGroupButtons(session, "item_response", selected = base::character(0))
+            next_item_result <- tryCatch(
+              {
+                if (isTRUE(config$fast_item_selection)) {
+                  inrep::fast_select_next_item(rv, item_bank, config)
+                } else {
+                  inrep::select_next_item(rv, item_bank, config)
+                }
+              },
+              error = function(e) {
+                logger(sprintf("Next item selection failed; using the first item not yet administered: %s", e$message), level = "WARNING")
+                remaining_items <- setdiff(1:nrow(item_bank), rv$administered)
+                if (length(remaining_items) > 0) {
+                  remaining_items[1]
+                } else {
+                  NULL
+                }
+              })
+
+            rv$current_item <- next_item_result
+
+            if (is.null(rv$current_item)) {
+              rv$cat_result <- list(
+                theta = if (config$adaptive) rv$current_ability else mean(rv$responses, na.rm = TRUE),
+                se = if (config$adaptive) rv$current_se else NULL,
+                responses = rv$responses,
+                administered = rv$administered,
+                response_times = rv$response_times
+              )
+              rv$stage = "results"
+              logger("No more items available, proceeding to results")
+
+              # Update session dataset with final results
+              tryCatch(
+                {
+                  results_data <- list(
+                    theta = rv$current_ability,
+                    se = rv$current_se,
+                    administered = rv$administered
+                  )
+                  update_session_dataset("results", results_data, stage = "results", current_page = rv$current_page, session = session)
+                  logger("Updated session dataset with assessment results", level = "INFO")
+                },
+                error = function(e) {
+                  logger(sprintf("Failed to update session dataset with assessment results: %s", e$message), level = "WARNING")
+                })
+
+              # Scroll to top of page when showing results
+              scroll_to_top_enhanced()
+
+              # Log test completion
+              if (session_save) {
+                log_session_event(
+                  event_type = "test_completed",
+                  message = "Assessment test completed (no more items)",
+                  details = list(
+                    final_theta = if (config$adaptive) rv$current_ability else NULL,
+                    final_se = if (config$adaptive) rv$current_se else NULL,
+                    total_items = length(rv$administered),
+                    total_time = as.numeric(difftime(Sys.time(), rv$session_start, units = "secs")),
+                    completion_reason = "no_more_items",
+                    timestamp = Sys.time()
+                  )
+                )
+              }
+
+              run_storage_pipeline(trigger = "assessment_complete_no_items", force = TRUE, include_cloud = TRUE)
+              logger("Final assessment data preserved", level = "INFO")
             } else {
-              shiny::updateRadioButtons(session, "item_response", selected = base::character(0))
+              rv$start_time <- Sys.time()
+              if (config$response_ui_type == "slider") {
+                shiny::updateSliderInput(session, "item_response", value = min(as.numeric(unlist(strsplit(item_bank$ResponseCategories[rv$current_item], ",")))))
+              } else if (config$response_ui_type == "dropdown") {
+                shiny::updateSelectInput(session, "item_response", selected = NULL)
+              } else {
+                if (available_packages$shinyWidgets) {
+                  shinyWidgets::updateRadioGroupButtons(session, "item_response", selected = character(0))
+                } else {
+                  shiny::updateRadioButtons(session, "item_response", selected = character(0))
+                }
+              }
             }
           }
-        }
-      }
-      
-      }, error = function(e) {
-        # Errors in stopping or item selection: stay in the assessment
-        logger(sprintf("Error after response processing: %s", e$message), level = "ERROR")
 
-        rv$submission_in_progress <- FALSE
-        rv$error_message <- NULL
-        rv$stage <- "assessment"
+        },
+        error = function(e) {
+          # Errors in stopping or item selection: stay in the assessment
+          logger(sprintf("Error after response processing: %s", e$message), level = "ERROR")
 
-        scroll_to_top_enhanced()
+          rv$submission_in_progress <- FALSE
+          rv$error_message <- NULL
+          rv$stage <- "assessment"
 
-        if (is.null(rv$current_item)) {
-          remaining_items <- setdiff(1:nrow(item_bank), rv$administered)
-          if (length(remaining_items) > 0) {
-            rv$current_item <- remaining_items[1]
-            logger("Selected the first item not yet administered after an error", level = "WARNING")
+          scroll_to_top_enhanced()
+
+          if (is.null(rv$current_item)) {
+            remaining_items <- setdiff(1:nrow(item_bank), rv$administered)
+            if (length(remaining_items) > 0) {
+              rv$current_item <- remaining_items[1]
+              logger("Selected the first item not yet administered after an error", level = "WARNING")
+            }
           }
-        }
-      })
+        })
     })
 
     output$submission_status <- shiny::renderUI({
@@ -4101,34 +4178,34 @@ launch_study <- function(
       if (session_save) {
         cleanup_session(save_final_data = TRUE)
       }
-      
+
       # A restart counts as a new participant: own id and start time, so that the
       # data file of the first run is kept
       rv$unique_session_id <- new_participant_id()
       rv$session_start_time <- Sys.time()
       session$userData$items_shown <- NULL
-      
+
       # Back to demographics, or to the first item without demographics
       rv$stage <- if (length(config$demographics) > 0) "demographics" else "assessment"
       rv$current_ability <- config$theta_prior[1]
       rv$current_se <- config$theta_prior[2]
-      
+
       scroll_to_top_enhanced()
-      rv$administered <- base::c()
-      rv$responses = base::c()
-      rv$response_times = base::c()
+      rv$administered <- c()
+      rv$responses = c()
+      rv$response_times = c()
       rv$current_item <- NULL
       rv$cat_result <- NULL
-      rv$theta_history <- base::c()
-      rv$se_history <- base::c()
+      rv$theta_history <- c()
+      rv$se_history <- c()
       rv$item_counter = 0
       rv$error_message <- NULL
       rv$feedback_message <- NULL
-      rv$item_info_cache = base::list()
-      rv$session_start <- base::Sys.time()
+      rv$item_info_cache = list()
+      rv$session_start <- Sys.time()
       rv$session_active <- TRUE
       if (rv$stage == "assessment") start_assessment()
-      
+
       if (session_save) {
         log_session_event(
           event_type = "test_restarted",
@@ -4144,18 +4221,18 @@ launch_study <- function(
           )
         )
       }
-      
+
       logger("Test restarted")
     })
   } # End of server function
-  
+
   # Cleanup when the package is unloaded or R exits (session_save only)
   if (session_save) {
     .inrep_set_cleanup_hook(function() {
       cleanup_session(save_final_data = TRUE)
       try(logger("Final cleanup completed on exit", level = "INFO"), silent = TRUE)
     })
-    
+
     reg.finalizer(environment(), function(env) {
       .inrep_run_cleanup_hook()
     }, onexit = TRUE)
@@ -4165,13 +4242,15 @@ launch_study <- function(
 
   if (launch_browser) {
     logger(sprintf("Launching study in browser at http://%s:%d", host, port), level = "INFO")
-    tryCatch({
-      shiny::runApp(app, port = port, host = host, launch.browser = TRUE)
-    }, error = function(e) {
-      logger(sprintf("Failed to launch browser: %s", e$message), level = "ERROR")
-      logger(sprintf("Running app without browser launch on port 3838. Access at: http://%s:3838", host), level = "WARNING")
-      shiny::runApp(app, port = 3838, host = host, launch.browser = FALSE)
-    })
+    tryCatch(
+      {
+        shiny::runApp(app, port = port, host = host, launch.browser = TRUE)
+      },
+      error = function(e) {
+        logger(sprintf("Failed to launch browser: %s", e$message), level = "ERROR")
+        logger(sprintf("Running app without browser launch on port 3838. Access at: http://%s:3838", host), level = "WARNING")
+        shiny::runApp(app, port = 3838, host = host, launch.browser = FALSE)
+      })
   } else {
     logger(sprintf("Study ready. Run shiny::runApp(app) or access at http://%s:%d", host, port), level = "INFO")
     return(app)
