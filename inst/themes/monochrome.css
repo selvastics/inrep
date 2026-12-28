@@ -1,5 +1,4 @@
 ﻿/* Monochrome - Minimal clarity: black/white, Lora serif headings + Inter body */
-@import url('https://fonts.googleapis.com/css2?family=Lora:wght@400;600;700&family=Inter:wght@300;400;500;600&display=swap');
 
 :root {
   --primary-color: #333333;

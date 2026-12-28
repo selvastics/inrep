@@ -499,6 +499,9 @@ launch_study <- function(
   default_language <- config$language %||% "de"
   ui_labels <- get_language_labels(default_language)
 
+  # Inter and Lora come with the package, so that no request goes to a font server
+  shiny::addResourcePath("inrep-fonts", system.file("www", "fonts", package = "inrep"))
+
   ui <- shiny::fluidPage(
     class = "full-width-app",
     if (requireNamespace("shinyjs", quietly = TRUE)) shinyjs::useShinyjs(),
@@ -506,6 +509,7 @@ launch_study <- function(
     # The files are in inst/www; layout.css comes before the theme, study.css
     # after it.
     shiny::tags$head(
+      shiny::tags$link(rel = "stylesheet", href = "inrep-fonts/fonts.css"),
       if (isTRUE(config$log_data)) shiny::tags$script(shiny::HTML(.inrep_asset("log.js"))),
       shiny::tags$style(shiny::HTML(.inrep_asset("layout.css"))),
       generate_debug_mode_js(debug_mode),

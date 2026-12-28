@@ -17,8 +17,7 @@ generate_debug_mode_js <- function(debug_mode = FALSE) {
   shiny::tags$script(shiny::HTML(.inrep_asset("debug.js")))
 }
 
-# Text of a CSS or JavaScript file in inst/www. The files are written into the
-# page, so a study needs no resource path on the server.
+# Text of a CSS or JavaScript file in inst/www, to be written into the page
 .inrep_asset <- function(file) {
   path <- system.file("www", file, package = "inrep", mustWork = TRUE)
   paste(readLines(path, encoding = "UTF-8", warn = FALSE), collapse = "\n")
