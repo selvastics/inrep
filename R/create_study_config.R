@@ -545,11 +545,6 @@ create_study_config <- function(
           }
           max_items <- length(fixed_items)
         }
-        if (isTRUE(adaptive) && min_items > length(fixed_items)) {
-          message("min_items is lowered from ", min_items, " to ", length(fixed_items),
-            ", the number of fixed_items")
-        }
-        min_items <- min(min_items, length(fixed_items))
       }
 
       # Validate item_translations
@@ -706,7 +701,7 @@ create_study_config <- function(
         gdpr_content = gdpr_content,
         show_debriefing = show_debriefing,
         debriefing_content = debriefing_content,
-        demographic_configs = demographic_configs %||% create_default_demographic_configs(demographics, input_types, get_language_labels(language)),
+        demographic_configs = demographic_configs %||% create_default_demographic_configs(demographics, input_types, language = language),
         custom_demographic_ui = custom_demographic_ui,
 
         # Custom study flow support for specific studies (e.g., Hildesheim)

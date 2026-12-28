@@ -579,3 +579,72 @@ img, svg {
     min-width: 44px !important;
   }
 }
+
+/* Progress circle of the built-in study; the colour comes from the theme */
+.progress-circle-gradient {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 120px;
+  height: 120px;
+  background: transparent;
+}
+.progress-circle-gradient svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+}
+.progress-circle-gradient .progress-bg,
+.progress-circle-gradient .progress {
+  fill: none;
+  stroke-width: 8;
+}
+.progress-circle-gradient .progress-bg {
+  stroke: #e0e0e0;
+}
+.progress-circle-gradient .progress {
+  stroke: var(--progress-color);
+}
+.progress-circle-gradient .tiny-full {
+  stroke: var(--progress-color);
+  stroke-width: 3;
+  fill: none;
+  opacity: 0.5;
+}
+.progress-circle-gradient span {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  margin-left: -30px;
+  margin-top: -15px;
+  font-family: 'Helvetica Neue', 'Arial', sans-serif;
+  font-size: 20px;
+  font-weight: 500;
+  color: var(--text-color);
+}
+
+/* Slider of a background question ---- */
+.inrep-slider-wrapper .irs {
+  margin-top: 15px !important;
+  margin-bottom: 25px !important;
+}
+.inrep-slider-wrapper .irs-line,
+.inrep-slider-wrapper .irs-bar {
+  height: 8px !important;
+}
+.inrep-slider-wrapper .irs-handle {
+  width: 20px !important;
+  height: 20px !important;
+  top: 20px !important;
+  cursor: pointer !important;
+}
+.inrep-slider-wrapper .irs-min,
+.inrep-slider-wrapper .irs-max,
+.inrep-slider-wrapper .irs-grid {
+  display: none !important;
+}
+.inrep-slider-wrapper .irs-single {
+  top: -5px !important;
+}

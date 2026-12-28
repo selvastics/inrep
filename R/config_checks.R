@@ -236,10 +236,10 @@ handle_extreme_parameters <- function(params) {
 #' Create Response Report
 #'
 #' Builds a table of the administered items with the responses and response
-#' times. For GRM, optional labels are taken from a fixed five-point agreement
-#' scale in the study language; they are only correct for items with that
-#' scale. For other models, responses coded 1 are shown as "Correct" when the
-#' bank has an \code{Answer} column.
+#' times. For GRM, the labels of the response categories are the agreement
+#' labels that the item pages show in the study language. For other models,
+#' responses coded 1 are shown as "Correct" when the bank has an \code{Answer}
+#' column.
 #'
 #' @param config Study configuration object
 #' @param cat_result List with \code{administered}, \code{responses} and
@@ -268,19 +268,15 @@ create_response_report <- function(config, cat_result, item_bank, include_labels
       check.names = FALSE
     )
 
-    # Add response labels if requested
-    if (include_labels && isTRUE(config$language %in% c("en", "de", "es", "fr"))) {
-      response_labels <- switch(config$language,
-        "en" = c("Strongly Disagree", "Disagree", "Neutral", "Agree", "Strongly Agree"),
-        "de" = c("Stark ablehnen", "Ablehnen", "Neutral", "Zustimmen", "Stark zustimmen"),
-        "es" = c("Totalmente en desacuerdo", "En desacuerdo", "Neutral", "De acuerdo", "Totalmente de acuerdo"),
-        "fr" = c("Fortement en d\u00E9saccord", "En d\u00E9saccord", "Neutre", "D'accord", "Fortement d'accord")
-      )
-
-      # Add response labels column
-      dat$Response_Label <- response_labels[responses]
-
-      # Reorder columns
+    # Labels of the response categories, as on the item pages
+    if (include_labels) {
+      language <- config$language %||% "en"
+      dat$Response_Label <- vapply(seq_along(items), function(i) {
+        categories <- strsplit(as.character(item_bank$ResponseCategories[items[i]] %||% "1,2,3,4,5"), ",")[[1]]
+        categories <- suppressWarnings(as.numeric(categories))
+        labels <- get_response_labels("likert", categories, language)
+        as.character(labels[match(responses[i], categories)])
+      }, character(1))
       dat <- dat[, c("Item", "Response", "Response_Label", "Time")]
     }
 

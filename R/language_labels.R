@@ -1,6 +1,5 @@
 # UI labels for English (en), German (de), Spanish (es), French (fr) and
-# Persian (fa). The hildesheim_* labels exist only in en and de; get_label()
-# falls back to English for keys missing in a language.
+# Persian (fa). get_label() falls back to English for keys missing in a language.
 #
 # The consent and data protection labels are wording aids for templates.
 # They do not make a study GDPR compliant: the legal basis, controller,
@@ -41,7 +40,7 @@ LANGUAGE_DICTIONARY <- list(
     restart_button = "Restart",
     save_button = "Download Report",
     select_option = "Select...",
-    
+
     # Results section
     results_title = "Assessment Results",
     proficiency = "Trait Score",
@@ -49,10 +48,7 @@ LANGUAGE_DICTIONARY <- list(
     items_administered = "Items Completed",
     recommendations = "Recommendations",
     assessment_complete = "Assessment Complete",
-    analysis_completed = "Analysis completed",
-    return_dashboard = "Return to Dashboard",
-    view_backend = "View Analysis Backend",
-    
+
     # Feedback messages
     feedback_correct = "Correct",
     feedback_incorrect = "Incorrect",
@@ -67,42 +63,33 @@ LANGUAGE_DICTIONARY <- list(
     no_responses_available = "<p>No responses available for analysis.</p>",
     demo_error = "Please complete all required fields.",
     age_error = "Please enter a valid age (1-150).",
-    
+
     # Consent section
     consent_title = "Research Study Consent",
-    consent_welcome = "Welcome to the Cognitive Assessment Study. Please read the information below and provide your consent to participate.",
     consent_purpose_label = "Purpose:",
-    consent_purpose_text = "This study investigates cognitive abilities using standardized assessment items. Your responses will be used for research purposes only.",
     consent_privacy_label = "Data Privacy:",
     consent_privacy_text = "Data handling and storage are described in the study's data protection information.",
     consent_voluntary_label = "Voluntary Participation:",
     consent_voluntary_text = "You may withdraw at any time without penalty.",
     consent_checkbox_text = "I have read and understood the information above and consent to participate.",
-    
+
     # Instructions section
     instructions_title = "Instructions",
     instructions_text = "Please read the instructions carefully before starting the assessment.",
     instructions_read_carefully = "Please read the instructions carefully before starting the assessment.",
-    instructions_cognitive_tasks = "You will complete a series of cognitive tasks assessing memory, speed, and executive function.",
     instructions_answer_accurately = "Answer each question as accurately and quickly as possible.",
     instructions_progress_display = "Your progress will be displayed at the top of the screen.",
     instructions_no_right_wrong = "There are no right or wrong answers; please try your best.",
     instructions_click_begin = "Click 'Begin Assessment' when you are ready.",
-    
+
     # Assessment section
-    cognitive_assessment = "Cognitive Assessment",
-    live_analysis_active = "Live Analysis Active",
     participant_id = "ID: %s",
-    session_time = "12:34",
     question_progress = "Question %d of %d",
-    completion_percentage = "%d%% Complete",
-    difficulty_load_format = "Difficulty: %s | Load: %s",
     item_number = "Item %d",
-    analysis_type_format = "Analysis: %s",
     loading_question = "Loading question...",
     preparing = "Preparing...",
     select_answer = "Select your answer:",
-    
+
     # Demographics
     age_label = "Age",
     gender_label = "Gender",
@@ -124,11 +111,7 @@ LANGUAGE_DICTIONARY <- list(
     education_master = "Master's Degree",
     education_doctorate = "Doctorate",
     education_other = "Other",
-    
-    # Welcome section
-    welcome_title = "Welcome to the Cognitive Assessment Study",
-    welcome_description = "Your participation helps advance cognitive science. Your responses are analysed for research purposes.",
-    participate_button = "Participate in Study",
+
     
     # Study flow headings
     study_overview = "Study Overview",
@@ -153,39 +136,53 @@ LANGUAGE_DICTIONARY <- list(
     next_steps = "Next Steps",
     additional_resources = "Additional Resources",
     support_and_concerns = "Support and Concerns",
-    
+
     # Study flow labels
     voluntary_participation = "Voluntary Participation",
     data_protection = "Data Protection",
     technical_requirements = "Technical Requirements",
     principal_investigator = "Principal Investigator",
     institution = "Institution",
-    study_purpose_label = "Study Purpose",
     publication = "Publication",
     risks = "Risks",
     benefits = "Benefits",
-    research_team = "Research Team",
-    ethics_committee = "Ethics Committee",
     address = "Address",
     email = "Email",
     data_protection_officer = "Data Protection Officer",
     supervisory_authority = "Supervisory Authority",
-    
-    # Hildesheim Study Specific Labels
-    hildesheim_welcome_title = "Welcome to the HilFo Study",
-    hildesheim_dear_students = "Dear Students,",
-    hildesheim_intro_text = "In the statistical methods exercises, we want to work with illustrative data that comes from you. Therefore, we want to learn a few things about you.",
-    hildesheim_survey_coverage = "Since we want to enable various analyses, the questionnaire covers different topic areas that are partially independent of each other.",
-    hildesheim_anonymity = "Your information is of course anonymous; no personal evaluation of the data will take place.",
-    hildesheim_data_usage = "The data is generated by first-semester psychology bachelor students and used in this year group, possibly also in later year groups.",
-    hildesheim_statements = "In the following, statements will be presented to you. We ask you to indicate the extent to which you agree with them.",
-    hildesheim_no_right_wrong = "There are no wrong or right answers. Please answer the questions as they best match your opinion.",
-    hildesheim_duration = "The survey takes about 10-15 minutes.",
-    hildesheim_consent_title = "Consent Declaration",
-    hildesheim_consent_text = "I agree to participate in the survey",
-    hildesheim_language_switch = "Deutsche Version"
+
+    # Limits of number fields, built-in results page
+    number_between = "Please enter a number from %s to %s.",
+    number_min = "Please enter a number of at least %s.",
+    number_max = "Please enter a number of at most %s.",
+    yes = "Yes",
+    no = "No",
+    adaptive_note = "The assessment will adapt based on your responses.",
+    processing_response = "Processing your response... Please wait.",
+    response_not_stored = "Your response could not be processed. Please answer this question again.",
+    results_summary = "Assessment Summary",
+    items_completed = "Items completed:",
+    ability_estimate = "Estimated ability:",
+    standard_error = "Standard error:",
+    domain_coverage = "Domain Coverage",
+    item_difficulty_trend = "Item Difficulty Trend",
+    item_difficulty = "Difficulty",
+    ability_progression = "Ability Progression",
+    item_number_axis = "Item Number",
+    items_axis = "Items",
+    export_results = "Export Your Results",
+    download_pdf = "Download PDF Report",
+    print_hint = "Use your browser's print dialog to save as PDF (Ctrl+P or Cmd+P)",
+    download_dataset = "Download Complete Dataset",
+    no_recommendations = "No recommendations available.",
+    report_failed = "The report could not be created.",
+    table_item = "Item",
+    table_response = "Response",
+    table_response_label = "Response label",
+    table_correct = "Correct answer",
+    table_time = "Time (s)"
   ),
-  
+
   de = list(
     # Basic UI elements
     demo_title = "Demografische Informationen",
@@ -219,7 +216,7 @@ LANGUAGE_DICTIONARY <- list(
     restart_button = "Neu starten",
     save_button = "Bericht herunterladen",
     select_option = "Ausw\u00E4hlen...",
-    
+
     # Results section
     results_title = "Ergebnisse",
     proficiency = "Merkmalswert",
@@ -227,10 +224,7 @@ LANGUAGE_DICTIONARY <- list(
     items_administered = "Bearbeitete Items",
     recommendations = "Empfehlungen",
     assessment_complete = "Abgeschlossen",
-    analysis_completed = "Analyse abgeschlossen",
-    return_dashboard = "Zum Dashboard zur\u00FCckkehren",
-    view_backend = "Analyse-Backend anzeigen",
-    
+
     # Feedback messages
     feedback_correct = "Korrekt",
     feedback_incorrect = "Falsch",
@@ -245,42 +239,33 @@ LANGUAGE_DICTIONARY <- list(
     no_responses_available = "<p>Keine Antworten zur Auswertung verf\u00FCgbar.</p>",
     demo_error = "Bitte f\u00FCllen Sie alle erforderlichen Felder aus.",
     age_error = "Bitte geben Sie ein g\u00FCltiges Alter ein (1-150).",
-    
+
     # Consent section
     consent_title = "Einverst\u00E4ndniserkl\u00E4rung zur Forschungsstudie",
-    consent_welcome = "Willkommen zur Studie. Bitte lesen Sie die folgenden Informationen und geben Sie Ihre Zustimmung zur Teilnahme.",
     consent_purpose_label = "Zweck:",
-    consent_purpose_text = "Diese Studie untersucht kognitive F\u00E4higkeiten mit standardisierten Aufgaben. Ihre Antworten werden nur zu Forschungszwecken verwendet.",
     consent_privacy_label = "Datenschutz:",
     consent_privacy_text = "Die Antworten werden gespeichert und gem\u00E4\u00DF den angegebenen Datenschutzinformationen verarbeitet.",
     consent_voluntary_label = "Freiwillige Teilnahme:",
     consent_voluntary_text = "Sie k\u00F6nnen Ihre Teilnahme jederzeit ohne Nachteile beenden.",
     consent_checkbox_text = "Ich habe die obigen Informationen gelesen und verstanden und stimme der Teilnahme zu.",
-    
+
     # Instructions section
     instructions_title = "Anweisungen",
     instructions_text = "Bitte lesen Sie die Anweisungen sorgf\u00E4ltig durch, bevor Sie beginnen.",
     instructions_read_carefully = "Bitte lesen Sie die Anweisungen sorgf\u00E4ltig durch, bevor Sie beginnen.",
-    instructions_cognitive_tasks = "Sie werden eine Reihe von kognitiven Aufgaben absolvieren, die Ged\u00E4chtnis, Geschwindigkeit und exekutive Funktionen erfassen.",
     instructions_answer_accurately = "Beantworten Sie jede Frage so genau und schnell wie m\u00F6glich.",
     instructions_progress_display = "Ihr Fortschritt wird oben auf dem Bildschirm angezeigt.",
     instructions_no_right_wrong = "Es gibt keine richtigen oder falschen Antworten; versuchen Sie Ihr Bestes.",
     instructions_click_begin = "Klicken Sie auf 'Beginnen', wenn Sie bereit sind.",
-    
+
     # Assessment section
-    cognitive_assessment = "Kognitiver Test",
-    live_analysis_active = "Live-Analyse aktiv",
     participant_id = "ID: %s",
-    session_time = "12:34",
     question_progress = "Frage %d von %d",
-    completion_percentage = "%d%% abgeschlossen",
-    difficulty_load_format = "Schwierigkeit: %s | Belastung: %s",
     item_number = "Item %d",
-    analysis_type_format = "Analyse: %s",
     loading_question = "Frage wird geladen...",
     preparing = "Wird vorbereitet...",
     select_answer = "W\u00E4hlen Sie Ihre Antwort:",
-    
+
     # Demographics
     age_label = "Alter",
     gender_label = "Geschlecht",
@@ -302,11 +287,7 @@ LANGUAGE_DICTIONARY <- list(
     education_master = "Master-Abschluss",
     education_doctorate = "Promotion",
     education_other = "Andere",
-    
-    # Welcome section
-    welcome_title = "Willkommen zur Studie",
-    welcome_description = "Ihre Teilnahme hilft dabei, die Kognitionswissenschaft voranzubringen. Die Antworten werden f\u00FCr Forschungszwecke ausgewertet.",
-    participate_button = "An der Studie teilnehmen",
+
     
     # Study flow headings
     study_overview = "Studien\u00FCbersicht",
@@ -331,39 +312,53 @@ LANGUAGE_DICTIONARY <- list(
     next_steps = "N\u00E4chste Schritte",
     additional_resources = "Zus\u00E4tzliche Ressourcen",
     support_and_concerns = "Unterst\u00FCtzung und Bedenken",
-    
+
     # Study flow labels
     voluntary_participation = "Freiwillige Teilnahme",
     data_protection = "Datenschutz",
     technical_requirements = "Technische Anforderungen",
     principal_investigator = "Studienleitung",
     institution = "Institution",
-    study_purpose_label = "Studienzweck",
     publication = "Ver\u00F6ffentlichung",
     risks = "Risiken",
     benefits = "Nutzen",
-    research_team = "Forschungsteam",
-    ethics_committee = "Ethikkommission",
     address = "Adresse",
     email = "E-Mail",
     data_protection_officer = "Datenschutzbeauftragter",
     supervisory_authority = "Aufsichtsbeh\u00F6rde",
-    
-         # Hildesheim Study Specific Labels
-     hildesheim_welcome_title = "Willkommen zur HilFo Studie",
-     hildesheim_dear_students = "Liebe Studierende,",
-     hildesheim_intro_text = "In den \u00DCbungen zu den statistischen Verfahren wollen wir mit anschaulichen Daten arbeiten, die von Ihnen selbst stammen. Deswegen wollen wir ein paar Dinge von Ihnen erfahren.",
-     hildesheim_survey_coverage = "Da wir verschiedene Auswertungen erm\u00F6glichen wollen, deckt der Fragebogen verschiedene Themenbereiche ab, die voneinander teilweise unabh\u00E4ngig sind.",
-     hildesheim_anonymity = "Ihre Angaben sind dabei selbstverst\u00E4ndlich anonym, es wird keine personenbezogene Auswertung der Daten stattfinden.",
-     hildesheim_data_usage = "Die Daten werden von den Erstsemestern Psychologie im Bachelor generiert und in diesem Jahrgang genutzt, m\u00F6glicherweise auch in sp\u00E4teren Jahrg\u00E4ngen.",
-     hildesheim_statements = "Im Folgenden werden Ihnen dazu Aussagen pr\u00E4sentiert. Wir bitten Sie anzugeben, inwieweit Sie diesen zustimmen.",
-     hildesheim_no_right_wrong = "Es gibt keine falschen oder richtigen Antworten. Bitte beantworten Sie die Fragen so, wie es Ihrer Meinung am ehesten entspricht.",
-     hildesheim_duration = "Die Befragung dauert etwa 10-15 Minuten.",
-     hildesheim_consent_title = "Einverst\u00E4ndniserkl\u00E4rung",
-     hildesheim_consent_text = "Ich bin mit der Teilnahme an der Befragung einverstanden",
-     hildesheim_language_switch = "English Version"
+
+    # Limits of number fields, built-in results page
+    number_between = "Bitte geben Sie eine Zahl von %s bis %s ein.",
+    number_min = "Bitte geben Sie eine Zahl ab %s ein.",
+    number_max = "Bitte geben Sie eine Zahl bis %s ein.",
+    yes = "Ja",
+    no = "Nein",
+    adaptive_note = "Welche Fragen folgen, h\u00E4ngt von Ihren Antworten ab.",
+    processing_response = "Ihre Antwort wird verarbeitet. Bitte warten.",
+    response_not_stored = "Ihre Antwort konnte nicht verarbeitet werden. Bitte beantworten Sie diese Frage noch einmal.",
+    results_summary = "Zusammenfassung",
+    items_completed = "Bearbeitete Fragen:",
+    ability_estimate = "Gesch\u00E4tzter Wert:",
+    standard_error = "Standardfehler:",
+    domain_coverage = "Fragen pro Bereich",
+    item_difficulty_trend = "Schwierigkeit der Fragen",
+    item_difficulty = "Schwierigkeit",
+    ability_progression = "Verlauf der Sch\u00E4tzung",
+    item_number_axis = "Nummer der Frage",
+    items_axis = "Fragen",
+    export_results = "Ergebnisse speichern",
+    download_pdf = "Als PDF speichern",
+    print_hint = "Im Druckdialog des Browsers k\u00F6nnen Sie die Seite als PDF speichern (Strg+P oder Cmd+P)",
+    download_dataset = "Alle Daten herunterladen",
+    no_recommendations = "Keine Empfehlungen vorhanden.",
+    report_failed = "Die R\u00FCckmeldung konnte nicht erstellt werden.",
+    table_item = "Frage",
+    table_response = "Antwort",
+    table_response_label = "Bedeutung",
+    table_correct = "Richtige Antwort",
+    table_time = "Zeit (s)"
   ),
-  
+
   es = list(
     # Basic UI elements
     demo_title = "Informaci\u00F3n Demogr\u00E1fica",
@@ -397,7 +392,7 @@ LANGUAGE_DICTIONARY <- list(
     restart_button = "Reiniciar",
     save_button = "Descargar Reporte",
     select_option = "Seleccionar...",
-    
+
     # Results section
     results_title = "Resultados de la Evaluaci\u00F3n",
     proficiency = "Puntuaci\u00F3n del Rasgo",
@@ -405,10 +400,7 @@ LANGUAGE_DICTIONARY <- list(
     items_administered = "Elementos Completados",
     recommendations = "Recomendaciones",
     assessment_complete = "Evaluaci\u00F3n Completada",
-    analysis_completed = "An\u00E1lisis completado",
-    return_dashboard = "Volver al Panel",
-    view_backend = "Ver Backend de An\u00E1lisis",
-    
+
     # Feedback messages
     feedback_correct = "Correcto",
     feedback_incorrect = "Incorrecto",
@@ -423,42 +415,33 @@ LANGUAGE_DICTIONARY <- list(
     no_responses_available = "<p>No hay respuestas disponibles para el an\u00E1lisis.</p>",
     demo_error = "Por favor complete todos los campos requeridos.",
     age_error = "Por favor ingrese una edad v\u00E1lida (1-150).",
-    
+
     # Consent section
     consent_title = "Consentimiento del Estudio de Investigaci\u00F3n",
-    consent_welcome = "Bienvenido al Estudio de Evaluaci\u00F3n Cognitiva. Por favor lea la informaci\u00F3n a continuaci\u00F3n y proporcione su consentimiento para participar.",
     consent_purpose_label = "Prop\u00F3sito:",
-    consent_purpose_text = "Este estudio investiga habilidades cognitivas usando elementos de evaluaci\u00F3n estandarizados. Sus respuestas ser\u00E1n usadas solo para prop\u00F3sitos de investigaci\u00F3n.",
     consent_privacy_label = "Privacidad de Datos:",
     consent_privacy_text = "El tratamiento y almacenamiento de los datos se describen en la informaci\u00F3n de protecci\u00F3n de datos del estudio.",
     consent_voluntary_label = "Participaci\u00F3n Voluntaria:",
     consent_voluntary_text = "Puede retirarse en cualquier momento sin penalizaci\u00F3n.",
     consent_checkbox_text = "He le\u00EDdo y entendido la informaci\u00F3n anterior y consiento en participar.",
-    
+
     # Instructions section
     instructions_title = "Instrucciones",
     instructions_text = "Por favor lea las instrucciones cuidadosamente antes de comenzar la evaluaci\u00F3n.",
     instructions_read_carefully = "Por favor lea las instrucciones cuidadosamente antes de comenzar la evaluaci\u00F3n.",
-    instructions_cognitive_tasks = "Completar\u00E1 una serie de tareas cognitivas evaluando memoria, velocidad y funci\u00F3n ejecutiva.",
     instructions_answer_accurately = "Responda cada pregunta tan precisa y r\u00E1pidamente como sea posible.",
     instructions_progress_display = "Su progreso se mostrar\u00E1 en la parte superior de la pantalla.",
     instructions_no_right_wrong = "No hay respuestas correctas o incorrectas; por favor haga lo mejor posible.",
     instructions_click_begin = "Haga clic en 'Comenzar Evaluaci\u00F3n' cuando est\u00E9 listo.",
-    
+
     # Assessment section
-    cognitive_assessment = "Evaluaci\u00F3n Cognitiva",
-    live_analysis_active = "An\u00E1lisis en Vivo Activo",
     participant_id = "ID: %s",
-    session_time = "12:34",
     question_progress = "Pregunta %d de %d",
-    completion_percentage = "%d%% Completado",
-    difficulty_load_format = "Dificultad: %s | Carga: %s",
     item_number = "Elemento %d",
-    analysis_type_format = "An\u00E1lisis: %s",
     loading_question = "Cargando pregunta...",
     preparing = "Preparando...",
     select_answer = "Seleccione su respuesta:",
-    
+
     # Demographics
     age_label = "Edad",
     gender_label = "G\u00E9nero",
@@ -480,11 +463,7 @@ LANGUAGE_DICTIONARY <- list(
     education_master = "Maestr\u00EDa",
     education_doctorate = "Doctorado",
     education_other = "Otro",
-    
-    # Welcome section
-    welcome_title = "Bienvenido al Estudio de Evaluaci\u00F3n Cognitiva",
-    welcome_description = "Su participaci\u00F3n ayuda a avanzar en la ciencia cognitiva. Sus respuestas se analizan con fines de investigaci\u00F3n acad\u00E9mica.",
-    participate_button = "Participar en el Estudio",
+
     
     # Study flow headings
     study_overview = "Resumen del Estudio",
@@ -509,25 +488,53 @@ LANGUAGE_DICTIONARY <- list(
     next_steps = "Pr\u00F3ximos Pasos",
     additional_resources = "Recursos Adicionales",
     support_and_concerns = "Apoyo y Preocupaciones",
-    
+
     # Study flow labels
     voluntary_participation = "Participaci\u00F3n Voluntaria",
     data_protection = "Protecci\u00F3n de Datos",
     technical_requirements = "Requisitos T\u00E9cnicos",
     principal_investigator = "Investigador Principal",
     institution = "Instituci\u00F3n",
-    study_purpose_label = "Prop\u00F3sito del Estudio",
     publication = "Publicaci\u00F3n",
     risks = "Riesgos",
     benefits = "Beneficios",
-    research_team = "Equipo de Investigaci\u00F3n",
-    ethics_committee = "Comit\u00E9 de \u00C9tica",
     address = "Direcci\u00F3n",
     email = "Correo Electr\u00F3nico",
     data_protection_officer = "Delegado de Protecci\u00F3n de Datos",
-    supervisory_authority = "Autoridad de Control"
+    supervisory_authority = "Autoridad de Control",
+
+    # Limits of number fields, built-in results page
+    number_between = "Por favor, introduzca un n\u00FAmero entre %s y %s.",
+    number_min = "Por favor, introduzca un n\u00FAmero a partir de %s.",
+    number_max = "Por favor, introduzca un n\u00FAmero de hasta %s.",
+    yes = "S\u00ED",
+    no = "No",
+    adaptive_note = "Las preguntas siguientes dependen de sus respuestas.",
+    processing_response = "Procesando su respuesta. Espere, por favor.",
+    response_not_stored = "No se pudo procesar su respuesta. Por favor, responda de nuevo a esta pregunta.",
+    results_summary = "Resumen",
+    items_completed = "Preguntas respondidas:",
+    ability_estimate = "Valor estimado:",
+    standard_error = "Error est\u00E1ndar:",
+    domain_coverage = "Preguntas por \u00E1rea",
+    item_difficulty_trend = "Dificultad de las preguntas",
+    item_difficulty = "Dificultad",
+    ability_progression = "Evoluci\u00F3n de la estimaci\u00F3n",
+    item_number_axis = "N\u00FAmero de pregunta",
+    items_axis = "Preguntas",
+    export_results = "Guardar los resultados",
+    download_pdf = "Guardar como PDF",
+    print_hint = "En el di\u00E1logo de impresi\u00F3n del navegador puede guardar la p\u00E1gina como PDF (Ctrl+P o Cmd+P)",
+    download_dataset = "Descargar todos los datos",
+    no_recommendations = "No hay recomendaciones.",
+    report_failed = "No se pudo crear el informe.",
+    table_item = "Pregunta",
+    table_response = "Respuesta",
+    table_response_label = "Significado",
+    table_correct = "Respuesta correcta",
+    table_time = "Tiempo (s)"
   ),
-  
+
   fr = list(
     # Basic UI elements
     demo_title = "Informations D\u00E9mographiques",
@@ -561,7 +568,7 @@ LANGUAGE_DICTIONARY <- list(
     restart_button = "Red\u00E9marrer",
     save_button = "T\u00E9l\u00E9charger le Rapport",
     select_option = "S\u00E9lectionner...",
-    
+
     # Results section
     results_title = "R\u00E9sultats de l'\u00C9valuation",
     proficiency = "Score du Trait",
@@ -569,10 +576,7 @@ LANGUAGE_DICTIONARY <- list(
     items_administered = "\u00C9l\u00E9ments Termin\u00E9s",
     recommendations = "Recommandations",
     assessment_complete = "\u00C9valuation Termin\u00E9e",
-    analysis_completed = "Analyse termin\u00E9e",
-    return_dashboard = "Retour au Tableau de Bord",
-    view_backend = "Voir le Backend d'Analyse",
-    
+
     # Feedback messages
     feedback_correct = "Correct",
     feedback_incorrect = "Incorrect",
@@ -587,42 +591,33 @@ LANGUAGE_DICTIONARY <- list(
     no_responses_available = "<p>Aucune r\u00E9ponse disponible pour l'analyse.</p>",
     demo_error = "Veuillez remplir tous les champs requis.",
     age_error = "Veuillez entrer un \u00E2ge valide (1-150).",
-    
+
     # Consent section
     consent_title = "Consentement \u00E0 l'\u00C9tude de Recherche",
-    consent_welcome = "Bienvenue \u00E0 l'\u00C9tude d'\u00C9valuation Cognitive. Veuillez lire les informations ci-dessous et fournir votre consentement pour participer.",
     consent_purpose_label = "But :",
-    consent_purpose_text = "Cette \u00E9tude examine les capacit\u00E9s cognitives en utilisant des \u00E9l\u00E9ments d'\u00E9valuation standardis\u00E9s. Vos r\u00E9ponses seront utilis\u00E9es uniquement \u00E0 des fins de recherche.",
     consent_privacy_label = "Confidentialit\u00E9 des Donn\u00E9es :",
     consent_privacy_text = "Toutes les donn\u00E9es sont stock\u00E9es en toute s\u00E9curit\u00E9 et trait\u00E9es conform\u00E9ment aux directives institutionnelles et RGPD.",
     consent_voluntary_label = "Participation Volontaire :",
     consent_voluntary_text = "Vous pouvez vous retirer \u00E0 tout moment sans p\u00E9nalit\u00E9.",
     consent_checkbox_text = "J'ai lu et compris les informations ci-dessus et consens \u00E0 participer.",
-    
+
     # Instructions section
     instructions_title = "Instructions",
     instructions_text = "Veuillez lire attentivement les instructions avant de commencer l'\u00E9valuation.",
     instructions_read_carefully = "Veuillez lire attentivement les instructions avant de commencer l'\u00E9valuation.",
-    instructions_cognitive_tasks = "Vous effectuerez une s\u00E9rie de t\u00E2ches cognitives \u00E9valuant la m\u00E9moire, la vitesse et la fonction ex\u00E9cutive.",
     instructions_answer_accurately = "R\u00E9pondez \u00E0 chaque question aussi pr\u00E9cis\u00E9ment et rapidement que possible.",
     instructions_progress_display = "Votre progression sera affich\u00E9e en haut de l'\u00E9cran.",
     instructions_no_right_wrong = "Il n'y a pas de bonnes ou mauvaises r\u00E9ponses ; faites de votre mieux.",
     instructions_click_begin = "Cliquez sur 'Commencer l'\u00C9valuation' quand vous \u00EAtes pr\u00EAt.",
-    
+
     # Assessment section
-    cognitive_assessment = "\u00C9valuation Cognitive",
-    live_analysis_active = "Analyse en Direct Active",
     participant_id = "ID : %s",
-    session_time = "12:34",
     question_progress = "Question %d sur %d",
-    completion_percentage = "%d%% Termin\u00E9",
-    difficulty_load_format = "Difficult\u00E9 : %s | Charge : %s",
     item_number = "\u00C9l\u00E9ment %d",
-    analysis_type_format = "Analyse : %s",
     loading_question = "Chargement de la question...",
     preparing = "Pr\u00E9paration...",
     select_answer = "S\u00E9lectionnez votre r\u00E9ponse :",
-    
+
     # Demographics
     age_label = "\u00C2ge",
     gender_label = "Genre",
@@ -644,11 +639,7 @@ LANGUAGE_DICTIONARY <- list(
     education_master = "Master",
     education_doctorate = "Doctorat",
     education_other = "Autre",
-    
-    # Welcome section
-    welcome_title = "Bienvenue \u00E0 l'\u00C9tude d'\u00C9valuation Cognitive",
-    welcome_description = "Votre participation aide \u00E0 faire progresser la science cognitive. Toutes les donn\u00E9es sont utilis\u00E9es uniquement pour la recherche acad\u00E9mique.",
-    participate_button = "Participer \u00E0 l'\u00C9tude",
+
     
     # Study flow headings
     study_overview = "Aper\u00E7u de l'\u00C9tude",
@@ -673,23 +664,51 @@ LANGUAGE_DICTIONARY <- list(
     next_steps = "Prochaines \u00C9tapes",
     additional_resources = "Ressources Suppl\u00E9mentaires",
     support_and_concerns = "Soutien et Pr\u00E9occupations",
-    
+
     # Study flow labels
     voluntary_participation = "Participation Volontaire",
     data_protection = "Protection des Donn\u00E9es",
     technical_requirements = "Exigences Techniques",
     principal_investigator = "Chercheur Principal",
     institution = "Institution",
-    study_purpose_label = "But de l'\u00C9tude",
     publication = "Publication",
     risks = "Risques",
     benefits = "Avantages",
-    research_team = "\u00C9quipe de Recherche",
-    ethics_committee = "Comit\u00E9 d'\u00C9thique",
     address = "Adresse",
     email = "E-mail",
     data_protection_officer = "D\u00E9l\u00E9gu\u00E9 \u00E0 la Protection des Donn\u00E9es",
-    supervisory_authority = "Autorit\u00E9 de Surveillance"
+    supervisory_authority = "Autorit\u00E9 de Surveillance",
+
+    # Limits of number fields, built-in results page
+    number_between = "Veuillez entrer un nombre entre %s et %s.",
+    number_min = "Veuillez entrer un nombre \u00E0 partir de %s.",
+    number_max = "Veuillez entrer un nombre inf\u00E9rieur ou \u00E9gal \u00E0 %s.",
+    yes = "Oui",
+    no = "Non",
+    adaptive_note = "Les questions suivantes d\u00E9pendent de vos r\u00E9ponses.",
+    processing_response = "Traitement de votre r\u00E9ponse. Veuillez patienter.",
+    response_not_stored = "Votre r\u00E9ponse n'a pas pu \u00EAtre trait\u00E9e. Veuillez r\u00E9pondre \u00E0 nouveau \u00E0 cette question.",
+    results_summary = "R\u00E9sum\u00E9",
+    items_completed = "Questions trait\u00E9es :",
+    ability_estimate = "Valeur estim\u00E9e :",
+    standard_error = "Erreur standard :",
+    domain_coverage = "Questions par domaine",
+    item_difficulty_trend = "Difficult\u00E9 des questions",
+    item_difficulty = "Difficult\u00E9",
+    ability_progression = "\u00C9volution de l'estimation",
+    item_number_axis = "Num\u00E9ro de la question",
+    items_axis = "Questions",
+    export_results = "Enregistrer les r\u00E9sultats",
+    download_pdf = "Enregistrer en PDF",
+    print_hint = "La bo\u00EEte de dialogue d'impression du navigateur permet d'enregistrer la page en PDF (Ctrl+P ou Cmd+P)",
+    download_dataset = "T\u00E9l\u00E9charger toutes les donn\u00E9es",
+    no_recommendations = "Aucune recommandation.",
+    report_failed = "Le rapport n'a pas pu \u00EAtre cr\u00E9\u00E9.",
+    table_item = "Question",
+    table_response = "R\u00E9ponse",
+    table_response_label = "Signification",
+    table_correct = "Bonne r\u00E9ponse",
+    table_time = "Temps (s)"
   ),
 
   fa = list(
@@ -733,9 +752,6 @@ LANGUAGE_DICTIONARY <- list(
     items_administered = "\u0633\u0648\u0627\u0644\u0627\u062a \u062a\u06a9\u0645\u06cc\u0644\u200c\u0634\u062f\u0647",
     recommendations = "\u062a\u0648\u0635\u06cc\u0647\u200c\u0647\u0627",
     assessment_complete = "\u0627\u0631\u0632\u06cc\u0627\u0628\u06cc \u062a\u06a9\u0645\u06cc\u0644 \u0634\u062f",
-    analysis_completed = "\u062a\u062d\u0644\u06cc\u0644 \u062a\u06a9\u0645\u06cc\u0644 \u0634\u062f",
-    return_dashboard = "\u0628\u0627\u0632\u06af\u0634\u062a \u0628\u0647 \u062f\u0627\u0634\u0628\u0648\u0631\u062f",
-    view_backend = "\u0645\u0634\u0627\u0647\u062f\u0647 \u062a\u062d\u0644\u06cc\u0644",
 
     # Feedback messages
     feedback_correct = "\u0635\u062d\u06cc\u062d",
@@ -754,9 +770,7 @@ LANGUAGE_DICTIONARY <- list(
 
     # Consent section
     consent_title = "\u0631\u0636\u0627\u06cc\u062a\u200c\u0646\u0627\u0645\u0647 \u0645\u0637\u0627\u0644\u0639\u0647",
-    consent_welcome = "\u0628\u0647 \u0645\u0637\u0627\u0644\u0639\u0647 \u062e\u0648\u0634 \u0622\u0645\u062f\u06cc\u062f. \u0644\u0637\u0641\u0627\u064b \u0627\u0637\u0644\u0627\u0639\u0627\u062a \u0632\u06cc\u0631 \u0631\u0627 \u0628\u062e\u0648\u0627\u0646\u06cc\u062f \u0648 \u0631\u0636\u0627\u06cc\u062a \u062e\u0648\u062f \u0631\u0627 \u0627\u0639\u0644\u0627\u0645 \u06a9\u0646\u06cc\u062f.",
     consent_purpose_label = "\u0647\u062f\u0641:",
-    consent_purpose_text = "\u0627\u06cc\u0646 \u0645\u0637\u0627\u0644\u0639\u0647 \u062a\u0648\u0627\u0646\u0627\u06cc\u06cc\u200c\u0647\u0627\u06cc \u0634\u0646\u0627\u062e\u062a\u06cc \u0631\u0627 \u0628\u0627 \u0622\u0632\u0645\u0648\u0646\u200c\u0647\u0627\u06cc \u0627\u0633\u062a\u0627\u0646\u062f\u0627\u0631\u062f \u0628\u0631\u0631\u0633\u06cc \u0645\u06cc\u200c\u06a9\u0646\u062f.",
     consent_privacy_label = "\u062d\u0631\u06cc\u0645 \u062e\u0635\u0648\u0635\u06cc \u062f\u0627\u062f\u0647\u200c\u0647\u0627:",
     consent_privacy_text = "\u062a\u0645\u0627\u0645 \u062f\u0627\u062f\u0647\u200c\u0647\u0627 \u0628\u0647 \u0635\u0648\u0631\u062a \u0627\u0645\u0646 \u0630\u062e\u06cc\u0631\u0647 \u0648 \u0637\u0628\u0642 \u0645\u0642\u0631\u0631\u0627\u062a \u067e\u0631\u062f\u0627\u0632\u0634 \u0645\u06cc\u200c\u0634\u0648\u0646\u062f.",
     consent_voluntary_label = "\u0645\u0634\u0627\u0631\u06a9\u062a \u062f\u0627\u0648\u0637\u0644\u0628\u0627\u0646\u0647:",
@@ -767,22 +781,15 @@ LANGUAGE_DICTIONARY <- list(
     instructions_title = "\u062f\u0633\u062a\u0648\u0631\u0627\u0644\u0639\u0645\u0644\u200c\u0647\u0627",
     instructions_text = "\u0644\u0637\u0641\u0627\u064b \u0642\u0628\u0644 \u0627\u0632 \u0634\u0631\u0648\u0639 \u062f\u0633\u062a\u0648\u0631\u0627\u0644\u0639\u0645\u0644\u200c\u0647\u0627 \u0631\u0627 \u0628\u062e\u0648\u0627\u0646\u06cc\u062f.",
     instructions_read_carefully = "\u0644\u0637\u0641\u0627\u064b \u0642\u0628\u0644 \u0627\u0632 \u0634\u0631\u0648\u0639 \u062f\u0633\u062a\u0648\u0631\u0627\u0644\u0639\u0645\u0644\u200c\u0647\u0627 \u0631\u0627 \u0628\u0647 \u062f\u0642\u062a \u0645\u0637\u0627\u0644\u0639\u0647 \u06a9\u0646\u06cc\u062f.",
-    instructions_cognitive_tasks = "\u0645\u062c\u0645\u0648\u0639\u0647\u200c\u0627\u06cc \u0627\u0632 \u0648\u0638\u0627\u06cc\u0641 \u0634\u0646\u0627\u062e\u062a\u06cc \u0631\u0627 \u0627\u0646\u062c\u0627\u0645 \u062e\u0648\u0627\u0647\u06cc\u062f \u062f\u0627\u062f.",
     instructions_answer_accurately = "\u0647\u0631 \u0633\u0648\u0627\u0644 \u0631\u0627 \u062a\u0627 \u062d\u062f \u0645\u0645\u06a9\u0646 \u062f\u0642\u06cc\u0642 \u067e\u0627\u0633\u062e \u062f\u0647\u06cc\u062f.",
     instructions_progress_display = "\u067e\u06cc\u0634\u0631\u0641\u062a \u0634\u0645\u0627 \u062f\u0631 \u0628\u0627\u0644\u0627\u06cc \u0635\u0641\u062d\u0647 \u0646\u0645\u0627\u06cc\u0634 \u062f\u0627\u062f\u0647 \u0645\u06cc\u200c\u0634\u0648\u062f.",
     instructions_no_right_wrong = "\u0647\u06cc\u0686 \u067e\u0627\u0633\u062e \u062f\u0631\u0633\u062a \u06cc\u0627 \u063a\u0644\u0637\u06cc \u0648\u062c\u0648\u062f \u0646\u062f\u0627\u0631\u062f.",
     instructions_click_begin = "\u0648\u0642\u062a\u06cc \u0622\u0645\u0627\u062f\u0647 \u0634\u062f\u06cc\u062f \u0631\u0648\u06cc '\u0634\u0631\u0648\u0639 \u0627\u0631\u0632\u06cc\u0627\u0628\u06cc' \u06a9\u0644\u06cc\u06a9 \u06a9\u0646\u06cc\u062f.",
 
     # Assessment section
-    cognitive_assessment = "\u0627\u0631\u0632\u06cc\u0627\u0628\u06cc \u0634\u0646\u0627\u062e\u062a\u06cc",
-    live_analysis_active = "\u062a\u062d\u0644\u06cc\u0644 \u0632\u0646\u062f\u0647 \u0641\u0639\u0627\u0644",
     participant_id = "\u0634\u0646\u0627\u0633\u0647: %s",
-    session_time = "12:34",
     question_progress = "\u0633\u0648\u0627\u0644 %d \u0627\u0632 %d",
-    completion_percentage = "%d%% \u062a\u06a9\u0645\u06cc\u0644 \u0634\u062f",
-    difficulty_load_format = "\u0633\u062e\u062a\u06cc: %s | \u0628\u0627\u0631: %s",
     item_number = "\u0633\u0648\u0627\u0644 %d",
-    analysis_type_format = "\u062a\u062d\u0644\u06cc\u0644: %s",
     loading_question = "\u062f\u0631 \u062d\u0627\u0644 \u0628\u0627\u0631\u06af\u0630\u0627\u0631\u06cc...",
     preparing = "\u062f\u0631 \u062d\u0627\u0644 \u0622\u0645\u0627\u062f\u0647\u200c\u0633\u0627\u0632\u06cc...",
     select_answer = "\u067e\u0627\u0633\u062e \u062e\u0648\u062f \u0631\u0627 \u0627\u0646\u062a\u062e\u0627\u0628 \u06a9\u0646\u06cc\u062f:",
@@ -808,11 +815,6 @@ LANGUAGE_DICTIONARY <- list(
     education_master = "\u06a9\u0627\u0631\u0634\u0646\u0627\u0633\u06cc \u0627\u0631\u0634\u062f",
     education_doctorate = "\u062f\u06a9\u062a\u0631\u0627",
     education_other = "\u0633\u0627\u06cc\u0631",
-
-    # Welcome section
-    welcome_title = "\u0628\u0647 \u0645\u0637\u0627\u0644\u0639\u0647 \u062e\u0648\u0634 \u0622\u0645\u062f\u06cc\u062f",
-    welcome_description = "\u0645\u0634\u0627\u0631\u06a9\u062a \u0634\u0645\u0627 \u0628\u0647 \u067e\u06cc\u0634\u0631\u0641\u062a \u0639\u0644\u0645 \u06a9\u0645\u06a9 \u0645\u06cc\u200c\u06a9\u0646\u062f. \u062a\u0645\u0627\u0645 \u062f\u0627\u062f\u0647\u200c\u0647\u0627 \u0645\u062d\u0631\u0645\u0627\u0646\u0647 \u0647\u0633\u062a\u0646\u062f.",
-    participate_button = "\u0645\u0634\u0627\u0631\u06a9\u062a \u062f\u0631 \u0645\u0637\u0627\u0644\u0639\u0647",
 
     # Study flow headings
     study_overview = "\u0645\u0631\u0648\u0631 \u0645\u0637\u0627\u0644\u0639\u0647",
@@ -844,16 +846,191 @@ LANGUAGE_DICTIONARY <- list(
     technical_requirements = "\u0627\u0644\u0632\u0627\u0645\u0627\u062a \u0641\u0646\u06cc",
     principal_investigator = "\u0645\u062d\u0642\u0642 \u0627\u0635\u0644\u06cc",
     institution = "\u0645\u0648\u0633\u0633\u0647",
-    study_purpose_label = "\u0647\u062f\u0641 \u0645\u0637\u0627\u0644\u0639\u0647",
     publication = "\u0627\u0646\u062a\u0634\u0627\u0631",
     risks = "\u062e\u0637\u0631\u0627\u062a",
     benefits = "\u0645\u0632\u0627\u06cc\u0627",
-    research_team = "\u062a\u06cc\u0645 \u062a\u062d\u0642\u06cc\u0642",
-    ethics_committee = "\u06a9\u0645\u06cc\u062a\u0647 \u0627\u062e\u0644\u0627\u0642",
     address = "\u0622\u062f\u0631\u0633",
     email = "\u0627\u06cc\u0645\u06cc\u0644",
     data_protection_officer = "\u0645\u0633\u0626\u0648\u0644 \u062d\u0641\u0627\u0638\u062a \u0627\u0632 \u062f\u0627\u062f\u0647",
-    supervisory_authority = "\u0645\u0642\u0627\u0645 \u0646\u0638\u0627\u0631\u062a\u06cc"
+    supervisory_authority = "\u0645\u0642\u0627\u0645 \u0646\u0638\u0627\u0631\u062a\u06cc",
+
+    # Limits of number fields, built-in results page
+    number_between = "\u0644\u0637\u0641\u0627\u064B \u0639\u062F\u062F\u06CC \u0627\u0632 %s \u062A\u0627 %s \u0648\u0627\u0631\u062F \u06A9\u0646\u06CC\u062F.",
+    number_min = "\u0644\u0637\u0641\u0627\u064B \u0639\u062F\u062F\u06CC \u062D\u062F\u0627\u0642\u0644 \u0628\u0631\u0627\u0628\u0631 \u0628\u0627 %s \u0648\u0627\u0631\u062F \u06A9\u0646\u06CC\u062F.",
+    number_max = "\u0644\u0637\u0641\u0627\u064B \u0639\u062F\u062F\u06CC \u062D\u062F\u0627\u06A9\u062B\u0631 \u0628\u0631\u0627\u0628\u0631 \u0628\u0627 %s \u0648\u0627\u0631\u062F \u06A9\u0646\u06CC\u062F.",
+    yes = "\u0628\u0644\u0647",
+    no = "\u062E\u06CC\u0631",
+    adaptive_note = "\u067E\u0631\u0633\u0634\u200C\u0647\u0627\u06CC \u0628\u0639\u062F\u06CC \u0628\u0647 \u067E\u0627\u0633\u062E\u200C\u0647\u0627\u06CC \u0634\u0645\u0627 \u0628\u0633\u062A\u06AF\u06CC \u062F\u0627\u0631\u062F.",
+    processing_response = "\u067E\u0627\u0633\u062E \u0634\u0645\u0627 \u062F\u0631 \u062D\u0627\u0644 \u067E\u0631\u062F\u0627\u0632\u0634 \u0627\u0633\u062A. \u0644\u0637\u0641\u0627\u064B \u0635\u0628\u0631 \u06A9\u0646\u06CC\u062F.",
+    response_not_stored = "\u067E\u0627\u0633\u062E \u0634\u0645\u0627 \u067E\u0631\u062F\u0627\u0632\u0634 \u0646\u0634\u062F. \u0644\u0637\u0641\u0627\u064B \u062F\u0648\u0628\u0627\u0631\u0647 \u0628\u0647 \u0627\u06CC\u0646 \u067E\u0631\u0633\u0634 \u067E\u0627\u0633\u062E \u062F\u0647\u06CC\u062F.",
+    results_summary = "\u062E\u0644\u0627\u0635\u0647",
+    items_completed = "\u067E\u0631\u0633\u0634\u200C\u0647\u0627\u06CC \u067E\u0627\u0633\u062E\u200C\u062F\u0627\u062F\u0647\u200C\u0634\u062F\u0647:",
+    ability_estimate = "\u0645\u0642\u062F\u0627\u0631 \u0628\u0631\u0622\u0648\u0631\u062F\u0634\u062F\u0647:",
+    standard_error = "\u062E\u0637\u0627\u06CC \u0645\u0639\u06CC\u0627\u0631:",
+    domain_coverage = "\u067E\u0631\u0633\u0634\u200C\u0647\u0627 \u062F\u0631 \u0647\u0631 \u062D\u0648\u0632\u0647",
+    item_difficulty_trend = "\u062F\u0634\u0648\u0627\u0631\u06CC \u067E\u0631\u0633\u0634\u200C\u0647\u0627",
+    item_difficulty = "\u062F\u0634\u0648\u0627\u0631\u06CC",
+    ability_progression = "\u0631\u0648\u0646\u062F \u0628\u0631\u0622\u0648\u0631\u062F",
+    item_number_axis = "\u0634\u0645\u0627\u0631\u0647\u0654 \u067E\u0631\u0633\u0634",
+    items_axis = "\u067E\u0631\u0633\u0634\u200C\u0647\u0627",
+    export_results = "\u0630\u062E\u06CC\u0631\u0647\u0654 \u0646\u062A\u0627\u06CC\u062C",
+    download_pdf = "\u0630\u062E\u06CC\u0631\u0647 \u0628\u0647\u200C\u0635\u0648\u0631\u062A PDF",
+    print_hint = "\u062F\u0631 \u067E\u0646\u062C\u0631\u0647\u0654 \u0686\u0627\u067E \u0645\u0631\u0648\u0631\u06AF\u0631 \u0645\u06CC\u200C\u062A\u0648\u0627\u0646\u06CC\u062F \u0635\u0641\u062D\u0647 \u0631\u0627 \u0628\u0647\u200C\u0635\u0648\u0631\u062A PDF \u0630\u062E\u06CC\u0631\u0647 \u06A9\u0646\u06CC\u062F (Ctrl+P \u06CC\u0627 Cmd+P)",
+    download_dataset = "\u0628\u0627\u0631\u06AF\u06CC\u0631\u06CC \u0647\u0645\u0647\u0654 \u062F\u0627\u062F\u0647\u200C\u0647\u0627",
+    no_recommendations = "\u062A\u0648\u0635\u06CC\u0647\u200C\u0627\u06CC \u0645\u0648\u062C\u0648\u062F \u0646\u06CC\u0633\u062A.",
+    report_failed = "\u06AF\u0632\u0627\u0631\u0634 \u0627\u06CC\u062C\u0627\u062F \u0646\u0634\u062F.",
+    table_item = "\u067E\u0631\u0633\u0634",
+    table_response = "\u067E\u0627\u0633\u062E",
+    table_response_label = "\u0645\u0639\u0646\u0627\u06CC \u067E\u0627\u0633\u062E",
+    table_correct = "\u067E\u0627\u0633\u062E \u062F\u0631\u0633\u062A",
+    table_time = "\u0632\u0645\u0627\u0646 (\u062B\u0627\u0646\u06CC\u0647)"
+  )
+)
+
+
+# Default wording of common background questions
+DEMOGRAPHIC_QUESTIONS <- list(
+  age = c(
+    en = "What is your age?",
+    de = "Wie alt sind Sie?",
+    es = "\u00BFCu\u00E1ntos a\u00F1os tiene?",
+    fr = "Quel \u00E2ge avez-vous ?",
+    fa = "\u0633\u0646 \u0634\u0645\u0627 \u0686\u0642\u062F\u0631 \u0627\u0633\u062A\u061F"
+  ),
+  gender = c(
+    en = "What is your gender?",
+    de = "Welches Geschlecht haben Sie?",
+    es = "\u00BFCu\u00E1l es su g\u00E9nero?",
+    fr = "Quel est votre genre ?",
+    fa = "\u062C\u0646\u0633\u06CC\u062A \u0634\u0645\u0627 \u0686\u06CC\u0633\u062A\u061F"
+  ),
+  education = c(
+    en = "What is your highest level of education?",
+    de = "Was ist Ihr h\u00F6chster Bildungsabschluss?",
+    es = "\u00BFCu\u00E1l es su nivel de estudios m\u00E1s alto?",
+    fr = "Quel est votre plus haut niveau d'\u00E9tudes ?",
+    fa = "\u0628\u0627\u0644\u0627\u062A\u0631\u06CC\u0646 \u0645\u062F\u0631\u06A9 \u062A\u062D\u0635\u06CC\u0644\u06CC \u0634\u0645\u0627 \u0686\u06CC\u0633\u062A\u061F"
+  ),
+  country = c(
+    en = "What is your country of residence?",
+    de = "In welchem Land leben Sie?",
+    es = "\u00BFEn qu\u00E9 pa\u00EDs vive?",
+    fr = "Dans quel pays vivez-vous ?",
+    fa = "\u062F\u0631 \u06A9\u062F\u0627\u0645 \u06A9\u0634\u0648\u0631 \u0632\u0646\u062F\u06AF\u06CC \u0645\u06CC\u200C\u06A9\u0646\u06CC\u062F\u061F"
+  ),
+  experience = c(
+    en = "How many years of experience do you have?",
+    de = "Wie viele Jahre Erfahrung haben Sie?",
+    es = "\u00BFCu\u00E1ntos a\u00F1os de experiencia tiene?",
+    fr = "Combien d'ann\u00E9es d'exp\u00E9rience avez-vous ?",
+    fa = "\u0686\u0646\u062F \u0633\u0627\u0644 \u062A\u062C\u0631\u0628\u0647 \u062F\u0627\u0631\u06CC\u062F\u061F"
+  ),
+  role = c(
+    en = "What is your primary role?",
+    de = "Was ist Ihre haupts\u00E4chliche T\u00E4tigkeit?",
+    es = "\u00BFCu\u00E1l es su funci\u00F3n principal?",
+    fr = "Quelle est votre fonction principale ?",
+    fa = "\u0646\u0642\u0634 \u0627\u0635\u0644\u06CC \u0634\u0645\u0627 \u0686\u06CC\u0633\u062A\u061F"
+  )
+)
+
+# Their default answer options. The stored values are the same in every language.
+DEMOGRAPHIC_OPTIONS <- list(
+  gender = list(
+    values = c(
+      "female", "male", "non_binary", "prefer_not_to_say", "other"),
+    en = c(
+      "Female", "Male", "Non-binary", "Prefer not to say", "Other"),
+    de = c(
+      "Weiblich", "M\u00E4nnlich", "Nicht-bin\u00E4r", "Keine Angabe", "Andere"),
+    es = c(
+      "Femenino", "Masculino", "No binario", "Prefiero no decirlo", "Otro"),
+    fr = c(
+      "Femme", "Homme", "Non binaire", "Je pr\u00E9f\u00E8re ne pas r\u00E9pondre", "Autre"),
+    fa = c(
+      "\u0632\u0646", "\u0645\u0631\u062F",
+      "\u063A\u06CC\u0631\u062F\u0648\u062F\u0648\u06CC\u06CC",
+      "\u062A\u0631\u062C\u06CC\u062D \u0645\u06CC\u200C\u062F\u0647\u0645 \u0646\u06AF\u0648\u06CC\u0645",
+      "\u0633\u0627\u06CC\u0631")
+  ),
+  education = list(
+    values = c(
+      "less_than_high_school", "high_school", "some_college", "bachelor", "master", "doctoral",
+      "professional"),
+    en = c(
+      "Less than high school", "High school diploma", "Some college", "Bachelor's degree",
+      "Master's degree", "Doctoral degree", "Professional degree"),
+    de = c(
+      "Kein Abitur", "Abitur oder gleichwertiger Abschluss", "Studium ohne Abschluss",
+      "Bachelorabschluss", "Masterabschluss", "Promotion", "Staatsexamen"),
+    es = c(
+      "Sin bachillerato", "Bachillerato", "Estudios universitarios sin terminar", "Grado",
+      "M\u00E1ster", "Doctorado", "T\u00EDtulo profesional"),
+    fr = c(
+      "Sans baccalaur\u00E9at", "Baccalaur\u00E9at",
+      "\u00C9tudes sup\u00E9rieures sans dipl\u00F4me", "Licence", "Master", "Doctorat",
+      "Dipl\u00F4me professionnel"),
+    fa = c(
+      "\u06A9\u0645\u062A\u0631 \u0627\u0632 \u062F\u06CC\u067E\u0644\u0645",
+      "\u062F\u06CC\u067E\u0644\u0645",
+      "\u062A\u062D\u0635\u06CC\u0644\u0627\u062A \u062F\u0627\u0646\u0634\u06AF\u0627\u0647\u06CC \u0646\u0627\u062A\u0645\u0627\u0645",
+      "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633\u06CC",
+      "\u06A9\u0627\u0631\u0634\u0646\u0627\u0633\u06CC \u0627\u0631\u0634\u062F",
+      "\u062F\u06A9\u062A\u0631\u06CC",
+      "\u0645\u062F\u0631\u06A9 \u062D\u0631\u0641\u0647\u200C\u0627\u06CC")
+  ),
+  country = list(
+    values = c(
+      "DE", "US", "GB", "FR", "ES", "IT", "other"),
+    en = c(
+      "Germany", "United States", "United Kingdom", "France", "Spain", "Italy", "Other"),
+    de = c(
+      "Deutschland", "Vereinigte Staaten", "Vereinigtes K\u00F6nigreich", "Frankreich", "Spanien",
+      "Italien", "Anderes Land"),
+    es = c(
+      "Alemania", "Estados Unidos", "Reino Unido", "Francia", "Espa\u00F1a", "Italia", "Otro"),
+    fr = c(
+      "Allemagne", "\u00C9tats-Unis", "Royaume-Uni", "France", "Espagne", "Italie", "Autre"),
+    fa = c(
+      "\u0622\u0644\u0645\u0627\u0646",
+      "\u0627\u06CC\u0627\u0644\u0627\u062A \u0645\u062A\u062D\u062F\u0647",
+      "\u0628\u0631\u06CC\u062A\u0627\u0646\u06CC\u0627", "\u0641\u0631\u0627\u0646\u0633\u0647",
+      "\u0627\u0633\u067E\u0627\u0646\u06CC\u0627", "\u0627\u06CC\u062A\u0627\u0644\u06CC\u0627",
+      "\u0633\u0627\u06CC\u0631")
+  ),
+  experience = list(
+    values = c(
+      "less_than_1", "1_to_3", "3_to_5", "5_to_10", "more_than_10"),
+    en = c(
+      "Less than 1 year", "1-3 years", "3-5 years", "5-10 years", "More than 10 years"),
+    de = c(
+      "Weniger als 1 Jahr", "1-3 Jahre", "3-5 Jahre", "5-10 Jahre", "Mehr als 10 Jahre"),
+    es = c(
+      "Menos de 1 a\u00F1o", "1-3 a\u00F1os", "3-5 a\u00F1os", "5-10 a\u00F1os",
+      "M\u00E1s de 10 a\u00F1os"),
+    fr = c(
+      "Moins d'un an", "1-3 ans", "3-5 ans", "5-10 ans", "Plus de 10 ans"),
+    fa = c(
+      "\u06A9\u0645\u062A\u0631 \u0627\u0632 \u06F1 \u0633\u0627\u0644",
+      "\u06F1 \u062A\u0627 \u06F3 \u0633\u0627\u0644",
+      "\u06F3 \u062A\u0627 \u06F5 \u0633\u0627\u0644",
+      "\u06F5 \u062A\u0627 \u06F1\u06F0 \u0633\u0627\u0644",
+      "\u0628\u06CC\u0634 \u0627\u0632 \u06F1\u06F0 \u0633\u0627\u0644")
+  ),
+  role = list(
+    values = c(
+      "student", "researcher", "professional", "other"),
+    en = c(
+      "Student", "Researcher", "Professional", "Other"),
+    de = c(
+      "Studierende/r", "Forschende/r", "Berufst\u00E4tige/r", "Andere"),
+    es = c(
+      "Estudiante", "Investigador/a", "Profesional", "Otro"),
+    fr = c(
+      "\u00C9tudiant\u00B7e", "Chercheur\u00B7euse", "Professionnel\u00B7le", "Autre"),
+    fa = c(
+      "\u062F\u0627\u0646\u0634\u062C\u0648", "\u067E\u0698\u0648\u0647\u0634\u06AF\u0631",
+      "\u0634\u0627\u063A\u0644", "\u0633\u0627\u06CC\u0631")
   )
 )
 
@@ -884,7 +1061,7 @@ get_language_labels <- function(language = "en") {
 get_label <- function(label_key, language = "en", fallback = NULL) {
   labels <- get_language_labels(language)
   result <- labels[[label_key]]
-  
+
   if (is.null(result)) {
     if (!is.null(fallback)) {
       return(fallback)
@@ -893,7 +1070,7 @@ get_label <- function(label_key, language = "en", fallback = NULL) {
     en_labels <- LANGUAGE_DICTIONARY[["en"]]
     return(en_labels[[label_key]] %||% label_key)
   }
-  
+
   return(result)
 }
 

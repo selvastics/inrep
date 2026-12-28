@@ -370,27 +370,6 @@ launch_study <- function(
     function(pkg) !isTRUE(immediate_ui) && requireNamespace(pkg, quietly = TRUE)
   )
 
-  # renderDT() when DT is installed, otherwise a text placeholder.
-  safe_render_dt <- function(expr, ...) {
-    if (available_packages$DT) {
-      tryCatch(
-        {
-          DT::renderDT(expr, ...)
-        },
-        error = function(e) {
-          logger(sprintf("DT::renderDT error: %s", e$message), level = "ERROR")
-          # Fallback to text output
-          shiny::renderPrint({
-            "Table rendering failed - displaying data as text instead"
-          })
-        })
-    } else {
-      shiny::renderPrint({
-        "Table rendering not available - DT package not installed"
-      })
-    }
-  }
-
   if (is.null(config)) {
     logger("Configuration is NULL", level = "ERROR")
     stop("Configuration is NULL")
@@ -527,6 +506,7 @@ launch_study <- function(
       generate_debug_mode_js(debug_mode),
       if (isTRUE(config$allow_deselect %||% TRUE)) shiny::tags$script(shiny::HTML(.inrep_asset("deselect.js"))),
       shiny::tags$script(shiny::HTML(.inrep_asset("slider.js"))),
+      shiny::tags$script(shiny::HTML(.inrep_asset("other-field.js"))),
       shiny::tags$style(shiny::HTML(theme_css)),
       shiny::tags$style(shiny::HTML(.inrep_asset("study.css"))),
       shiny::tags$meta(name = "viewport", content = "width=device-width, initial-scale=1, maximum-scale=5"),
@@ -578,6 +558,8 @@ launch_study <- function(
 
         # Update UI labels
         new_labels <- get_language_labels(new_lang)
+        # Keep what is already entered on the demographics page
+        if (identical(rv$stage, "demographics")) rv$demo_data <- read_demographics()
         reactive_ui_labels(new_labels)
 
         # Store in session
@@ -649,7 +631,7 @@ launch_study <- function(
     shiny::observeEvent(input$download_pdf_trigger, {
       if (requireNamespace("shinyjs", quietly = TRUE)) {
         shinyjs::runjs("window.print();")
-        shiny::showNotification("Use your browser's print dialog to save as PDF (Ctrl+P or Cmd+P)", type = "message", duration = 5)
+        shiny::showNotification(reactive_ui_labels()$print_hint, type = "message", duration = 5)
       } else {
         shiny::showNotification("PDF generation requires shinyjs package", type = "error")
       }
@@ -1077,6 +1059,9 @@ launch_study <- function(
     output$page_content <- shiny::renderUI({
       current_page <- rv$current_page
       stage <- rv$stage
+      # The built-in pages follow a language switch; in a page flow the pages
+      # handle it themselves
+      if (!identical(stage, "custom_page_flow")) ui_labels <- reactive_ui_labels()
 
       logger(sprintf("page_content rendering: stage=%s, page=%s, session_active=%s, initialized=%s",
         stage %||% "NULL", current_page %||% "NULL", rv$session_active %||% "NULL", rv$initialized %||% "NULL"), level = "DEBUG")
@@ -1111,131 +1096,8 @@ launch_study <- function(
           },
           "demographics" = {
             demo_inputs <- lapply(seq_along(config$demographics), function(i) {
-              dem <- config$demographics[i]
-              input_type <- config$input_types[[dem]]
-              input_id <- paste0("demo_", i)
-
-              # Get demographic configuration if available
-              demo_config <- NULL
-              if (!is.null(config$demographic_configs) &&
-                !is.null(config$demographic_configs[[dem]])) {
-                demo_config <- config$demographic_configs[[dem]]
-              }
-
-              # A demographic entry with html_content is shown as raw HTML
-              if (!is.null(demo_config) && !is.null(demo_config$html_content)) {
-                if (isTRUE(getOption("inrep.debug", FALSE))) cat("DEBUG: Found HTML content in demographics stage for", dem, "\n")
-                if (isTRUE(getOption("inrep.debug", FALSE))) cat("DEBUG: HTML content length:", nchar(demo_config$html_content), "\n")
-
-                return(shiny::div(
-                  class = "demographic-field custom-html-content",
-                  shiny::HTML(demo_config$html_content)
-                ))
-              }
-
-              # Label text: question_en (English), question, label, or the field name
-              current_lang <- rv$language %||% config$language %||% "de"
-              label_text <- if (current_lang == "en" && !is.null(demo_config$question_en)) {
-                demo_config$question_en
-              } else if (!is.null(demo_config$question)) {
-                demo_config$question
-              } else if (!is.null(demo_config$label)) {
-                demo_config$label
-              } else {
-                dem
-              }
-
-              # Create appropriate input based on type
-              input_element <- switch(input_type,
-                "numeric" = shiny::numericInput(
-                  inputId = input_id,
-                  label = NULL,
-                  value = rv$demo_data[i] %||% NA,
-                  min = if (!is.null(demo_config$min)) demo_config$min else 1,
-                  max = if (!is.null(demo_config$max)) demo_config$max else 150,
-                  width = "100%"
-                ),
-                "select" = shiny::selectInput(
-                  inputId = input_id,
-                  label = NULL,
-                  choices = if (!is.null(demo_config$options)) {
-                    setNames(c("", demo_config$options), c(ui_labels$please_select, names(demo_config$options) %||% demo_config$options))
-                  } else {
-                    setNames(c("", ui_labels$gender_male, ui_labels$gender_female, ui_labels$gender_other, ui_labels$gender_prefer_not), c(ui_labels$select_option, ui_labels$gender_male, ui_labels$gender_female, ui_labels$gender_other, ui_labels$gender_prefer_not))
-                  },
-                  selected = rv$demo_data[i] %||% "",
-                  width = "100%"
-                ),
-                "radio" = shiny::radioButtons(
-                  inputId = input_id,
-                  label = NULL,
-                  choices = if (!is.null(demo_config$options)) {
-                    demo_config$options
-                  } else {
-                    c("Yes" = "yes", "No" = "no")
-                  },
-                  selected = rv$demo_data[i] %||% character(0),
-                  width = "100%"
-                ),
-                "checkbox" = shiny::checkboxGroupInput(
-                  inputId = input_id,
-                  label = NULL,
-                  choices = if (!is.null(demo_config$options)) {
-                    demo_config$options
-                  } else {
-                    c("Option 1" = "opt1", "Option 2" = "opt2")
-                  },
-                  selected = unlist(strsplit(as.character(rv$demo_data[[i]]), ";", fixed = TRUE)),
-                  width = "100%"
-                ),
-                "slider" = {
-                  min_val <- if (!is.null(demo_config$min)) demo_config$min else 0
-                  max_val <- if (!is.null(demo_config$max)) demo_config$max else 100
-                  step_val <- if (!is.null(demo_config$step)) demo_config$step else 1
-                  current_val <- rv$demo_data[[dem]]
-                  if (is.null(current_val) || is.na(current_val)) {
-                    current_val <- if (!is.null(demo_config$default)) demo_config$default else round((min_val + max_val) / 2)
-                  }
-                  current_val <- as.numeric(current_val)
-                  if (is.na(current_val)) {
-                    current_val <- if (!is.null(demo_config$default)) demo_config$default else round((min_val + max_val) / 2)
-                  }
-                  current_val <- max(min(current_val, max_val), min_val)
-
-                  shiny::sliderInput(
-                    inputId = input_id,
-                    label = NULL,
-                    min = min_val,
-                    max = max_val,
-                    value = current_val,
-                    step = step_val,
-                    width = "100%"
-                  )
-                },
-                # Default to text input
-                shiny::textInput(
-                  inputId = input_id,
-                  label = NULL,
-                  value = rv$demo_data[i] %||% "",
-                  placeholder = if (!is.null(demo_config$placeholder)) demo_config$placeholder else "",
-                  width = "100%"
-                )
-              )
-
-              # Return the complete form group
-              shiny::div(
-                class = "form-group",
-                # Check if label_text contains HTML tags, if so render as HTML
-                if (grepl("<[^>]+>", label_text)) {
-                  shiny::div(class = "input-label", shiny::HTML(label_text))
-                } else {
-                  shiny::tags$label(label_text, class = "input-label")
-                },
-                input_element,
-                if (!is.null(demo_config$help_text)) {
-                  shiny::tags$small(class = "form-text text-muted", demo_config$help_text)
-                }
-              )
+              demographic_field(config$demographics[i], paste0("demo_", i), config, rv$demo_data,
+                rv$language %||% config$language %||% "de")
             })
 
             shiny::tagList(
@@ -1285,7 +1147,7 @@ launch_study <- function(
                 shiny::h3(ui_labels$instructions_title, class = "card-header"),
                 shiny::p(ui_labels$instructions_text, class = "welcome-text"),
                 # Only true for an adaptive study
-                if (isTRUE(config$adaptive)) shiny::p("The assessment will adapt based on your responses.", class = "welcome-text")
+                if (isTRUE(config$adaptive)) shiny::p(ui_labels$adaptive_note, class = "welcome-text")
               )
             }
 
@@ -1398,112 +1260,8 @@ launch_study <- function(
               )
             }
             progress_pct <- round((length(rv$administered) / (config$max_items %||% max(1, nrow(item_bank)))) * 100)
-            # Theme primary color for the progress indicator
-            progress_theme_primary <- .inrep_theme_primary(config$theme, theme_config)
-            progress_ui <- switch(config$progress_style %||% "circle",
-              "none" = NULL,
-              "circle" = {
-                theme_primary <- progress_theme_primary
-                shiny::div(
-                  class = "progress-circle progress-circle-gradient",
-                  shiny::tags$style(sprintf("
-                             .progress-circle-gradient {
-                               position: relative;
-                               display: flex;
-                               justify-content: center;
-                               align-items: center;
-                               width: 120px;
-                               height: 120px;
-                               background: transparent;
-                             }
-                             .progress-circle-gradient svg {
-                               position: absolute;
-                               left: 0;
-                               top: 0;
-                               display: block;
-                             }
-                             .progress-circle-gradient .progress-bg {
-                               stroke: #e0e0e0;
-                               stroke-width: 8;
-                               fill: none;
-                             }
-                             .progress-circle-gradient .progress {
-                               transition: stroke-dashoffset 0.5s cubic-bezier(.4,2,.3,1);
-                               stroke: url(#progressGradient);
-                               stroke-width: 8;
-                               fill: none;
-                             }
-                             .progress-circle-gradient .tiny-full {
-                               stroke: %s;
-                               stroke-width: 3;
-                               fill: none;
-                               opacity: 0.5;
-                             }
-                             .progress-circle-gradient span {
-                               position: absolute;
-                               top: 50%%;
-                               left: 50%%;
-                               margin-left: -30px;
-                               margin-top: -15px;
-                               font-family: 'Helvetica Neue', 'Arial', sans-serif;
-                               font-size: 20px;
-                               font-weight: 500;
-                               color: var(--text-color);
-                             }
-                           ", theme_primary)),
-                  shiny::tags$svg(
-                    width = "120", height = "120",
-                    shiny::tags$defs(
-                      shiny::tags$linearGradient(id = "progressGradient",
-                        shiny::tags$stop(offset = "0%", style = sprintf("stop-color: %s;", theme_primary)),
-                        shiny::tags$stop(offset = "100%", style = sprintf("stop-color: %s; stop-opacity: 0.7;", theme_primary))
-                      )
-                    ),
-                    # Tiny full circle indicator (background)
-                    shiny::tags$circle(cx = "60", cy = "60", r = "52", class = "tiny-full"),
-                    # Main progress background circle
-                    shiny::tags$circle(cx = "60", cy = "60", r = "50", class = "progress-bg"),
-                    # Main progress arc (foreground) as SVG path
-                    {
-                      # Calculate arc sweep for progress
-                      pct <- max(0, min(progress_pct, 100))
-                      theta <- (pct / 100) * 2 * pi
-                      r <- 50
-                      cx <- 60
-                      cy <- 60
-                      x <- cx + r * cos(pi / 2 - theta)
-                      y <- cy - r * sin(pi / 2 - theta)
-                      large_arc <- ifelse(pct > 50, 1, 0)
-                      path_d <- if (pct == 0) {
-                        # No progress
-                        sprintf("M %f %f", cx, cy - r)
-                      } else {
-                        sprintf("M %f %f A %d %d 0 %d 1 %f %f", cx, cy - r, r, r, large_arc, x, y)
-                      }
-                      shiny::tags$path(
-                        d = path_d,
-                        class = "progress",
-                        stroke = "url(#progressGradient)",
-                        strokeWidth = 8,
-                        fill = "none"
-                      )
-                    },
-                  ),
-                  shiny::span(sprintf("%d%%", progress_pct))
-                )
-              },
-              "bar" = shiny::div(
-                class = "progress-bar-container",
-                style = "background: #e5e7eb;",
-                shiny::div(class = "progress-bar-fill", style = sprintf("width: %d%%; background: %s;", progress_pct, progress_theme_primary))
-              ),
-              # Default fallback for unknown style values
-              shiny::div(
-                class = "progress-bar-container",
-                style = "background: #e5e7eb;",
-                shiny::div(class = "progress-bar-fill", style = sprintf("width: %d%%; background: %s;", progress_pct, progress_theme_primary))
-              )
-            )
+            progress_ui <- progress_indicator(progress_pct, config$progress_style %||% "circle",
+              .inrep_theme_primary(config$theme, theme_config))
             shiny::tagList(
               shiny::div(class = "assessment-card",
                 shiny::h3(config$name, class = "card-header"),
@@ -1568,7 +1326,7 @@ launch_study <- function(
                 },
                 error = function(e) {
                   logger(sprintf("results_processor failed: %s", e$message), level = "ERROR")
-                  shiny::p(paste("The report could not be created:", e$message))
+                  shiny::p(ui_labels$report_failed)
                 })
               return(shiny::div(class = "assessment-card", report))
             }
@@ -1576,10 +1334,10 @@ launch_study <- function(
             results_content <- list(
               shiny::h3(ui_labels$results_title, class = "card-header"),
               shiny::div(class = "results-section",
-                shiny::h4("Assessment Summary"),
-                shiny::p(paste("Items completed:", length(rv$cat_result$administered))),
-                if (config$adaptive) shiny::p(paste("Estimated ability:", round(rv$cat_result$theta, 2))),
-                if (config$adaptive) shiny::p(paste("Standard error:", round(rv$cat_result$se, 3)))
+                shiny::h4(ui_labels$results_summary),
+                shiny::p(paste(ui_labels$items_completed, length(rv$cat_result$administered))),
+                if (config$adaptive) shiny::p(paste(ui_labels$ability_estimate, round(rv$cat_result$theta, 2))),
+                if (config$adaptive) shiny::p(paste(ui_labels$standard_error, round(rv$cat_result$se, 3)))
               )
             )
 
@@ -1598,7 +1356,7 @@ launch_study <- function(
             if (isTRUE(pr$show_domain_breakdown) && "domain" %in% names(item_bank)) {
               results_content <- c(results_content, list(
                 shiny::div(class = "results-section",
-                  shiny::h4("Domain Coverage", class = "results-title"),
+                  shiny::h4(ui_labels$domain_coverage, class = "results-title"),
                   shiny::plotOutput("domain_plot", height = "220px")
                 )
               ))
@@ -1608,7 +1366,7 @@ launch_study <- function(
             if (isTRUE(pr$show_item_difficulty_trend) && "b" %in% names(item_bank)) {
               results_content <- c(results_content, list(
                 shiny::div(class = "results-section",
-                  shiny::h4("Item Difficulty Trend", class = "results-title"),
+                  shiny::h4(ui_labels$item_difficulty_trend, class = "results-title"),
                   shiny::plotOutput("difficulty_trend", height = "220px")
                 )
               ))
@@ -1644,7 +1402,7 @@ launch_study <- function(
               shiny::div(
                 class = "download-section",
                 style = "padding: 20px; border-radius: 5px; margin: 20px 0; text-align: center;",
-                shiny::h4("Export Your Results", style = "color: var(--text-color); margin-bottom: 15px;"),
+                shiny::h4(ui_labels$export_results, style = "color: var(--text-color); margin-bottom: 15px;"),
                 shiny::div(
                   style = "display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;",
                   shiny::tags$button(
@@ -1652,7 +1410,7 @@ launch_study <- function(
                     class = "btn btn-primary",
                     style = sprintf("background: %s; border: none; color: white; padding: 12px 24px; border-radius: 6px; cursor: pointer; font-size: 16px; font-weight: 500;", theme_primary_color),
                     shiny::tags$i(class = "fas fa-file-pdf", style = "margin-right: 8px;"),
-                    "Download PDF Report"
+                    ui_labels$download_pdf
                   )
                 )
               )
@@ -1662,7 +1420,7 @@ launch_study <- function(
             results_content <- c(results_content, list(
               shiny::div(class = "footer",
                 shiny::p(config$name),
-                shiny::p(format(Sys.time(), "%B %d, %Y"))
+                shiny::p(format(Sys.time(), if (identical(current_language(), "en")) "%B %d, %Y" else "%d.%m.%Y"))
               )
             ))
 
@@ -1672,7 +1430,7 @@ launch_study <- function(
               results_content <- c(results_content, list(
                 shiny::div(class = "nav-buttons",
                   shiny::downloadButton("save_report", ui_labels$save_button, class = "btn-klee"),
-                  shiny::downloadButton("download_session_dataset", "Download Complete Dataset", class = "btn-klee"),
+                  shiny::downloadButton("download_session_dataset", ui_labels$download_dataset, class = "btn-klee"),
                   shiny::actionButton("restart_test", ui_labels$restart_button, class = "btn-klee",
                     onclick = "this.disabled = true; setTimeout(() => this.disabled = false, 1500);")
                 )
@@ -1753,59 +1511,15 @@ launch_study <- function(
         return(NULL)
       }
 
-      # Get theme colors for plot
-      theme_colors <- list(
-        primary = .inrep_theme_primary(
+      plot_theta_history(
+        rv$theta_history, rv$se_history,
+        color = .inrep_theme_primary(
           if (is.character(config$theme)) config$theme else "light",
           theme_config, light = "#212529"
         ),
-        secondary = "#6c757d"
+        labels = reactive_ui_labels(),
+        use_ggplot = available_packages$ggplot2
       )
-
-      # Align history vectors to same length to avoid rendering errors
-      n <- min(length(rv$theta_history), length(rv$se_history))
-      if (n < 2) return(NULL)
-      data <- data.frame(
-        Item = 1:n,
-        Theta = rv$theta_history[1:n],
-        SE = rv$se_history[1:n]
-      )
-
-      # Robust plotting with multiple fallbacks
-      tryCatch(
-        {
-          # Try ggplot2 first
-          if (available_packages$ggplot2) {
-            p <- ggplot2::ggplot(data, ggplot2::aes(x = Item, y = Theta)) +
-              ggplot2::geom_line(color = theme_colors$primary, linewidth = 1) +
-              ggplot2::geom_ribbon(ggplot2::aes(ymin = Theta - SE, ymax = Theta + SE), alpha = 0.2, fill = theme_colors$primary) +
-              ggplot2::theme_minimal() +
-              ggplot2::labs(y = "Trait Score", x = "Item Number", title = "Ability Progression") +
-              ggplot2::theme(
-                text = ggplot2::element_text(family = "Inter", size = 12),
-                plot.title = ggplot2::element_text(face = "bold", size = 14),
-                axis.title = ggplot2::element_text(size = 12)
-              )
-            print(p)  # Explicitly print the plot
-          } else {
-            # Fallback to base R plot
-            plot(data$Item, data$Theta, type = "l", col = theme_colors$primary,
-              xlab = "Item Number", ylab = "Trait Score", main = "Ability Progression",
-              lwd = 2, ylim = range(c(data$Theta - data$SE, data$Theta + data$SE)))
-            polygon(c(data$Item, rev(data$Item)),
-              c(data$Theta - data$SE, rev(data$Theta + data$SE)),
-              col = paste0(theme_colors$primary, "20"), border = NA)
-            grid()
-          }
-        },
-        error = function(e) {
-          # Ultimate fallback to base R plot
-          logger(sprintf("Plot rendering failed: %s", e$message), level = "WARNING")
-          plot(data$Item, data$Theta, type = "l", col = theme_colors$primary,
-            xlab = "Item Number", ylab = "Trait Score", main = "Ability Progression (Fallback)",
-            lwd = 2)
-          grid()
-        })
     })
 
     # Optional domain breakdown plot
@@ -1815,14 +1529,7 @@ launch_study <- function(
       if (!available_packages$ggplot2) return(NULL)
 
       if (length(rv$cat_result$administered) < 1) return(NULL)
-      used <- rv$cat_result$administered
-      dat <- as.data.frame(table(item_bank$domain[used]))
-      names(dat) <- c("Domain", "Count")
-      ggplot2::ggplot(dat, ggplot2::aes(x = Domain, y = Count)) +
-        ggplot2::geom_col(fill = "#2c3e50") +
-        ggplot2::theme_minimal() +
-        ggplot2::labs(title = "Domain Coverage", x = NULL, y = "Items") +
-        ggplot2::theme(text = ggplot2::element_text(family = "Inter", size = 11))
+      plot_domains(item_bank$domain[rv$cat_result$administered], reactive_ui_labels())
     })
 
     # Optional difficulty trend plot
@@ -1832,79 +1539,17 @@ launch_study <- function(
       if (!available_packages$ggplot2) return(NULL)
 
       if (length(rv$cat_result$administered) < 2) return(NULL)
-      used <- rv$cat_result$administered
-      dat <- data.frame(
-        Order = seq_along(used),
-        Difficulty = item_bank$b[used]
-      )
-      ggplot2::ggplot(dat, ggplot2::aes(x = Order, y = Difficulty)) +
-        ggplot2::geom_line(color = "#2c3e50", linewidth = 1) +
-        ggplot2::geom_point(color = "#2c3e50", size = 2) +
-        ggplot2::theme_minimal() +
-        ggplot2::labs(title = "Item Difficulty Trend", x = "Item Order", y = "b") +
-        ggplot2::theme(text = ggplot2::element_text(family = "Inter", size = 11))
+      plot_difficulty(item_bank$b[rv$cat_result$administered], reactive_ui_labels())
     })
 
-    output$item_table <- safe_render_dt({
-      if (is.null(rv$cat_result)) return()
-      items <- rv$cat_result$administered
-      responses <- rv$cat_result$responses
-      # Align lengths defensively
-      if (length(items) != length(responses)) {
-        n <- min(length(items), length(responses))
-        items <- items[seq_len(n)]
-        responses <- responses[seq_len(n)]
-      }
-      # Use enhanced reporting when requested
-      pr <- config$participant_report %||% list()
-      if (isTRUE(pr$use_enhanced_report)) {
-        dat <- create_response_report(config, rv$cat_result, item_bank)
-      } else {
-        dat <- if (config$model == "GRM") {
-          data.frame(
-            Item = 1:length(items),
-            Question = item_bank$Question[items],
-            Response = responses,
-            Time = round(rv$cat_result$response_times[seq_len(length(items))], 1),
-            check.names = FALSE
-          )
-        } else {
-          data.frame(
-            Item = 1:length(items),
-            Question = item_bank$Question[items],
-            Response = ifelse(responses == 1, "Correct", "Incorrect"),
-            Correct = item_bank$Answer[items],
-            Time = round(rv$cat_result$response_times[seq_len(length(items))], 1),
-            check.names = FALSE
-          )
-        }
-      }
-      columnDefs <- list(
-        list(width = '50%', targets = 0),
-        list(width = '25%', targets = 1)
-      )
-      if (config$model == "GRM") {
-        columnDefs[[3]] <- list(width = '25%', targets = 2)
-      } else if ("Correct" %in% names(dat)) {
-        columnDefs[[3]] <- list(width = '25%', targets = 2)
-        columnDefs[[4]] <- list(width = '25%', targets = 3)
-      } else {
-        columnDefs[[3]] <- list(width = '25%', targets = 2)
-      }
-      DT::datatable(
-        dat,
-        rownames = FALSE,
-        options = list(
-          dom = 't',
-          paging = FALSE,
-          searching = FALSE,
-          autoWidth = TRUE,
-          columnDefs = columnDefs
-        )
-      ) -> dt_table
-
-      DT::formatStyle(dt_table, columns = names(dat), color = 'var(--text-color)', fontFamily = 'var(--font-family)')
-    })
+    output$item_table <- if (available_packages$DT) {
+      DT::renderDT({
+        if (is.null(rv$cat_result)) return()
+        response_table(config, rv$cat_result, item_bank, reactive_ui_labels())
+      })
+    } else {
+      shiny::renderText("Install the package DT to show this table.")
+    }
 
     output$recommendations <- shiny::renderUI({
       shiny::req(rv$cat_result)
@@ -1916,7 +1561,7 @@ launch_study <- function(
         }
       )
       if (is.null(recs) || length(recs) == 0) {
-        shiny::p("No recommendations available.")
+        shiny::p(reactive_ui_labels()$no_recommendations)
       } else {
         shiny::tags$ul(class = "recommendation-list", lapply(recs, shiny::tags$li))
       }
@@ -1928,7 +1573,7 @@ launch_study <- function(
       },
       content = function(file) {
         report_data <- as.list(list(
-          config = config,
+          config = .inrep_redact_list(config),
           demographics = as.list(rv$demo_data),
           theta = if (config$adaptive) rv$cat_result$theta else NULL,
           se = if (config$adaptive) rv$cat_result$se else NULL,
@@ -1941,69 +1586,9 @@ launch_study <- function(
           se_history = if (config$adaptive) rv$se_history else NULL
         ))
         if (save_format == "pdf") {
-          safe_title <- gsub("([_%&#$])", "\\\\\\1", config$name)
-          latex_content <- sprintf('
-            \\documentclass{article}
-            \\usepackage{geometry}
-            \\usepackage{booktabs}
-            \\usepackage[utf8]{inputenc}
-            \\usepackage{amsmath}
-            \\geometry{margin=0.75in}
-            \\begin{document}
-
-            \\title{%s}
-            \\author{}
-            \\date{%s}
-            \\maketitle
-
-            \\section{Participant Information}
-            \\begin{tabular}{ll}
-            %s
-            \\end{tabular}
-
-            \\section{Assessment Results}
-            \\begin{itemize}
-            %s
-                \\item \\textbf{Items Administered}: %d
-            \\end{itemize}
-
-            \\section{Responses}
-            \\begin{table}[h]
-            \\centering
-            \\small
-            \\begin{tabular}{p{5cm}lp{2cm}}
-            \\toprule
-            \\textbf{Question} & \\textbf{Response} & \\textbf{Time (Sec.)} \\\\
-            \\midrule
-            %s
-            \\bottomrule
-            \\end{tabular}
-            \\caption{Individual Item Results}
-            \\end{table}
-
-            \\section{Recommendations}
-            \\begin{itemize}
-            %s
-            \\end{itemize}
-
-            \\end{document}
-            ',
-            safe_title,
-            format(Sys.time(), "%B %d, %Y"),
-            paste(sapply(names(rv$demo_data), function(d) sprintf("%s & %s \\\\", d, rv$demo_data[d] %||% "N/A")), collapse = "\n"),
-            if (config$adaptive) sprintf("\\item \\textbf{Trait Score}: %.2f\n\\item \\textbf{Standard Error}: %.3f", rv$cat_result$theta, rv$cat_result$se) else "",
-            length(rv$cat_result$administered),
-            paste(sapply(seq_along(rv$cat_result$administered), function(i) {
-              sprintf("%s & %s & %.1f \\\\",
-                item_bank$Question[rv$cat_result$administered[i]],
-                rv$cat_result$responses[i],
-                rv$cat_result$response_times[i])
-            }), collapse = "\n"),
-            paste(sprintf("\\item %s", report_data$recommendations), collapse = "\n")
-          )
-          temp_dir <- tempdir()
-          tex_file <- file.path(temp_dir, "report.tex")
-          writeLines(latex_content, tex_file)
+          tex_file <- file.path(tempdir(), "report.tex")
+          writeLines(latex_report(config$name, rv$demo_data, rv$cat_result, item_bank,
+            isTRUE(config$adaptive), report_data$recommendations), tex_file, useBytes = TRUE)
           tryCatch(
             {
               tinytex::latexmk(tex_file, "pdflatex")
@@ -2109,7 +1694,8 @@ launch_study <- function(
       validation <- validate_page_progression(rv$current_page, input, config_with_items)
       if (!validation$valid) {
         output$validation_errors <- shiny::renderUI({
-          show_validation_errors(validation$errors, language = rv$language %||% config$language %||% "de")
+          show_validation_errors(validation$errors, language = rv$language %||% config$language %||% "de",
+            header = validation$show_header)
         })
         return(FALSE)
       }
@@ -2488,6 +2074,28 @@ launch_study <- function(
       }
     })
 
+    # Answers on the demographics page of the built-in study, named by question
+    read_demographics <- function() {
+      answers <- c()
+      for (i in seq_along(config$demographics)) {
+        dem <- config$demographics[i]
+        val <- input[[paste0("demo_", i)]]
+        options <- config$demographic_configs[[dem]]$options
+        # A checkbox with one option is TRUE or FALSE; the option's value is stored
+        if (is.logical(val) && length(options) == 1) val <- if (isTRUE(val)) options[[1]] else NA
+        val <- if (.inrep_has_answer(val)) val else NA
+        if (is.character(val)) val <- trimws(gsub("[<>\"&]", "", val))
+        # Several ticks are stored in one value, as in the data file
+        if (length(val) > 1) val <- paste(val, collapse = ";")
+        answers[dem] <- val
+        other <- input[[paste0("demo_", i, "_other")]]
+        if ("other" %in% val && .inrep_has_answer(other)) {
+          answers[paste0(dem, "_other")] <- trimws(gsub("[<>\"&]", "", other))
+        }
+      }
+      answers
+    }
+
     shiny::observeEvent(input$start_test, {
       # Log demographic submission
       if (session_save) {
@@ -2504,33 +2112,17 @@ launch_study <- function(
         )
       }
 
-      rv$demo_data <- sapply(seq_along(config$demographics), function(i) {
-        val <- input[[paste0("demo_", i)]]
-        dem <- config$demographics[i]
-        if (!.inrep_has_answer(val)) return(NA)
+      rv$demo_data <- read_demographics()
 
-        if (identical(config$input_types[[dem]], "numeric")) {
-          # 1 to 150, or wider when the field has wider limits of its own
-          demo_config <- config$demographic_configs[[dem]]
-          if (!is.numeric(val) || val < min(1, demo_config$min) || val > max(150, demo_config$max)) {
-            rv$error_message <- ui_labels$age_error
-            logger(sprintf("Invalid input for %s: %s", dem, val))
-            return(NA)
-          }
-          return(val)
+      # A number outside the limits of its question
+      for (i in seq_along(config$demographics)) {
+        range_error <- number_limit_error(input[[paste0("demo_", i)]],
+          config$demographic_configs[[config$demographics[i]]], rv$language %||% config$language %||% "de")
+        if (!is.null(range_error)) {
+          rv$error_message <- range_error
+          return()
         }
-
-        # Check for language-specific placeholder text
-        placeholder_text <- get_language_labels(rv$language %||% config$language %||% "de")$please_select
-        if (identical(val, placeholder_text)) return(NA)
-        if (is.character(val)) {
-          val <- trimws(gsub("[<>\"&]", "", val))
-        }
-        # Several ticks (checkbox) are stored in one value, as in the data file
-        if (length(val) > 1) val <- paste(val, collapse = ";")
-        val
-      })
-      names(rv$demo_data) <- config$demographics
+      }
 
       # Update session dataset with demographic data
       tryCatch(
@@ -2554,7 +2146,7 @@ launch_study <- function(
 
         min_required <- config$min_required_non_age_demographics %||% 1
         if (sum(filled_dems) < min_required) {
-          rv$error_message <- ui_labels$demo_error
+          rv$error_message <- reactive_ui_labels()$demo_error
           logger(sprintf("Insufficient non-age demographics: %d < required %d", sum(filled_dems), min_required))
           return()
         }
@@ -2689,8 +2281,8 @@ launch_study <- function(
               nchar(trimws(as.character(item_answer))) > 0) {
               is_correct <- isTRUE(response_score >= 0.5)
               shiny::showNotification(
-                ui       = if (is_correct) ui_labels$feedback_correct   %||% "Correct"
-                else            ui_labels$feedback_incorrect %||% "Incorrect",
+                ui       = if (is_correct) reactive_ui_labels()$feedback_correct
+                else            reactive_ui_labels()$feedback_incorrect,
                 type     = if (is_correct) "message" else "warning",
                 duration = 2.5,
                 session  = session
@@ -2743,7 +2335,7 @@ launch_study <- function(
           }
 
           if (!response_recorded) {
-            rv$error_message <- "Your response could not be processed. Please answer this question again."
+            rv$error_message <- reactive_ui_labels()$response_not_stored
           }
           rv$submission_in_progress <- FALSE
         })
@@ -2950,7 +2542,7 @@ launch_study <- function(
         shiny::div(
           class = "submission-status",
           style = "color: #007bff; font-weight: bold; margin-top: 10px; padding: 10px; background-color: #f8f9fa; border: 2px solid #007bff; border-radius: 5px;",
-          "Processing your response... Please wait."
+          reactive_ui_labels()$processing_response
         )
       } else {
         NULL

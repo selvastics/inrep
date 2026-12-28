@@ -16,134 +16,63 @@
 
 # Demographic questions ----
 
-#' Create Default Demographic Configurations
+#' Default Configurations of Background Questions
 #'
 #' @param demographics Character vector of demographic field names
 #' @param input_types Named list of input types for demographic fields
-#' @param ui_labels Optional named list of label strings used in placeholders.
-#'   If NULL, defaults are used.
-#' @return List of demographic configurations with full control
+#' @param ui_labels Optional named list of interface texts, see
+#'   \code{\link{get_language_labels}}. The default is \code{language}.
+#' @param language Language of the default questions and answer options.
+#' @return Named list with one configuration per background question. Age,
+#'   Gender, Education, Country, Experience and Role have a default wording and
+#'   answer options; other names are asked as text questions.
 #' @export
-create_default_demographic_configs <- function(demographics, input_types, ui_labels = NULL) {
-  # Get default labels if none provided
-  if (is.null(ui_labels)) {
-    ui_labels <- list(
-      enter_age = "Enter your age",
-      demographics_provide_info = "Please provide your %s",
-      enter_field = "Enter your %s"
-    )
+create_default_demographic_configs <- function(demographics, input_types, ui_labels = NULL,
+                                               language = "en") {
+  if (is.null(demographics)) return(NULL)
+  configs <- lapply(demographics, function(demo) {
+    .inrep_default_demographic(demo, input_types[[demo]] %||% "text", language, ui_labels)
+  })
+  stats::setNames(configs, demographics)
+}
+
+# Configuration of one background question that the study does not configure.
+# Age, Gender, Education, Country, Experience and Role have a wording and answer
+# options in every interface language.
+.inrep_default_demographic <- function(demo, input_type, language, ui_labels = NULL) {
+  labels <- ui_labels %||% get_language_labels(language)
+  config <- list(field_name = demo, input_type = input_type, required = FALSE)
+  key <- tolower(demo)
+  if (!key %in% names(DEMOGRAPHIC_QUESTIONS)) {
+    config$question <- sprintf(labels$demographics_provide_info, demo)
+    config$placeholder <- sprintf(labels$enter_field, demo)
+    return(config)
   }
-
-  if (is.null(demographics)) {
-    return(NULL)
+  config$question <- DEMOGRAPHIC_QUESTIONS[[key]][[language]]
+  if (key == "age") {
+    config$input_type <- "numeric"
+    config$placeholder <- labels$enter_age
+    config$min <- 1
+    config$max <- 150
+  } else {
+    options <- DEMOGRAPHIC_OPTIONS[[key]]
+    config$input_type <- "select"
+    config$options <- stats::setNames(options$values, options[[language]] %||% options$en)
+    if ("other" %in% options$values) config$allow_other_text <- TRUE
   }
+  config
+}
 
-  # Default demographic configurations with full control
-  configs <- list()
-
-  for (demo in demographics) {
-    input_type <- input_types[[demo]] %||% "text"
-
-    config <- list(
-      field_name = demo,
-      input_type = input_type,
-      required = FALSE,
-      allow_skip = TRUE,
-      validation_rules = list(),
-      display_order = match(demo, demographics)
-    )
-
-    # Customize based on common demographic fields
-    if (demo %in% c("Age", "age", "AGE")) {
-      config$question_text <- "What is your age?"
-      config$input_type <- "numeric"
-      config$placeholder <- ui_labels$enter_age
-      config$validation_rules <- list(
-        min_value = 18,
-        max_value = 120,
-        integer_only = TRUE
-      )
-      config$options <- NULL
-
-    } else if (demo %in% c("Gender", "gender", "GENDER")) {
-      config$question_text <- "What is your gender?"
-      config$input_type <- "select"
-      config$options <- c(
-        "Female" = "female",
-        "Male" = "male",
-        "Non-binary" = "non_binary",
-        "Prefer not to say" = "prefer_not_to_say",
-        "Other" = "other"
-      )
-      config$allow_other_text <- TRUE
-
-    } else if (demo %in% c("Education", "education", "EDUCATION")) {
-      config$question_text <- "What is your highest level of education?"
-      config$input_type <- "select"
-      config$options <- c(
-        "Less than high school" = "less_than_high_school",
-        "High school diploma" = "high_school",
-        "Some college" = "some_college",
-        "Bachelor's degree" = "bachelor",
-        "Master's degree" = "master",
-        "Doctoral degree" = "doctoral",
-        "Professional degree" = "professional"
-      )
-
-    } else if (demo %in% c("Country", "country", "COUNTRY")) {
-      config$question_text <- "What is your country of residence?"
-      config$input_type <- "select"
-      config$options <- c(
-        "Germany" = "DE",
-        "United States" = "US",
-        "United Kingdom" = "GB",
-        "France" = "FR",
-        "Spain" = "ES",
-        "Italy" = "IT",
-        "Other" = "other"
-      )
-      config$allow_other_text <- TRUE
-
-    } else if (demo %in% c("Experience", "experience", "EXPERIENCE")) {
-      config$question_text <- "How many years of experience do you have?"
-      config$input_type <- "select"
-      config$options <- c(
-        "Less than 1 year" = "less_than_1",
-        "1-3 years" = "1_to_3",
-        "3-5 years" = "3_to_5",
-        "5-10 years" = "5_to_10",
-        "More than 10 years" = "more_than_10"
-      )
-
-    } else if (demo %in% c("Role", "role", "ROLE")) {
-      config$question_text <- "What is your primary role?"
-      config$input_type <- "select"
-      config$options <- c(
-        "Student" = "student",
-        "Researcher" = "researcher",
-        "Professional" = "professional",
-        "Other" = "other"
-      )
-      config$allow_other_text <- TRUE
-
-    } else {
-      # Generic configuration for custom demographics
-      config$question_text <- tryCatch(
-        sprintf(ui_labels$demographics_provide_info %||% "Please provide: %s", demo),
-        error = function(e) sprintf("Please provide: %s", demo)
-      )
-      config$input_type <- input_type
-      config$placeholder <- tryCatch(
-        sprintf(ui_labels$enter_field %||% "Enter %s", demo),
-        error = function(e) sprintf("Enter %s", demo)
-      )
-      config$options <- NULL
+# A default question in the current language, so that it follows a language
+# switch. Questions configured by the study are returned as they are.
+.inrep_localize_demographic <- function(demo_config, demo, input_type, language) {
+  if (!is_supported_language(language)) return(demo_config)
+  for (from in setdiff(names(LANGUAGE_DICTIONARY), language)) {
+    if (identical(demo_config, .inrep_default_demographic(demo, input_type, from))) {
+      return(.inrep_default_demographic(demo, input_type, language))
     }
-
-    configs[[demo]] <- config
   }
-
-  return(configs)
+  demo_config
 }
 
 # Custom page flow ----
@@ -303,89 +232,8 @@ render_demographics_page <- function(page, config, rv, ui_labels) {
   # Get current language
   current_lang <- rv$language %||% config$language %||% "de"
 
-  # Create inputs for each demographic
   demo_inputs <- lapply(demo_vars, function(dem) {
-    demo_config <- config$demographic_configs[[dem]]
-
-    if (is.null(demo_config)) {
-      return(NULL)
-    }
-
-    # Get question text based on language
-    question_text <- if (current_lang == "en" && !is.null(demo_config$question_en)) {
-      demo_config$question_en
-    } else {
-      demo_config$question %||% demo_config$question_de %||% dem
-    }
-
-    # Custom HTML content replaces the generated input
-    html_content_to_use <- NULL
-    if (current_lang == "en" && !is.null(demo_config$html_content_en) &&
-      is.character(demo_config$html_content_en) && length(demo_config$html_content_en) == 1 &&
-      demo_config$html_content_en != "") {
-      html_content_to_use <- demo_config$html_content_en
-      .inrep_debug_cat("DEBUG: Using English HTML content for", dem, "\n")
-    } else if (!is.null(demo_config$html_content) &&
-      is.character(demo_config$html_content) && length(demo_config$html_content) == 1 &&
-      demo_config$html_content != "") {
-      html_content_to_use <- demo_config$html_content
-      .inrep_debug_cat("DEBUG: Using German HTML content for", dem, "\n")
-    }
-
-    if (!is.null(html_content_to_use)) {
-      # Return raw HTML content for custom styling - bypass normal rendering
-      return(shiny::div(
-        class = "form-group custom-html-content",
-        shiny::HTML(html_content_to_use)
-      ))
-    }
-
-    input_id <- paste0("demo_", dem)
-    input_type <- config$input_types[[dem]] %||% "text"
-
-    # demo_config$type = "slider" always wins; otherwise demo_config$type or
-    # the presence of options decides when input_types gives "text" or nothing.
-    if (!is.null(demo_config$type) && demo_config$type == "slider") {
-      input_type <- "slider"
-    } else if (is.null(input_type) || input_type == "text") {
-      if (!is.null(demo_config$type)) {
-        input_type <- demo_config$type
-      } else if (!is.null(demo_config$options) && length(demo_config$options) > 0) {
-        input_type <- "select"
-      }
-    }
-
-
-    # Determine current values including optional "other" text
-    current_main_value <- NULL
-    current_other_value <- NULL
-    if (!is.null(rv$demo_data)) {
-      current_main_value <- rv$demo_data[[dem]]
-      current_other_value <- rv$demo_data[[paste0(dem, "_other")]]
-    }
-
-    other_input_id <- paste0(input_id, "_other")
-
-    # Pass language to create_demographic_input
-    input_element <- create_demographic_input(
-      input_id,
-      demo_config,
-      input_type,
-      current_main_value,
-      current_lang,
-      demographic_name = dem,
-      current_other_value = current_other_value,
-      other_input_id = other_input_id
-    )
-
-    shiny::div(
-      class = "form-group",
-      shiny::tags$label(question_text, class = "input-label"),
-      input_element,
-      if (!is.null(demo_config$help_text)) {
-        shiny::tags$small(class = "form-text text-muted", demo_config$help_text)
-      }
-    )
+    demographic_field(dem, paste0("demo_", dem), config, rv$demo_data, current_lang)
   })
 
   # Get page title based on language
@@ -411,6 +259,80 @@ render_demographics_page <- function(page, config, rv, ui_labels) {
     },
     demo_inputs
   )
+}
+
+# Label, input and help text of one background question, for the demographics
+# page of a page flow and of the built-in study
+demographic_field <- function(dem, input_id, config, demo_data, current_lang) {
+  input_type <- config$input_types[[dem]] %||% "text"
+  demo_config <- .inrep_localize_demographic(config$demographic_configs[[dem]], dem, input_type, current_lang)
+  if (is.null(demo_config)) return(NULL)
+
+  # html_content replaces the label and the generated input
+  html_content <- if (current_lang == "en") {
+    demo_config$html_content_en %||% demo_config$html_content
+  } else {
+    demo_config$html_content
+  }
+  if (is.character(html_content) && length(html_content) == 1 && nzchar(html_content)) {
+    return(shiny::div(class = "form-group custom-html-content", shiny::HTML(html_content)))
+  }
+
+  question <- if (current_lang == "en" && !is.null(demo_config$question_en)) {
+    demo_config$question_en
+  } else {
+    demo_config$question %||% demo_config$question_de %||% demo_config[["label"]] %||% dem
+  }
+
+  # type = "slider" of the question always counts; otherwise its type or its
+  # options decide when input_types gives "text" or nothing
+  if (identical(demo_config$type, "slider")) {
+    input_type <- "slider"
+  } else if (input_type == "text") {
+    if (!is.null(demo_config$type)) {
+      input_type <- demo_config$type
+    } else if (length(demo_config$options) > 0) {
+      input_type <- "select"
+    }
+  }
+
+  demo_data <- as.list(demo_data)
+  shiny::div(
+    class = "form-group",
+    if (grepl("<[^>]+>", question)) {
+      shiny::div(class = "input-label", shiny::HTML(question))
+    } else {
+      shiny::tags$label(question, class = "input-label")
+    },
+    create_demographic_input(
+      input_id,
+      demo_config,
+      input_type,
+      demo_data[[dem]],
+      current_lang,
+      demographic_name = dem,
+      current_other_value = demo_data[[paste0(dem, "_other")]],
+      other_input_id = paste0(input_id, "_other")
+    ),
+    if (!is.null(demo_config$help_text)) {
+      shiny::tags$small(class = "form-text text-muted", demo_config$help_text)
+    }
+  )
+}
+
+# Message for a number outside the limits set for a question, NULL if it is
+# within them or not a number
+number_limit_error <- function(value, demo_config, language) {
+  if (!is.numeric(value) || length(value) != 1 || is.na(value)) return(NULL)
+  low <- suppressWarnings(as.numeric(demo_config[["min"]]))
+  high <- suppressWarnings(as.numeric(demo_config[["max"]]))
+  too_low <- length(low) == 1 && !is.na(low) && value < low
+  too_high <- length(high) == 1 && !is.na(high) && value > high
+  if (!too_low && !too_high) return(NULL)
+  labels <- get_language_labels(if (is_supported_language(language)) language else "en")
+  if (length(low) == 0) return(sprintf(labels$number_max, format(high)))
+  if (length(high) == 0) return(sprintf(labels$number_min, format(low)))
+  sprintf(labels$number_between, format(low), format(high))
 }
 
 #' @noRd
@@ -1166,7 +1088,7 @@ render_page_navigation <- function(rv, config, current_page_idx) {
   )
 }
 
-#' @noRd
+# Input element of one background question
 create_demographic_input <- function(input_id,
                                      demo_config,
                                      input_type,
@@ -1175,421 +1097,148 @@ create_demographic_input <- function(input_id,
                                      demographic_name = NULL,
                                      current_other_value = NULL,
                                      other_input_id = NULL) {
-  # Debug logging for checkbox issues
-  if (input_type == "checkbox" && .inrep_is_debug()) {
-    .inrep_debug_cat("DEBUG: Creating checkbox for", input_id, "\n")
-    .inrep_debug_cat("  Options:", str(demo_config$options), "\n")
-    .inrep_debug_cat("  Current value:", current_value, "\n")
-  }
-
-  demographic_name <- demographic_name %||% demo_config$field_name %||% input_id
-  other_input_id <- other_input_id %||% paste0(input_id, "_other")
-
-  # Get language-specific options
-  options_to_use <- if (language == "en" && !is.null(demo_config$options_en)) {
-    demo_config$options_en
-  } else {
-    demo_config$options
-  }
-
-  # Get language-specific placeholder
   labels <- get_language_labels(language)
-  placeholder_text <- labels$please_select
-  other_label <- if (language == "en" && !is.null(demo_config$other_label_en)) {
-    demo_config$other_label_en
-  } else {
-    demo_config$other_label %||% labels$please_specify
+  # Field of the configuration; <field>_en is used when the language is English
+  setting <- function(field) {
+    if (language == "en" && !is.null(demo_config[[paste0(field, "_en")]])) {
+      demo_config[[paste0(field, "_en")]]
+    } else {
+      demo_config[[field]]
+    }
   }
-  other_placeholder <- if (language == "en" && !is.null(demo_config$other_placeholder_en)) {
-    demo_config$other_placeholder_en
-  } else {
-    demo_config$other_placeholder %||% ""
+
+  options <- setting("options")
+  # A choice question without options offers these
+  if (length(options) == 0) {
+    options <- switch(input_type,
+      "select" = c(labels$gender_male, labels$gender_female, labels$gender_other, labels$gender_prefer_not),
+      "radio" = stats::setNames(c("yes", "no"), c(labels$yes, labels$no)))
   }
-  if (!is.null(current_other_value) && is.na(current_other_value)) {
-    current_other_value <- ""
+
+  # Text field next to the option "other" (allow_other_text)
+  other_input_id <- other_input_id %||% paste0(input_id, "_other")
+  other_field <- function(visible) {
+    other_value <- current_other_value %||% ""
+    shiny::div(
+      id = paste0(other_input_id, "_container"),
+      class = paste("other-field-container", paste0("other-field-", input_id)),
+      style = if (visible) "" else "display: none;",
+      shiny::textInput(
+        inputId = other_input_id,
+        label = setting("other_label") %||% labels$please_specify,
+        value = if (is.na(other_value)) "" else other_value,
+        placeholder = setting("other_placeholder") %||% "",
+        width = "100%"
+      )
+    )
   }
-  current_other_value <- current_other_value %||% ""
+  with_other_field <- function(choice) {
+    if (!isTRUE(demo_config[["allow_other_text"]])) return(choice)
+    shiny::tagList(
+      choice,
+      other_field(visible = "other" %in% as.character(current_value)),
+      shiny::tags$script(shiny::HTML(sprintf("inrepOtherField('%s', '%s_container');", input_id, other_input_id)))
+    )
+  }
 
   switch(input_type,
-    "text" = shiny::textInput(
-      inputId = input_id,
-      label = NULL,
-      value = current_value %||% "",
-      placeholder = demo_config$placeholder %||% "",
-      width = "100%"
-    ),
-
     "numeric" = shiny::numericInput(
       inputId = input_id,
       label = NULL,
       value = current_value %||% NA,
-      min = demo_config$min %||% 1,
-      max = demo_config$max %||% 150,
+      min = demo_config[["min"]] %||% NA,
+      max = demo_config[["max"]] %||% NA,
       width = "100%"
     ),
 
-    "select" = {
-      select_input <- shiny::selectInput(
+    "select" = with_other_field(shiny::selectInput(
+      inputId = input_id,
+      label = NULL,
+      choices = c(stats::setNames("", labels$please_select), options),
+      selected = current_value %||% "",
+      width = "100%"
+    )),
+
+    "radio" = with_other_field(shiny::radioButtons(
+      inputId = input_id,
+      label = NULL,
+      choices = options,
+      selected = current_value %||% character(0),
+      width = "100%"
+    )),
+
+    "checkbox" = if (length(options) == 1) {
+      # One option: TRUE or FALSE, with the option as label
+      ticked <- c("1", "TRUE", "true", "yes", "ja", as.character(options[[1]]))
+      shiny::checkboxInput(
         inputId = input_id,
-        label = NULL,
-        choices = c(setNames("", placeholder_text), options_to_use),
-        selected = current_value %||% "",
-        width = "100%"
+        label = if (nzchar(names(options) %||% "")) names(options) else as.character(options),
+        value = any(as.character(current_value) %in% ticked)
       )
-
-      if (isTRUE(demo_config$allow_other_text)) {
-        other_container_id <- paste0(other_input_id, "_container")
-        other_container <- shiny::div(
-          id = other_container_id,
-          class = paste("other-field-container", paste0("other-field-", input_id)),
-          style = if (!is.null(current_value) && identical(as.character(current_value), "other")) "" else "display: none;",
-          shiny::textInput(
-            inputId = other_input_id,
-            label = other_label,
-            value = current_other_value,
-            placeholder = other_placeholder,
-            width = "100%"
-          )
-        )
-
-        toggle_script <- shiny::tags$script(shiny::HTML(sprintf("
-          (function() {
-            function initToggle%1$s() {
-              var selectEl = $('#%1$s');
-              var container = $('#%2$s');
-              if (!container.length) return;
-
-              function toggleOther(value) {
-                if (value === 'other') {
-                  container.stop(true, true).slideDown(150);
-                } else {
-                  container.stop(true, true).slideUp(150);
-                }
-              }
-
-              if (selectEl.length) {
-                toggleOther(selectEl.val());
-                selectEl.on('change.inrepOther', function() {
-                  toggleOther($(this).val());
-                });
-              }
-            }
-
-            if (document.readyState !== 'loading') {
-              initToggle%1$s();
-            } else {
-              document.addEventListener('DOMContentLoaded', initToggle%1$s, { once: true });
-            }
-
-            $(document).on('shiny:value', function(ev) {
-              if (ev.name === '%1$s') {
-                $('#%1$s').trigger('change.inrepOther');
-              }
-            });
-          })();
-        ", input_id, other_container_id)))
-
-        shiny::tagList(select_input, other_container, toggle_script)
-      } else {
-        select_input
+    } else {
+      # The built-in study keeps several ticks in one value
+      if (length(current_value) == 1 && !current_value %in% options) {
+        current_value <- strsplit(as.character(current_value), ";", fixed = TRUE)[[1]]
       }
-    },
-
-    "radio" = {
-      radio_input <- shiny::radioButtons(
+      with_other_field(shiny::checkboxGroupInput(
         inputId = input_id,
         label = NULL,
-        choices = options_to_use,
+        choices = options,
         selected = current_value %||% character(0),
         width = "100%"
-      )
-
-      if (isTRUE(demo_config$allow_other_text)) {
-        other_container_id <- paste0(other_input_id, "_container")
-        other_container <- shiny::div(
-          id = other_container_id,
-          class = paste("other-field-container", paste0("other-field-", input_id)),
-          style = if (!is.null(current_value) && identical(as.character(current_value), "other")) "" else "display: none;",
-          shiny::textInput(
-            inputId = other_input_id,
-            label = other_label,
-            value = current_other_value,
-            placeholder = other_placeholder,
-            width = "100%"
-          )
-        )
-
-        toggle_script <- shiny::tags$script(shiny::HTML(sprintf("
-          (function() {
-            function initToggle%1$s() {
-              var radioEls = $('input[name=\"%1$s\"]');
-              var container = $('#%2$s');
-              if (!container.length) return;
-
-              function toggleOther(value) {
-                if (value === 'other') {
-                  container.stop(true, true).slideDown(150);
-                } else {
-                  container.stop(true, true).slideUp(150);
-                }
-              }
-
-              if (radioEls.length) {
-                toggleOther(radioEls.filter(':checked').val());
-                radioEls.on('change.inrepOther', function() {
-                  toggleOther($(this).val());
-                });
-              }
-            }
-
-            if (document.readyState !== 'loading') {
-              initToggle%1$s();
-            } else {
-              document.addEventListener('DOMContentLoaded', initToggle%1$s, { once: true });
-            }
-
-            $(document).on('shiny:value', function(ev) {
-              if (ev.name === '%1$s') {
-                $('input[name=\"%1$s\"]').trigger('change.inrepOther');
-              }
-            });
-          })();
-        ", input_id, other_container_id)))
-
-        shiny::tagList(radio_input, other_container, toggle_script)
-      } else {
-        radio_input
-      }
+      ))
     },
 
     "slider" = {
-      min_val <- if (!is.null(demo_config$min)) demo_config$min else 0
-      max_val <- if (!is.null(demo_config$max)) demo_config$max else 100
-      step_val <- if (!is.null(demo_config$step)) demo_config$step else 1
+      min_val <- demo_config[["min"]] %||% 0
+      max_val <- demo_config[["max"]] %||% 100
+      step_val <- demo_config[["step"]] %||% 1
+      current_value <- suppressWarnings(as.numeric(current_value))
+      if (length(current_value) == 0 || is.na(current_value)) current_value <- NULL
 
-      # start_empty = TRUE: no preset value, handle appears on first touch (VAS)
-      if (isTRUE(demo_config$start_empty)) {
-        pick_lang <- function(de, en) if (language == "en" && !is.null(en)) en else de
+      # start_empty = TRUE: no preset value, the handle appears on first touch
+      if (isTRUE(demo_config[["start_empty"]])) {
         return(.inrep_vas_slider(
           input_id, min_val, max_val, step_val,
           value = current_value,
-          label_min = pick_lang(demo_config$label_min, demo_config$label_min_en),
-          label_max = pick_lang(demo_config$label_max, demo_config$label_max_en),
-          suffix = demo_config$value_suffix %||% "",
-          hint = pick_lang(demo_config$hint, demo_config$hint_en),
-          aria_label = pick_lang(demo_config$question, demo_config$question_en)
+          label_min = setting("label_min"),
+          label_max = setting("label_max"),
+          suffix = demo_config[["value_suffix"]] %||% "",
+          hint = setting("hint"),
+          aria_label = setting("question")
         ))
       }
-      default_val <- NULL
-      if (!is.null(current_value) && !is.na(current_value)) {
-        suppressWarnings({
-          default_val <- as.numeric(current_value)
-        })
-      }
-      if (is.null(default_val) || is.na(default_val)) {
-        default_val <- if (!is.null(demo_config$default)) demo_config$default else round((min_val + max_val) / 2)
-      }
-      # Ensure default within range
-      default_val <- max(min(default_val, max_val), min_val)
 
-      # Get language-aware labels for slider endpoints
-      label_min <- if (language == "en" && !is.null(demo_config$label_min_en)) {
-        demo_config$label_min_en
-      } else {
-        demo_config$label_min
-      }
-
-      label_max <- if (language == "en" && !is.null(demo_config$label_max_en)) {
-        demo_config$label_max_en
-      } else {
-        demo_config$label_max
-      }
-
-      # Create slider with optional labels
-      slider_ui <- shiny::sliderInput(
-        inputId = input_id,
-        label = NULL,
-        min = min_val,
-        max = max_val,
-        value = default_val,
-        step = step_val,
-        width = "100%"
-      )
-
-      # Wrap with custom CSS to fix overlap and positioning
-      slider_wrapper <- shiny::div(
+      value <- current_value %||% demo_config[["default"]] %||% round((min_val + max_val) / 2)
+      slider <- shiny::div(
         class = "inrep-slider-wrapper",
-        shiny::tags$style(shiny::HTML(sprintf("
-          .inrep-slider-wrapper .irs {
-            margin-top: 15px !important;
-            margin-bottom: 25px !important;
-          }
-          .inrep-slider-wrapper .irs-line,
-          .inrep-slider-wrapper .irs-bar {
-            height: 8px !important;
-          }
-          .inrep-slider-wrapper .irs-handle {
-            width: 20px !important;
-            height: 20px !important;
-            top: 20px !important;
-            cursor: pointer !important;
-          }
-          .inrep-slider-wrapper .irs-min,
-          .inrep-slider-wrapper .irs-max {
-            display: none !important;
-          }
-          .inrep-slider-wrapper .irs-single {
-            top: -5px !important;
-          }
-          .inrep-slider-wrapper .irs-grid {
-            display: none !important;
-          }
-        "))),
-        slider_ui
-      )
-
-      # Wrap with labels if provided
-      if (!is.null(label_min) || !is.null(label_max)) {
-        shiny::div(
-          slider_wrapper,
-          shiny::div(
-            style = "display: flex; justify-content: space-between; margin-top: -15px; font-size: 12px; color: #666;",
-            shiny::span(label_min %||% ""),
-            shiny::span(label_max %||% "")
-          )
-        )
-      } else {
-        slider_wrapper
-      }
-    },
-
-
-    "checkbox" = {
-      if (length(demo_config$options) == 1) {
-        # Single checkbox: label from the option name, else the option value
-        label_text <- "Please confirm"
-
-        # Try to get label from names
-        tryCatch(
-          {
-            if (!is.null(names(demo_config$options))) {
-              potential_label <- names(demo_config$options)[1]
-              if (!is.null(potential_label) &&
-                !is.na(potential_label) &&
-                is.character(potential_label) &&
-                nchar(potential_label) > 0) {
-                label_text <- potential_label
-              } else {
-                # Try the value itself
-                potential_value <- demo_config$options[1]
-                if (!is.null(potential_value) &&
-                  !is.na(potential_value)) {
-                  label_text <- as.character(potential_value)
-                }
-              }
-            }
-          },
-          error = function(e) {
-            # Keep default "Please confirm"
-          })
-
-        # Ensure value is a valid boolean (never NA)
-        checkbox_value <- FALSE
-        tryCatch(
-          {
-            if (!is.null(current_value) && !is.na(current_value)) {
-              if (is.logical(current_value)) {
-                checkbox_value <- current_value
-              } else {
-                checkbox_value <- as.character(current_value) %in% c("1", "TRUE", "true", "yes", "ja")
-              }
-            }
-          },
-          error = function(e) {
-            checkbox_value <- FALSE
-          })
-
-        final_label <- tryCatch(
-          {
-            if (is.null(label_text) || is.na(label_text) || !is.character(label_text) || nchar(label_text) == 0) {
-              "Please confirm"
-            } else {
-              as.character(label_text)
-            }
-          },
-          error = function(e) "Please confirm")
-
-        final_value <- tryCatch(
-          {
-            if (is.null(checkbox_value) || is.na(checkbox_value) || !is.logical(checkbox_value)) {
-              FALSE
-            } else {
-              as.logical(checkbox_value)
-            }
-          },
-          error = function(e) FALSE)
-
-        shiny::checkboxInput(
-          inputId = input_id,
-          label = final_label,
-          value = final_value
-        )
-      } else {
-        # Multiple checkboxes (checkbox group)
-        labels <- get_language_labels(language)
-
-        checkbox_ui <- shiny::checkboxGroupInput(
+        shiny::sliderInput(
           inputId = input_id,
           label = NULL,
-          choices = demo_config$options,
-          selected = current_value %||% character(0),
+          min = min_val,
+          max = max_val,
+          value = max(min(value, max_val), min_val),
+          step = step_val,
           width = "100%"
         )
-
-        # Add "other" text field if allow_other_text is TRUE
-        if (!is.null(demo_config$allow_other_text) && demo_config$allow_other_text) {
-          other_label <- if (language == "en" && !is.null(demo_config$other_label_en)) {
-            demo_config$other_label_en
-          } else {
-            demo_config$other_label %||% labels$please_specify
-          }
-
-          other_placeholder <- if (language == "en" && !is.null(demo_config$other_placeholder_en)) {
-            demo_config$other_placeholder_en
-          } else {
-            demo_config$other_placeholder %||% labels$enter_details
-          }
-
-          # Use current_other_value if provided, otherwise empty
-          other_value <- current_other_value %||% ""
-
-          shiny::div(
-            checkbox_ui,
-            shiny::conditionalPanel(
-              condition = sprintf("input.%s && input.%s.includes('other')", input_id, input_id),
-              shiny::div(
-                style = "margin-top: 10px;",
-                shiny::textInput(
-                  inputId = paste0(input_id, "_other"),
-                  label = other_label,
-                  placeholder = other_placeholder,
-                  value = other_value,
-                  width = "100%"
-                )
-              )
-            )
-          )
-        } else {
-          checkbox_ui
-        }
-      }
+      )
+      if (is.null(setting("label_min")) && is.null(setting("label_max"))) return(slider)
+      shiny::div(
+        slider,
+        shiny::div(
+          style = "display: flex; justify-content: space-between; margin-top: -15px; font-size: 12px; color: #666;",
+          shiny::span(setting("label_min") %||% ""),
+          shiny::span(setting("label_max") %||% "")
+        )
+      )
     },
 
-    # Default to text
+    # "text" and unknown types
     shiny::textInput(
       inputId = input_id,
       label = NULL,
-      value = current_value %||% "",
+      value = if (length(current_value) == 0 || is.na(current_value[1])) "" else current_value,
+      placeholder = demo_config[["placeholder"]] %||% "",
       width = "100%"
     )
   )
@@ -1896,6 +1545,7 @@ validate_page_progression <- function(current_page, input, config) {
   if (is.null(page)) return(list(valid = TRUE))
 
   errors <- character()
+  range_errors <- character()
   missing_fields <- character()
 
   # Get current language from config (passed from launch_study)
@@ -1953,6 +1603,11 @@ validate_page_progression <- function(current_page, input, config) {
             }
             missing_fields <- c(missing_fields, input_id)
           }
+        }
+        range_error <- number_limit_error(input[[paste0("demo_", dem)]], demo_config, current_lang)
+        if (!is.null(range_error)) {
+          range_errors <- union(range_errors, range_error)
+          missing_fields <- c(missing_fields, paste0("demo_", dem))
         }
       }
     }
@@ -2057,8 +1712,10 @@ validate_page_progression <- function(current_page, input, config) {
   }
 
   return(list(
-    valid = length(errors) == 0,
-    errors = errors,
+    valid = length(c(errors, range_errors)) == 0,
+    errors = c(errors, range_errors),
+    # FALSE when nothing is missing and only a number is out of range
+    show_header = length(errors) > 0,
     missing_fields = missing_fields
   ))
 }
@@ -2121,21 +1778,20 @@ render_filter_page <- function(input, language) {
 #'
 #' @param errors Character vector of error messages.
 #' @param language Language code (default \code{"de"}).
+#' @param header Show the general message about missing answers above the list.
 #'
 #' @return A Shiny UI object, or NULL if \code{errors} is empty.
 #'
 #' @keywords internal
 #' @export
-show_validation_errors <- function(errors, language = "de") {
+show_validation_errors <- function(errors, language = "de", header = TRUE) {
   if (length(errors) == 0) return(NULL)
 
-  # Use passed language or default to German
   labels <- get_language_labels(language)
-  header_text <- labels$demo_error
 
   shiny::div(
     class = "validation-error",
-    shiny::h4(header_text),
+    if (header) shiny::h4(labels$demo_error),
     shiny::tags$ul(
       style = "margin: 10px 0; padding-left: 20px;",
       lapply(errors, function(e) shiny::tags$li(e))
