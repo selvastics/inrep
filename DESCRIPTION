@@ -45,7 +45,7 @@ Suggests:
     rstudioapi,
     tinytex (>= 0.40.0),
     testthat (>= 3.0.0)
-License: MIT + file LICENSE
+License: file LICENSE
 Encoding: UTF-8
 Language: en-US
 LazyData: true
