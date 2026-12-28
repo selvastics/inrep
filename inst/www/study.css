@@ -1,0 +1,581 @@
+/* Study pages, inserted after the theme CSS. Colors, fonts and radii come from
+ * the CSS variables of the theme. */
+
+/* Page ---- */
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  width: 100%;
+}
+
+html, body {
+  overflow-x: hidden !important;
+  zoom: 1 !important;
+  -webkit-text-size-adjust: 100% !important;
+}
+
+body {
+  font-family: var(--font-family);
+  color: var(--text-color);
+  background-color: var(--background-color);
+  margin: 0;
+  padding: 20px;
+  min-width: 320px !important;
+  line-height: 1.6;
+  overflow-y: auto;
+}
+
+body > .container-fluid {
+  padding: 15px !important;
+  margin: 0 auto !important;
+  max-width: 100% !important;
+}
+
+.container-fluid,
+.shiny-output-error,
+.shiny-bound-output {
+  position: relative !important;
+  left: 0 !important;
+  right: 0 !important;
+  top: 0 !important;
+  margin: 0 auto !important;
+  transform: none !important;
+}
+
+.container-fluid {
+  width: 100% !important;
+  padding: 0 15px;
+}
+
+#main-study-container {
+  position: relative !important;
+  width: 100% !important;
+  max-width: 1200px;
+  min-height: 600px;
+  margin: 0 auto;
+  overflow-x: hidden !important;
+}
+
+#study_ui,
+.shiny-html-output {
+  position: relative !important;
+  left: 0 !important;
+  right: 0 !important;
+  top: 0 !important;
+  margin: 0 auto !important;
+  transform: none !important;
+  width: 100% !important;
+}
+
+.shiny-html-output > * {
+  position: relative !important;
+  margin: 0 auto !important;
+}
+
+#page_content {
+  position: relative !important;
+  left: 0 !important;
+  right: 0 !important;
+  width: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+.page-wrapper {
+  width: 100% !important;
+  max-width: 1200px !important;
+  margin: 0 auto !important;
+}
+
+.page-wrapper,
+.page-wrapper > *,
+.assessment-card {
+  position: relative !important;
+  left: 0 !important;
+  right: 0 !important;
+  top: 0 !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+  transform: none !important;
+  opacity: 1 !important;
+}
+
+.page-wrapper, .assessment-card {
+  backface-visibility: hidden !important;
+}
+
+.demographics-page,
+.instructions-page,
+.results-page {
+  position: relative !important;
+  width: 100% !important;
+  margin: 0 auto !important;
+}
+
+.shiny-busy {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  margin-left: -50px;
+  margin-top: -50px;
+  z-index: 1000;
+}
+
+.session-status-indicator {
+  font-family: 'Inter', sans-serif;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+  transition: all 0.3s ease;
+}
+
+.session-status-indicator:hover {
+  opacity: 0.95;
+}
+
+/* Cards ---- */
+
+.card {
+  border-radius: var(--border-radius);
+}
+
+.error-card {
+  border-color: var(--error-color);
+  background-color: rgba(var(--error-color), 0.05);
+}
+
+.assessment-card {
+  min-height: 400px;
+  width: 100%;
+  max-width: 800px;
+  margin: 0 auto 30px auto;
+  padding: 40px;
+  border-radius: var(--border-radius);
+  box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+  border: 1px solid var(--secondary-color);
+  background-color: var(--background-color);
+  color: var(--text-color);
+}
+
+.card, .assessment-card {
+  position: relative !important;
+  left: auto !important;
+  right: auto !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
+
+.card-header {
+  color: var(--text-color);
+  margin-bottom: 25px;
+  font-size: 28px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.welcome-text {
+  color: var(--text-color);
+  opacity: 0.8;
+  margin-bottom: 25px;
+  line-height: 1.6;
+  font-size: 16px;
+}
+
+.footer {
+  text-align: center;
+  margin-top: 30px;
+  padding-top: 20px;
+  border-top: 1px solid var(--secondary-color);
+  color: var(--text-color);
+  opacity: 0.7;
+}
+
+/* Buttons ---- */
+
+.btn-klee {
+  background-color: var(--primary-color);
+  color: white;
+  border: none;
+  padding: 12px 24px;
+  border-radius: var(--border-radius);
+  cursor: pointer;
+  margin: 0 10px;
+  font-size: 16px;
+  font-weight: 500;
+  transition: background-color 0.2s;
+}
+
+.btn-klee:hover {
+  background-color: var(--button-hover-color, var(--secondary-color));
+}
+
+.btn-primary {
+  background-color: var(--primary-color) !important;
+  border-color: var(--primary-color) !important;
+}
+
+.btn-primary:hover {
+  background-color: var(--button-hover-color, var(--secondary-color)) !important;
+  border-color: var(--button-hover-color, var(--secondary-color)) !important;
+}
+
+.btn-success {
+  background-color: var(--success-color, var(--primary-color)) !important;
+  border-color: var(--success-color, var(--primary-color)) !important;
+}
+
+.btn-secondary {
+  background-color: #6c757d !important;
+  border-color: #6c757d !important;
+}
+
+.btn-klee, .nav-buttons button {
+  transition: background-color 0.2s ease, box-shadow 0.2s ease !important;
+  transform: none !important;
+  position: relative !important;
+}
+
+.btn-klee:active, .nav-buttons button:active {
+  transform: none !important;
+}
+
+.nav-buttons {
+  text-align: center;
+}
+
+/* Questions and answers ---- */
+
+.form-group {
+  margin-bottom: 20px;
+}
+
+.input-label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 500;
+  color: var(--text-color);
+}
+
+.test-question {
+  font-size: 20px;
+  font-weight: 500;
+  margin: 25px 0;
+  line-height: 1.5;
+  color: var(--text-color);
+}
+
+.radio-group-container,
+.slider-container {
+  margin: 25px 0;
+}
+
+.shiny-input-radiogroup {
+  margin: 15px 0;
+}
+
+.shiny-input-radiogroup label {
+  display: block;
+  position: relative;
+  margin: 10px 0;
+  margin-left: 0 !important;
+  padding: 12px;
+  padding-left: 40px !important;
+  cursor: pointer;
+  border-radius: var(--border-radius);
+  transition: background-color 0.2s;
+  border: 1px solid var(--secondary-color);
+  background-color: rgba(var(--secondary-color), 0.05);
+  text-align: left;
+}
+
+/* The empty label that Shiny adds to a group without a label */
+.shiny-input-radiogroup label.shiny-label-null,
+.shiny-input-checkboxgroup label.shiny-label-null {
+  display: none;
+}
+
+/* response_layout = "horizontal": options side by side */
+.shiny-input-radiogroup label.radio-inline {
+  display: inline-block;
+  margin: 5px 10px 5px 0 !important;
+}
+
+/* response_layout = "horizontal_endpoints": only the outer labels are shown */
+.rl-endpoint-only .shiny-options-group .radio-inline:not(:first-child):not(:last-child) span {
+  visibility: hidden;
+}
+
+.shiny-input-radiogroup label:hover {
+  background-color: rgba(var(--primary-color), 0.1);
+}
+
+.shiny-input-radiogroup input[type='radio'] {
+  position: relative;
+  margin-right: 8px;
+  vertical-align: middle;
+}
+
+.shiny-input-radiogroup label span {
+  display: inline-block;
+  margin-left: 0;
+}
+
+input, select, textarea {
+  transition: none !important;
+}
+
+input[type='text'],
+input[type='number'],
+input[type='email'],
+select,
+textarea {
+  width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+img, svg {
+  max-width: 100% !important;
+  height: auto !important;
+}
+
+/* Messages ---- */
+
+.error-message {
+  color: var(--error-color);
+  background-color: rgba(var(--error-color), 0.1);
+  border: 1px solid var(--error-color);
+  padding: 12px;
+  border-radius: var(--border-radius);
+  margin: 15px 0;
+}
+
+.error-header {
+  color: var(--error-color);
+}
+
+.feedback-message {
+  color: var(--success-color);
+  background-color: rgba(var(--success-color), 0.1);
+  border: 1px solid var(--success-color);
+  padding: 12px;
+  border-radius: var(--border-radius);
+  margin: 15px 0;
+}
+
+.shiny-input-container.has-error input,
+.shiny-input-container.has-error select,
+.shiny-input-container.has-error textarea {
+  border: 2px solid #dc3545 !important;
+  background-color: #fff5f5 !important;
+}
+
+.shiny-input-container.has-error label {
+  color: #dc3545 !important;
+  font-weight: bold;
+}
+
+.shiny-input-container.has-error::after {
+  content: 'This field is required';
+  color: #dc3545;
+  font-size: 12px;
+  display: block;
+  margin-top: 5px;
+}
+
+.validation-error {
+  background-color: #f8d7da;
+  border: 1px solid #f5c6cb;
+  border-radius: 4px;
+  color: #721c24;
+  padding: 12px;
+  margin: 10px 0;
+  opacity: 1;
+}
+
+/* Progress ---- */
+
+.progress {
+  width: 100% !important;
+  margin: 10px 0 !important;
+}
+
+.progress-bar-container {
+  width: 100%;
+  background: var(--progress-bg-color, #e5e7eb);
+  height: 12px;
+  border-radius: 6px;
+  margin: 25px 0;
+  overflow: hidden;
+}
+
+.progress-bar-fill {
+  height: 100%;
+  background: var(--primary-color, #2c3e50);
+  transition: width 0.3s ease;
+  border-radius: 6px;
+}
+
+.progress-circle {
+  text-align: center;
+  margin: 20px 0;
+}
+
+.progress-circle svg {
+  display: block;
+  margin: 0 auto;
+}
+
+.progress-circle span {
+  font-size: 18px;
+  font-weight: bold;
+  color: var(--primary-color);
+}
+
+/* Results ---- */
+
+.results-section {
+  margin: 25px 0;
+}
+
+.dimension-score {
+  background: rgba(var(--primary-color), 0.05);
+  padding: 20px;
+  border-radius: var(--border-radius);
+  margin: 15px 0;
+  border-left: 4px solid var(--primary-color);
+}
+
+.dimension-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.dimension-value {
+  font-weight: bold;
+  color: var(--primary-color);
+}
+
+.dimension-bar {
+  width: 100%;
+  height: 8px;
+  background: var(--progress-bg-color);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.dimension-fill {
+  height: 100%;
+  background: var(--primary-color);
+  transition: width 0.3s ease;
+}
+
+.recommendation-list {
+  list-style-type: none;
+  padding: 0;
+}
+
+.recommendation-list li {
+  background: rgba(var(--primary-color), 0.05);
+  padding: 10px;
+  margin: 5px 0;
+  border-radius: var(--border-radius);
+  border-left: 4px solid var(--primary-color);
+}
+
+/* Screen sizes ---- */
+
+@media (max-width: 575px) {
+  body {
+    font-size: 14px !important;
+  }
+
+  h1, .card-header {
+    font-size: 1.5rem !important;
+  }
+
+  h2 {
+    font-size: 1.3rem !important;
+  }
+
+  h3 {
+    font-size: 1.1rem !important;
+  }
+
+  .container-fluid {
+    padding: 10px !important;
+  }
+
+  .assessment-card {
+    padding: 15px !important;
+    margin: 10px 0 !important;
+  }
+
+  .btn-klee, .btn-primary, .btn-secondary {
+    width: 100% !important;
+    margin: 5px 0 !important;
+    padding: 12px 20px !important;
+    font-size: 16px !important;
+  }
+
+  .nav-buttons {
+    flex-direction: column !important;
+  }
+
+  .shiny-input-container {
+    margin-bottom: 15px !important;
+  }
+
+  .shiny-input-radiogroup .radio {
+    display: block !important;
+    margin: 10px 0 !important;
+  }
+
+  .progress {
+    height: 30px !important;
+  }
+
+  .progress-text {
+    font-size: 12px !important;
+  }
+}
+
+@media (max-width: 767px) {
+  table {
+    font-size: 12px !important;
+  }
+
+  th, td {
+    padding: 5px !important;
+  }
+}
+
+.nav-buttons {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 20px !important;
+  justify-content: center !important;
+  margin-top: 30px !important;
+  padding: 0 20px !important;
+}
+
+@media (min-width: 768px) {
+  .nav-buttons {
+    gap: 30px !important;
+  }
+
+  .nav-buttons:has(button:nth-child(2):last-child) {
+    max-width: 400px !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+  }
+}
+
+@media (hover: none) {
+  .btn, button {
+    min-height: 44px !important;
+    min-width: 44px !important;
+  }
+}

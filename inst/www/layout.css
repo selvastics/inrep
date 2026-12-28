@@ -1,0 +1,142 @@
+/* Page layout, inserted before the theme CSS.
+ *
+ * Shiny replaces the content of a page piece by piece. The rules keep every
+ * element in the centred column while that happens. The parts of
+ * shiny::sliderInput() (.irs) are positioned absolutely and are left alone. */
+
+*:not(.irs):not(.irs *) {
+  box-sizing: border-box !important;
+  position: relative !important;
+  left: 0 !important;
+  right: 0 !important;
+  top: 0 !important;
+  transform: none !important;
+}
+
+body, html {
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+/* Shiny output containers */
+.page-wrapper, .assessment-card, #study_ui,
+.shiny-html-output, .shiny-bound-output, #stable-page-container,
+#main-study-container, .shiny-output-binding {
+  position: relative !important;
+  left: 0 !important;
+  right: 0 !important;
+  top: 0 !important;
+  margin: 0 auto !important;
+  transform: none !important;
+  width: 100% !important;
+  max-width: 1200px !important;
+  display: block !important;
+}
+
+/* Elements that a study places with inline styles */
+[style*='position: absolute']:not(.irs *), [style*='position: fixed']:not(.irs *),
+[style*='left:']:not(.irs *), [style*='right:']:not(.irs *), [style*='top:']:not(.irs *),
+.page-wrapper:not(.irs *), .assessment-card:not(.irs *), .shiny-html-output:not(.irs *) {
+  position: relative !important;
+  left: 0 !important;
+  right: 0 !important;
+  top: 0 !important;
+  margin: 0 auto !important;
+  transform: none !important;
+}
+
+/* Remaining time (show_session_time) */
+.session-status-indicator {
+  position: relative !important;
+  display: block !important;
+  margin: 10px auto !important;
+  text-align: center !important;
+  max-width: 300px !important;
+}
+
+#study_ui > *,
+#study_ui > div,
+.shiny-html-output > * {
+  position: relative !important;
+  left: 0 !important;
+  right: 0 !important;
+  top: 0 !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+  transform: none !important;
+  width: 100% !important;
+  max-width: 1200px !important;
+}
+
+#study_ui {
+  padding: 0 !important;
+}
+
+.page-wrapper, .assessment-card {
+  visibility: visible !important;
+}
+
+.container-fluid {
+  display: block !important;
+  max-width: 1200px !important;
+  padding: 0 15px !important;
+}
+
+.full-width-app > .container-fluid {
+  padding: 0 15px !important;
+  margin: 0 auto !important;
+  width: 100% !important;
+  max-width: 100% !important;
+}
+
+.full-width-app .col-sm-12 {
+  width: 100% !important;
+  padding: 0 !important;
+}
+
+/* Progress circle. With #study_ui, so that the rules win over the reset above. */
+#study_ui .progress-circle-gradient {
+  position: relative !important;
+  width: 120px !important;
+  height: 120px !important;
+  margin: 20px auto !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+#study_ui .progress-circle-gradient svg {
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 120px !important;
+  height: 120px !important;
+  display: block !important;
+}
+
+#study_ui .progress-circle-gradient span {
+  position: absolute !important;
+  top: 50% !important;
+  left: 50% !important;
+  transform: translate(-50%, -50%) !important;
+  font-size: 18px !important;
+  font-weight: bold !important;
+  color: var(--text-color) !important;
+  text-align: center !important;
+  z-index: 100 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  line-height: 1 !important;
+  width: auto !important;
+  height: auto !important;
+}
+
+@keyframes fadeInIndicator {
+  from { opacity: 0; transform: translateX(20px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+/* Hidden until slider.js has measured the slider */
+.irs.irs--shiny:not(.inrep-irs-ready) {
+  visibility: hidden;
+}
