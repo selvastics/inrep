@@ -2,7 +2,7 @@
 % Please edit documentation in R/theme_system.R
 \name{ensure_font_consistency}
 \alias{ensure_font_consistency}
-\title{Ensure Font Consistency in Theme CSS}
+\title{Add the rules shared by all themes}
 \usage{
 ensure_font_consistency(theme_css)
 }

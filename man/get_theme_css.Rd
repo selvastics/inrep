@@ -17,5 +17,6 @@ get_theme_css(theme = "Light", custom_css = NULL, theme_config = NULL)
 CSS string
 }
 \description{
-Loads theme CSS from file system
+Reads the style sheet of a theme from \code{inst/themes} and adds the rules that
+all themes share.
 }

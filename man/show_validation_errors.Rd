@@ -4,12 +4,14 @@
 \alias{show_validation_errors}
 \title{Show Validation Errors in UI}
 \usage{
-show_validation_errors(errors, language = "de")
+show_validation_errors(errors, language = "de", header = TRUE)
 }
 \arguments{
 \item{errors}{Character vector of error messages.}
 
 \item{language}{Language code (default \code{"de"}).}
+
+\item{header}{Show the general message about missing answers above the list.}
 }
 \value{
 A Shiny UI object, or NULL if \code{errors} is empty.

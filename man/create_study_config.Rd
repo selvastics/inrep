@@ -68,16 +68,17 @@ create_study_config(
   participant_report = NULL,
   min_required_non_age_demographics = 1,
   exclude_from_recording = NULL,
+  log_data = FALSE,
   ...
 )
 }
 \arguments{
 \item{name}{Character string specifying the study name for identification and reporting.}
 
-\item{demographics}{Character vector of demographic field names to collect, 
+\item{demographics}{Character vector of demographic field names to collect,
 or \code{NULL} for no demographic data collection.}
 
-\item{study_key}{Character string providing unique identifier for the study. 
+\item{study_key}{Character string providing unique identifier for the study.
 Defaults to auto-generated UUID for session tracking.}
 
 \item{min_SEM}{Numeric value for the stopping rule: the test
@@ -86,9 +87,9 @@ The standard error is the posterior standard deviation of inrep's EAP estimate.
 Typical values: 0.2-0.4.}
 
 \item{min_items}{Integer minimum number of items to administer before stopping rules apply.
-With \code{fixed_items}, it is lowered to the number of fixed items if it is larger.}
+With \code{fixed_items}, the test goes on adaptively after them until \code{min_items} is reached.}
 
-\item{max_items}{Integer maximum number of items to administer, or \code{NULL} to use 
+\item{max_items}{Integer maximum number of items to administer, or \code{NULL} to use
 full item bank size. Prevents excessive test length.}
 
 \item{criteria}{Character string specifying item selection criterion. Options:
@@ -139,7 +140,7 @@ is hidden unless \code{participant_report$show_recommendations} is set.}
 of the ability distribution, used for inrep's EAP estimate. It should match the
 population distribution of the calibration.}
 
-\item{stopping_rule}{Custom function implementing stopping logic, or \code{NULL} for 
+\item{stopping_rule}{Custom function implementing stopping logic, or \code{NULL} for
 default SEM-based stopping. It is called as \code{stopping_rule(theta, se, n_items, rv)}
 and returns \code{TRUE} to stop.}
 
@@ -161,11 +162,11 @@ cost of a slightly longer test.}
 \item{fixed_items}{Integer vector of item indices administered first, in this
 order, or \code{NULL} for no fixed items.}
 
-\item{adaptive}{Logical indicating whether to use adaptive item selection based on 
-inrep's running EAP estimate. When \code{TRUE} (default), items are selected dynamically 
-based on the participant's estimated ability to maximize information. When \code{FALSE}, 
+\item{adaptive}{Logical indicating whether to use adaptive item selection based on
+inrep's running EAP estimate. When \code{TRUE} (default), items are selected dynamically
+based on the participant's estimated ability to maximize information. When \code{FALSE},
 items are administered in sequential order from the item bank (non-adaptive mode).
-Note: When \code{adaptive = FALSE}, the assessment simply presents items 1 through 
+Note: When \code{adaptive = FALSE}, the assessment simply presents items 1 through
 \code{max_items} in order, making it a standard fixed-form questionnaire.}
 
 \item{item_groups}{Named list of item index vectors. Used by the
@@ -175,11 +176,12 @@ administered; \code{NULL} for none.}
 \item{progress_style}{Character string specifying progress indicator style.
 Options: \code{"bar"}, \code{"circle"}, \code{"modern-circle"}, \code{"enhanced-bar"}, \code{"segmented"}, \code{"minimal"}, \code{"card"}, \code{"none"} (hidden).}
 
-\item{response_validation_fun}{Function to validate participant responses, 
+\item{response_validation_fun}{Function to validate participant responses,
 or \code{NULL} for default validation. Should return logical.}
 
-\item{response_ui_type}{Character string specifying response input interface.
-Options: \code{"radio"}, \code{"slider"}, \code{"dropdown"}.}
+\item{response_ui_type}{Input for the item responses in the built-in study:
+\code{"radio"}, \code{"slider"} or \code{"dropdown"}. Item pages of a
+\code{custom_page_flow} always use radio buttons.}
 
 \item{response_layout}{Character string specifying how radio button choices are
 displayed. \code{"vertical"} (default) stacks each option on its own line,
@@ -193,17 +195,18 @@ take an answer back and leave the question unanswered. If \code{FALSE}, an
 answer can be changed to another option but not removed. Applies to all
 single-choice (radio) questions of the study.}
 
-\item{session_save}{Logical. Together with \code{launch_study(session_save = TRUE)},
-the session state is written to \code{study_data/}. inrep cannot currently
-restore an interrupted session from this file.}
+\item{session_save}{Logical. If \code{TRUE}, the state of each participant is
+saved in \code{study_data/<study_key>/sessions/} during the study, see
+\code{\link{launch_study}}. inrep cannot restore an interrupted session
+from this file.}
 
 \item{show_session_time}{Logical indicating whether to display session time remaining
 in the top-right corner. Defaults to FALSE for cleaner interface.}
 
-\item{theme}{Character string specifying built-in UI theme. Options: \code{"Light"}, 
+\item{theme}{Character string specifying built-in UI theme. Options: \code{"Light"},
 \code{"Midnight"}, \code{"Sunset"}, \code{"Forest"}, \code{"Ocean"}, \code{"Berry"}, \code{"Professional"}.}
 
-\item{language}{Character string specifying interface language. 
+\item{language}{Character string specifying interface language.
 Options: \code{"en"}, \code{"de"}, \code{"es"}, \code{"fr"}.}
 
 \item{item_translations}{Named list by language code, or \code{NULL} for
@@ -269,6 +272,17 @@ required demographic fields other than age.}
 to exclude from data-recording validation. By default every field listed in
 \code{demographics} must map to a recorded variable in the final data; listing
 a field here suppresses the warning for that specific field.}
+
+\item{log_data}{Logical. If \code{TRUE}, the study keeps a log of what each
+participant does: time on each page, changed inputs with their values,
+button clicks, leaving and returning to the browser tab, and mouse
+movement. It needs \code{launch_study(save_data = TRUE)} and is written to
+\code{study_data/<study_key>/log/}, one CSV file per participant who
+reached the results, with the columns \code{participant},
+\code{study_key}, \code{time}, \code{page}, \code{event},
+\code{element}, \code{value} and \code{seconds} (for
+\code{event = "page"}: the time spent on that page). Tell participants
+about it in the consent text. Default \code{FALSE}.}
 
 \item{...}{Additional named values, appended to the configuration as they are.}
 }
@@ -350,7 +364,7 @@ research_config <- create_study_config(
   demographics = c("Age", "Gender", "Education", "Native_Language", "Country"),
   input_types = list(
     Age = "numeric",
-    Gender = "select", 
+    Gender = "select",
     Education = "select",
     Native_Language = "text",
     Country = "select"
@@ -391,9 +405,9 @@ multilingual_config <- create_study_config(
   language = "en",
   item_translations = list(
     de = data.frame(Question = c("Ich schließe leicht Freundschaften.",
-                                 "Ich rede nicht viel.")),
+      "Ich rede nicht viel.")),
     es = data.frame(Question = c("Hago amigos con facilidad.",
-                                 "No hablo mucho."))
+      "No hablo mucho."))
   ),
   demographics = c("Age", "Gender", "Country"),
   session_save = TRUE

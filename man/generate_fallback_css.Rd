@@ -2,14 +2,14 @@
 % Please edit documentation in R/theme_system.R
 \name{generate_fallback_css}
 \alias{generate_fallback_css}
-\title{Generate fallback CSS}
+\title{CSS used when no theme file is found}
 \usage{
 generate_fallback_css()
 }
 \value{
-Basic CSS fallback
+CSS string
 }
 \description{
-Generate fallback CSS
+CSS used when no theme file is found
 }
 \keyword{internal}

@@ -10,26 +10,13 @@
 </td>
 </tr></table>
 
-<!-- badges: start -->
-<!-- [![R-CMD-check](https://github.com/selvastics/inrep/workflows/R-CMD-check/badge.svg)](https://github.com/selvastics/inrep/actions) -->
-<!--[![Lifecycle: stable](https://img.shields.io/badge/lifecycle-stable-brightgreen.svg)](https://lifecycle.r-lib.org/articles/stages.html#stable)
- [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.16682020.svg)](https://doi.org/10.5281/zenodo.16682020) -->
-<!-- badges: end -->
-
 ## Overview
-
-**inrep Studio** is a Shiny app for configuring surveys/assessments using a UI. It can generate *inrep* R code that you can run directly in R.
-Try it out: [inrep-studio](https://selvastics.shinyapps.io/inrep-studio/)
-
-![inrep demo](man/figures/prev2025-12-06_181825.png)
 
 **inrep** (instant reports) runs questionnaires and tests as Shiny apps in R and gives each participant a report at the end of the session. Because the study runs in R, the report can use the same scoring as the later analysis, for example a person estimate from a calibrated IRT model.
 
 inrep does not calibrate items. Researchers calibrate with the software they prefer, for example TAM or mirt; the vignettes show it with TAM (Robitzsch, Kiefer & Wu). With a calibration, a study can give each participant only part of the items, in booklets or adaptively, and still report everyone on the same scale.
 
-<!-- Demo: See the package in action! -->
-![inrep demo](man/figures/inrep_previewer.gif)
-
+![A short study in inrep](man/figures/inrep_previewer.gif)
 
 ### Key features
 
@@ -41,56 +28,14 @@ inrep does not calibrate items. Researchers calibrate with the software they pre
 
 ## Installation
 
-### Development Version
+inrep is installed from GitHub:
 
 ```r
-# Install from GitHub
-devtools::install_github("selvastics/inrep", ref = "main", force = TRUE)
-
-# Load the package
-library(inrep)
+install.packages("remotes")
+remotes::install_github("selvastics/inrep")
 ```
 
-<details>
-<summary><strong style="color:#2a5db0">Set up instructions: Expand if R is not yet installed on your system</strong></summary>
-
-<br>
-
-### Step 1: Install R and RStudio
-
-1. **Install R**: [https://cran.r-project.org](https://cran.r-project.org)  
-2. **Install RStudio**: [https://posit.co/download/rstudio-desktop/](https://posit.co/download/rstudio-desktop/)
-
-### Step 2: Install Required System Tools
-
-- **Windows**: Install [Rtools](https://cran.r-project.org/bin/windows/Rtools/)  
-- **macOS**: Open Terminal and run:
-
-  ```bash
-  xcode-select --install
-  ```
-
-### Step 3: Install the Required Packages
-
-Open RStudio and copy-paste the following:
-
-```r
-# Install devtools (required to install from GitHub)
-install.packages("devtools")
-
-# Load the package
-library(devtools)
-
-# Install inrep from GitHub
-devtools::install_github("selvastics/inrep")
-
-# Load the installed package
-library(inrep)
-```
-
-If you encounter any error during installation, make sure Rtools (on Windows) or Xcode (on macOS) was correctly installed and your R version is up to date.
-
-</details>
+R is available from [CRAN](https://cran.r-project.org) and RStudio from [Posit](https://posit.co/download/rstudio-desktop/). If the installation asks for build tools, install [Rtools](https://cran.r-project.org/bin/windows/Rtools/) on Windows, or run `xcode-select --install` in the Terminal on macOS.
 
 ### Dependencies
 
@@ -140,6 +85,8 @@ config <- create_study_config(
 launch_study(config, bfi_items)
 ```
 
+The vignettes go through a complete study: `browseVignettes("inrep")` after an installation with `build_vignettes = TRUE`, or the files in [vignettes](vignettes).
+
 ## Main Functions
 
 * **Study management:** `launch_study()`, `create_study_config()`
@@ -157,12 +104,26 @@ launch_study(config, bfi_items)
 * Themes (case-insensitive): `Light`, `Professional`, `Midnight`, `Ocean`, `Forest`, `Berry`, `Sunset`, `Sepia`, `Paper`, `Monochrome`, `Vibrant`, `Darkblue`, `Dark-Mode`, `hildesheim`, `inrep`, and the variants `High-Contrast`, `Large-Text`, `Dyslexia-Friendly`, `Colorblind-Safe`, `Accessible-Blue`. `get_available_themes()` lists all theme files.
 * Interface languages (`language` in `create_study_config()`): `en`, `de`, `es`, `fr`
 
+## Building a study without writing all the code
+
+[inrep Studio](https://selvastics.shinyapps.io/inrep-studio/) is a separate Shiny app in which a study is put together on screen. It writes the R code for the study.
+
+![inrep Studio](man/figures/prev2025-12-06_181825.png)
+
+For anything beyond that, we suggest working with an AI assistant that has the whole package repository at hand. We use Claude Code: clone this repository, open it there and describe the study. The assistant then reads the functions, vignettes and case studies instead of guessing their arguments. Test the study before collecting data, as with any other script.
+
+## Maintenance
+
+inrep is written and maintained by Clievins Selva. Since 2025, maintenance is done with the help of Claude (Anthropic). All changes are supervised by the author, who is responsible for the package.
+
+Changes are listed in [NEWS.md](NEWS.md). Please report problems in the [issue tracker](https://github.com/selvastics/inrep/issues). `citation("inrep")` shows how to cite the package.
+
 ## License
 
 inrep is free to use, modify and share for research, teaching and other non-commercial purposes, with credit to the project and its author. Commercial use needs written permission. See [LICENSE](LICENSE).
 
 ## Support
 
-**Author:** Clievins Selva
-**Affiliation:** University of Hildesheim
+**Author:** Clievins Selva  
+**Affiliation:** University of Hildesheim  
 **Contact:** [selva@uni-hildesheim.de](mailto:selva@uni-hildesheim.de)

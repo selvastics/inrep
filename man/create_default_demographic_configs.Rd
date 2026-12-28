@@ -2,21 +2,30 @@
 % Please edit documentation in R/study_management.R
 \name{create_default_demographic_configs}
 \alias{create_default_demographic_configs}
-\title{Create Default Demographic Configurations}
+\title{Default Configurations of Background Questions}
 \usage{
-create_default_demographic_configs(demographics, input_types, ui_labels = NULL)
+create_default_demographic_configs(
+  demographics,
+  input_types,
+  ui_labels = NULL,
+  language = "en"
+)
 }
 \arguments{
 \item{demographics}{Character vector of demographic field names}
 
 \item{input_types}{Named list of input types for demographic fields}
 
-\item{ui_labels}{Optional named list of label strings used in placeholders.
-If NULL, defaults are used.}
+\item{ui_labels}{Optional named list of interface texts, see
+\code{\link{get_language_labels}}. The default is \code{language}.}
+
+\item{language}{Language of the default questions and answer options.}
 }
 \value{
-List of demographic configurations with full control
+Named list with one configuration per background question. Age,
+  Gender, Education, Country, Experience and Role have a default wording and
+  answer options; other names are asked as text questions.
 }
 \description{
-Create Default Demographic Configurations
+Default Configurations of Background Questions
 }

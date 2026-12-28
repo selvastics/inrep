@@ -19,7 +19,7 @@ launch_study(
   accessibility = FALSE,
   admin_dashboard_hook = NULL,
   max_session_time = 7200,
-  session_save = FALSE,
+  session_save = isTRUE(config$session_save),
   save_data = FALSE,
   data_preservation_interval = 30,
   keep_alive_interval = 10,
@@ -99,8 +99,9 @@ The default passes every message, including debug messages, to
 \code{message()}.}
 
 \item{study_key}{Character string identifying the study. Overrides
-\code{config$study_key}. Local session files are stored under
-\code{study_data/<study_key>/}.}
+\code{config$study_key}. Local files are stored under
+\code{study_data/<study_key>/}, and the names of uploaded files start with
+it. Without a key, each start of the study gets a random one.}
 
 \item{accessibility, data_preservation_interval, keep_alive_interval, enable_error_recovery, ui_render_delay, package_loading_delay, session_init_delay, show_loading_screen}{Deprecated, no effect.}
 
@@ -114,11 +115,12 @@ and item selection with a list containing \code{participant_id},
 seconds (default 7200). The session is checked once per minute and
 closed when this time is exceeded.}
 
-\item{session_save}{Logical. If \code{TRUE}, the participant's reactive
-state is written to \code{study_data/<study_key>/session.rds} on page
-changes, on responses and when the session ends (default \code{FALSE}).
-This is one backup file per study, not a data file: use \code{save_data}
-or \code{webdav_url} to collect the answers.}
+\item{session_save}{Logical. If \code{TRUE}, the state of each participant
+is written to \code{study_data/<study_key>/sessions/<participant>.rds} on
+page changes, on responses and when the session ends. The files are a
+backup, also of participants who did not finish, and are not deleted by
+inrep. Use \code{save_data} or \code{webdav_url} to collect the answers.
+The default is \code{config$session_save}.}
 
 \item{save_data}{\code{TRUE} writes one CSV file per participant to
 \code{study_data/<study_key>/participants/} when the participant reaches

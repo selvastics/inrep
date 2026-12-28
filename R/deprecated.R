@@ -1,7 +1,8 @@
 #' Deprecated functions
 #'
-#' These functions still work, but inrep now has one way to do each of these
-#' jobs. The first call in an R session names the replacement in the console.
+#' inrep now has one way to do each of these jobs. The old functions are kept
+#' for existing scripts and may be removed in a later version. The first call in
+#' an R session names the replacement in the console.
 #'
 #' \tabular{ll}{
 #'   \strong{Deprecated} \tab \strong{Use instead} \cr
@@ -23,9 +24,17 @@
 #'     \code{remotes::install_github("selvastics/inrep")} \cr
 #'   \code{create_report_css()} \tab none, no report uses it \cr
 #'   \code{generate_llm_prompt()}, \code{enable_llm_assistance()},
-#'     \code{get_llm_assistance_settings()} \tab
-#'     \href{https://selvastics.shinyapps.io/inrep-studio/}{inrep-studio}
+#'     \code{get_llm_assistance_settings()} \tab an assistant that can read the
+#'     package repository, see below
 #' }
+#'
+#' @section Writing studies with an AI assistant:
+#' The three LLM functions no longer produce prompts: \code{generate_llm_prompt()}
+#' returns \code{NULL}, and the other two only set and read an option. An
+#' assistant gives better answers when it can read the package itself. We
+#' recommend opening a copy of the repository
+#' (\url{https://github.com/selvastics/inrep}) in Claude Code and describing the
+#' study there. Test the resulting study before collecting data.
 #'
 #' \code{\link{launch_to_inrep_platform}} is deprecated too; use
 #' \code{\link{prepare_shinyapps_deploy}}.
@@ -206,6 +215,58 @@ create_custom_page_flow <- function(pages) {
 create_filter_page <- function(input, config, language = "de") {
   .inrep_deprecated("create_filter_page()", "Put your pages in custom_page_flow of create_study_config().")
   render_filter_page(input, language)
+}
+
+# Filter page of the Hildesheim study (Bachelor or Master in psychology); reads
+# input$demo_Studiengang ("1" = Bachelor)
+render_filter_page <- function(input, language) {
+  # Get the selected study program
+  studiengang <- input$demo_Studiengang
+
+  if (is.null(studiengang) || studiengang == "") {
+    labels <- get_language_labels(language)
+    return(shiny::div(
+      class = "assessment-card",
+      shiny::h3("Filter", class = "card-header"),
+      shiny::p(labels$please_select,
+        style = "padding: 20px; color: #dc3545;")
+    ))
+  }
+
+  # Create different content based on Bachelor/Master
+  content <- if (studiengang == "1") {  # Bachelor
+    shiny::div(
+      style = "padding: 20px;",
+      shiny::h4("Bachelor Psychologie", style = "color: #003366;"),
+      shiny::p("Als Bachelor-Studierende/r werden Ihnen nun Fragen zu Ihrem Bildungshintergrund gestellt."),
+      shiny::p("Diese Informationen helfen uns, die Heterogenit\u00E4t der Studierendenschaft besser zu verstehen."),
+      shiny::div(
+        class = "alert alert-info",
+        style = "margin-top: 20px;",
+
+        " Die folgenden Fragen beziehen sich auf Ihre schulischen Leistungen."
+      )
+    )
+  } else {  # Master
+    shiny::div(
+      style = "padding: 20px;",
+      shiny::h4("Master Psychologie", style = "color: #003366;"),
+      shiny::p("Als Master-Studierende/r werden Ihnen nun Fragen zu Ihrem Bildungshintergrund gestellt."),
+      shiny::p("Ihre vorherigen akademischen Erfahrungen sind f\u00FCr unsere Forschung von besonderem Interesse."),
+      shiny::div(
+        class = "alert alert-info",
+        style = "margin-top: 20px;",
+
+        " Die folgenden Fragen beziehen sich auf Ihre akademischen Leistungen."
+      )
+    )
+  }
+
+  shiny::div(
+    class = "assessment-card",
+    shiny::h3("Filter", class = "card-header"),
+    content
+  )
 }
 
 #' @rdname inrep-deprecated
@@ -1537,10 +1598,15 @@ create_report_css <- function() {
   ))
 }
 
+.inrep_llm_hint <- paste(
+  "Give the package repository (https://github.com/selvastics/inrep) to an assistant",
+  "such as Claude Code instead; see ?`inrep-deprecated`."
+)
+
 #' @rdname inrep-deprecated
 #' @export
 generate_llm_prompt <- function(config = NULL, focus = "general", item_bank = NULL) {
-  .inrep_deprecated("generate_llm_prompt()", "Use inrep-studio: https://selvastics.shinyapps.io/inrep-studio/")
+  .inrep_deprecated("generate_llm_prompt()", .inrep_llm_hint)
   invisible(NULL)
 }
 
@@ -1548,13 +1614,13 @@ generate_llm_prompt <- function(config = NULL, focus = "general", item_bank = NU
 #' @export
 enable_llm_assistance <- function(enable = TRUE, verbose = TRUE) {
   if (!is.logical(enable)) stop("enable must be TRUE or FALSE")
-  .inrep_deprecated("enable_llm_assistance()", "Use inrep-studio: https://selvastics.shinyapps.io/inrep-studio/")
+  .inrep_deprecated("enable_llm_assistance()", .inrep_llm_hint)
   invisible(options(inrep.llm_assistance = enable)[[1]] %||% FALSE)
 }
 
 #' @rdname inrep-deprecated
 #' @export
 get_llm_assistance_settings <- function() {
-  .inrep_deprecated("get_llm_assistance_settings()", "Use inrep-studio: https://selvastics.shinyapps.io/inrep-studio/")
+  .inrep_deprecated("get_llm_assistance_settings()", .inrep_llm_hint)
   getOption("inrep.llm_assistance", FALSE)
 }

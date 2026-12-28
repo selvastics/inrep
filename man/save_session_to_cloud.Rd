@@ -11,7 +11,8 @@ save_session_to_cloud(
   password = NULL,
   session = NULL,
   share_token = NULL,
-  user = NULL
+  user = NULL,
+  item_bank = NULL
 )
 }
 \arguments{
@@ -37,6 +38,9 @@ failure will be shown to the user via \code{shiny::showNotification()}.}
 links contain the token already.}
 
 \item{user}{User name for a plain (non-share) WebDAV folder.}
+
+\item{item_bank}{Optional item bank. With it, the file also holds the
+\code{id} of each administered item.}
 }
 \value{
 Logical value indicating upload success:
@@ -54,14 +58,21 @@ client-side encryption.
 Writes the JSON payload to a temporary file and uploads it with
 \code{\link{webdav_upload}}, which handles share links, upload-only
 shares, plain WebDAV servers and fallback hosts.
+
+The file name is \code{<study_key>_<date>_<time>_<id>.json}, where the last
+part is the end of the participant's session ID.
 }
 \section{Data Structure}{
 
 The uploaded JSON contains:
 \itemize{
   \item \code{study_key}: Study identifier for data organization
+  \item \code{participant}: The session ID that inrep assigns, as in the
+    participant files of \code{save_data}
   \item \code{timestamp}: Upload time (local time, \code{"YYYY-MM-DD HH:MM:SS"})
-  \item \code{cat_result}: \code{rv$cat_result} (final estimate and SE, as stored by the study)
+  \item \code{cat_result}: \code{rv$cat_result} (responses, final estimate and SE, as stored by the study)
+  \item \code{item_ids}: The \code{id}s of the administered items, in the
+    order of \code{cat_result$responses}
   \item \code{demographics}: \code{rv$demo_data}
   \item \code{response_times}: Item-level response times in seconds
   \item \code{theta_history}: Ability estimate progression across items

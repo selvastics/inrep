@@ -112,8 +112,9 @@ get_llm_assistance_settings()
 The same kind of value as before.
 }
 \description{
-These functions still work, but inrep now has one way to do each of these
-jobs. The first call in an R session names the replacement in the console.
+inrep now has one way to do each of these jobs. The old functions are kept
+for existing scripts and may be removed in a later version. The first call in
+an R session names the replacement in the console.
 }
 \details{
 \tabular{ll}{
@@ -136,10 +137,20 @@ jobs. The first call in an R session names the replacement in the console.
     \code{remotes::install_github("selvastics/inrep")} \cr
   \code{create_report_css()} \tab none, no report uses it \cr
   \code{generate_llm_prompt()}, \code{enable_llm_assistance()},
-    \code{get_llm_assistance_settings()} \tab
-    \href{https://selvastics.shinyapps.io/inrep-studio/}{inrep-studio}
+    \code{get_llm_assistance_settings()} \tab an assistant that can read the
+    package repository, see below
 }
+}
+\section{Writing studies with an AI assistant}{
+
+The three LLM functions no longer produce prompts: \code{generate_llm_prompt()}
+returns \code{NULL}, and the other two only set and read an option. An
+assistant gives better answers when it can read the package itself. We
+recommend opening a copy of the repository
+(\url{https://github.com/selvastics/inrep}) in Claude Code and describing the
+study there. Test the resulting study before collecting data.
 
 \code{\link{launch_to_inrep_platform}} is deprecated too; use
 \code{\link{prepare_shinyapps_deploy}}.
 }
+
