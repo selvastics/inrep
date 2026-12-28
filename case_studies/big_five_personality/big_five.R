@@ -233,20 +233,15 @@ custom_page_flow <- list(
 
 # Results processor ----
 
-create_bfi_report <- function(responses, item_bank, demographics = NULL, session = NULL) {
+create_bfi_report <- function(responses, item_bank, demographics = NULL, session = NULL, rv = NULL) {
   
   # Upload first, so the data are stored even if the report fails
   cat("\nUploading Big Five data\n")
   tryCatch({
-    # Get session ID
-    session_id <- "unknown"
-    if (!is.null(session) && !is.null(session$userData$session_id)) {
-      session_id <- session$userData$session_id
-    } else if (!is.null(session) && !is.null(session$token)) {
-      session_id <- session$token
-    } else {
-      session_id <- paste0("BF_", format(Sys.time(), "%Y%m%d_%H%M%S"))
-    }
+    # The participant's id is part of the file name, so that going back and
+    # submitting again replaces the file instead of adding a second one
+    session_id <- rv$unique_session_id
+    if (is.null(session_id)) session_id <- paste0("BF_", format(Sys.time(), "%Y%m%d_%H%M%S"))
     
     # Build upload data
     upload_data <- data.frame(
@@ -523,7 +518,7 @@ create_bfi_report <- function(responses, item_bank, demographics = NULL, session
     
     # Thank You
     '<div style="text-align: center; padding: 24px; background: white; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">',
-    '<p style="font-size: 18px; color: #2E8B57; margin: 0;"><strong>Thank you for completing the Big Five Personality Assessment!</strong></p>',
+    '<p style="font-size: 18px; color: #2E8B57; margin: 0;"><strong>Thank you for completing the Big Five Personality Assessment.</strong></p>',
     '</div>',
     
     '</div>'
