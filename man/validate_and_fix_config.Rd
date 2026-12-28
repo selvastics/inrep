@@ -22,3 +22,4 @@ number of demographics and makes their names unique, sets a default study name, 
 bank is given, caps \code{max_items} at the bank size and notes missing
 parameter columns. Changes are recorded in \code{validation_warnings}.
 }
+\keyword{internal}

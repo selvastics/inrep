@@ -19,3 +19,4 @@ List of plot file paths
 \description{
 Generate Plots for PDF Report
 }
+\keyword{internal}

@@ -36,3 +36,4 @@ Order of rules for item number \eqn{k} = number administered + 1:
 available item; in adaptive mode a random item while \eqn{k <}
 \code{adaptive_start}; then the information rule above.
 }
+\keyword{internal}

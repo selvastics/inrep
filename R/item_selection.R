@@ -346,6 +346,7 @@ select_next_item <- function(rv, item_bank, config) {
 #'   computed (default: 15)
 #' @return Integer index of the selected item, or \code{NULL} if no item is left
 #'   or \code{max_items} is reached.
+#' @keywords internal
 #' @export
 fast_select_next_item <- function(rv, item_bank, config, max_compute = 15) {
   if (length(rv$administered) >= (config$max_items %||% nrow(item_bank))) {

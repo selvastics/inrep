@@ -22,6 +22,7 @@ NULL
 #' @param config Study configuration list
 #' @param item_bank Item bank data frame (optional)
 #' @return Validated and corrected configuration
+#' @keywords internal
 #' @export
 validate_and_fix_config <- function(config, item_bank = NULL) {
   if (is.null(config)) {
@@ -169,6 +170,7 @@ validate_item_bank_compatibility <- function(config, item_bank) {
 #'
 #' @param params List of parameters
 #' @return Sanitized parameters
+#' @keywords internal
 #' @export
 handle_extreme_parameters <- function(params) {
   sanitized <- params

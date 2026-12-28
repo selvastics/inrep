@@ -74,6 +74,7 @@ get_theme_css <- function(theme = "Light", custom_css = NULL, theme_config = NUL
 #'
 #' @param config Theme configuration list
 #' @return CSS string
+#' @keywords internal
 #' @export
 generate_theme_css_from_config <- function(config) {
   css <- ":root{\n"
@@ -119,6 +120,7 @@ generate_theme_css_from_config <- function(config) {
 #'   elements \code{colors}, \code{fonts} and \code{borders}, named as in
 #'   \code{generate_theme_css_from_config()}.
 #' @return Modified CSS string
+#' @keywords internal
 #' @export
 add_theme_config_overrides <- function(css, config) {
   var_map <- list(
@@ -151,6 +153,7 @@ add_theme_config_overrides <- function(css, config) {
 #' Generate fallback CSS
 #'
 #' @return Basic CSS fallback
+#' @keywords internal
 #' @export
 generate_fallback_css <- function() {
   return('
@@ -212,6 +215,7 @@ get_available_themes <- function() {
 #'
 #' @param theme_css The base theme CSS
 #' @return The theme CSS with these rules appended
+#' @keywords internal
 #' @export
 ensure_font_consistency <- function(theme_css) {
   # Check if the theme already defines a font-family variable

@@ -116,7 +116,9 @@ closed when this time is exceeded.}
 
 \item{session_save}{Logical. If \code{TRUE}, the participant's reactive
 state is written to \code{study_data/<study_key>/session.rds} on page
-changes, on responses and when the session ends (default \code{FALSE}).}
+changes, on responses and when the session ends (default \code{FALSE}).
+This is one backup file per study, not a data file: use \code{save_data}
+or \code{webdav_url} to collect the answers.}
 
 \item{save_data}{\code{TRUE} writes one CSV file per participant to
 \code{study_data/<study_key>/participants/} when the participant reaches

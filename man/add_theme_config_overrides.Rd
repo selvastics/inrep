@@ -21,3 +21,4 @@ Appends a \code{:root} block that sets only the variables given in
 \code{config}. Because it comes after the theme's own \code{:root} block,
 these values take precedence; all other theme variables are kept.
 }
+\keyword{internal}

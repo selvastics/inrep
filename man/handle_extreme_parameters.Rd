@@ -17,3 +17,4 @@ Clamps selected numeric configuration values to fixed ranges (for example
 \code{theta_prior} elementwise to -5 to 5), truncates some strings, and
 shortens some vectors.
 }
+\keyword{internal}

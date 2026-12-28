@@ -123,6 +123,7 @@ NULL
 #' \code{\link{create_study_config}} for creating configuration objects,
 #' \code{\link{save_session_to_cloud}} for cloud storage
 #'
+#' @keywords internal
 #' @export
 init_reactive_values <- function(config) {
   # Validate config

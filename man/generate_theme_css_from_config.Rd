@@ -15,3 +15,4 @@ CSS string
 \description{
 Generate CSS from theme configuration
 }
+\keyword{internal}

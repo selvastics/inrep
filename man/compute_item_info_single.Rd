@@ -38,3 +38,4 @@ with the same arbitrary defaults as in \code{\link{estimate_ability}}.
 Samejima, F. (1969). Estimation of latent ability using a response pattern of
   graded scores. \emph{Psychometrika Monograph Supplement}, No. 17.
 }
+\keyword{internal}

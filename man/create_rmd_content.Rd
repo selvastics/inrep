@@ -21,3 +21,4 @@ R Markdown content as character vector
 \description{
 Create R Markdown Content
 }
+\keyword{internal}

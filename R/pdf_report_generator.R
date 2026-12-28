@@ -83,6 +83,7 @@ generate_inrep_pdf_report <- function(study_data, study_config, output_file,
 #' @param study_config Study configuration
 #' @param output_dir Output directory for plots
 #' @return List of plot file paths
+#' @keywords internal
 #' @export
 generate_report_plots <- function(study_data, study_config, output_dir) {
   plots <- list()
@@ -134,6 +135,7 @@ generate_report_plots <- function(study_data, study_config, output_dir) {
 #' @param plot_files List of plot file paths
 #' @param language Report language
 #' @return R Markdown content as character vector
+#' @keywords internal
 #' @export
 create_rmd_content <- function(study_data, study_config, plot_files, language = "en") {
   

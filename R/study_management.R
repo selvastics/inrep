@@ -167,6 +167,7 @@ create_default_demographic_configs <- function(demographics, input_types, ui_lab
 #'
 #' @return A Shiny UI object for the current page, or NULL if no custom page flow is configured.
 #'
+#' @keywords internal
 #' @export
 process_page_flow <- function(config, rv, input, output, session, item_bank, ui_labels, logger, auto_close_time = 300, auto_close_time_unit = "seconds", disable_auto_close = FALSE) {
   
@@ -2041,6 +2042,7 @@ update_item_bank_scale <- function(item_bank, n_points, start_value = 1) {
 #'
 #' @return List with elements \code{valid}, \code{errors}, and \code{missing_fields}.
 #'
+#' @keywords internal
 #' @export
 validate_page_progression <- function(current_page, input, config) {
   page <- config$custom_page_flow[[current_page]]
@@ -2276,6 +2278,7 @@ render_filter_page <- function(input, language) {
 #'
 #' @return A Shiny UI object, or NULL if \code{errors} is empty.
 #'
+#' @keywords internal
 #' @export
 show_validation_errors <- function(errors, language = "de") {
   if (length(errors) == 0) return(NULL)

@@ -26,6 +26,7 @@
 #'   for 3PL; a, b1, b2, ... for GRM)
 #' @param config Study configuration with \code{$model} element
 #' @return Numeric information value (non-negative)
+#' @keywords internal
 #' @export
 compute_item_info_single <- function(theta, item_idx, item_bank, config) {
   item_information(theta, item_parameters(item_bank, item_idx, config$model), 1L, config$model)

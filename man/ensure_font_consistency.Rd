@@ -17,3 +17,4 @@ Appends rules that apply the theme's body font to all text elements, and
 rules that map both CSS variable naming schemes (\code{--primary-color} and
 \code{--color-primary}) onto buttons, cards and form elements.
 }
+\keyword{internal}

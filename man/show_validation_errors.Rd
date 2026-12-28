@@ -17,3 +17,4 @@ A Shiny UI object, or NULL if \code{errors} is empty.
 \description{
 Renders a list of validation error messages.
 }
+\keyword{internal}
