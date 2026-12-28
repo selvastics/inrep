@@ -58,7 +58,7 @@ Parts 1 to 3 build each piece in isolation. Part 4 introduces multilingual suppo
 
 The item bank is a plain R data frame with one row per question. inrep ships several example banks, for instance:
 
-- **`bfi_items`**: 30 Big Five style personality items on a 5-point scale, with invented GRM parameters.
+- **`bfi_items`**: 30 personality items on a 5-point scale, with wording based on the Big Five Inventory (BFI, BFI-2) and invented GRM parameters. Source and terms are in `?bfi_items`.
 - **`math_items`**: 40 placeholder mathematics items (no real item text) with five response categories and simulated GRM parameters.
 
 ## 1.1 Looking at the built-in bank
@@ -420,6 +420,8 @@ items_bilingual <- list(
 Everything from Parts 1 to 4 comes together here: a bilingual item bank, demographics with `_en` variants, a page flow with a language toggle on the welcome page, a theme, and a config that ties it all to the launcher. `launch_study()` returns a Shiny app object; run at the console, it is printed and therefore started. The R console shows `Listening on http://127.0.0.1:XXXX` and stays busy until you stop it. Use `launch_browser = TRUE` to open the browser directly.
 
 The study runs in **German by default**. The toggle button on the welcome page switches both content and UI labels to English simultaneously. All five Big Five domains are covered across three item blocks using a 15-item bilingual bank defined inline. Indices are derived from domain labels so they stay correct after any reordering.
+
+The item wording is based on the BFI-2 ([Soto & John, 2017](https://doi.org/10.1037/pspp0000096)) and its German version ([Danner et al., 2019](https://doi.org/10.1026/0012-1924/a000218)). These 15 items are an example, not a published short form. The BFI-2 is copyrighted, and its authors make it available for [non-commercial research](https://www.ocf.berkeley.edu/~johnlab/bfi.html). For a real study, use the original instrument.
 
 **Debug shortcuts** (only when `debug_mode = TRUE`, shown in a grey "DEBUG MODE ACTIVE" panel): **Ctrl+A** fills the current page; **Ctrl+Q** fills all remaining pages with random answers and moves on to the results. Set `debug_mode = FALSE` before collecting data.
 

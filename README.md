@@ -148,7 +148,7 @@ launch_study(config, bfi_items)
 
 ## Example Datasets
 
-* `bfi_items`: 30 Big Five style items with invented GRM parameters
+* `bfi_items`: 30 Big Five items with wording based on the BFI and BFI-2 (source and terms in `?bfi_items`) and invented GRM parameters
 * `math_items`: 40 placeholder items (no real item text) with simulated GRM parameters
 * `cognitive_items`: 50 informal items with simulated 2PL values, without answer options or a key; meant for trying out `run_simulation()`
 
@@ -156,6 +156,10 @@ launch_study(config, bfi_items)
 
 * Themes (case-insensitive): `Light`, `Professional`, `Midnight`, `Ocean`, `Forest`, `Berry`, `Sunset`, `Sepia`, `Paper`, `Monochrome`, `Vibrant`, `Darkblue`, `Dark-Mode`, `hildesheim`, `inrep`, and the variants `High-Contrast`, `Large-Text`, `Dyslexia-Friendly`, `Colorblind-Safe`, `Accessible-Blue`. `get_available_themes()` lists all theme files.
 * Interface languages (`language` in `create_study_config()`): `en`, `de`, `es`, `fr`
+
+## License
+
+inrep is free to use, modify and share for research, teaching and other non-commercial purposes, with credit to the project and its author. Commercial use needs written permission. See [LICENSE](LICENSE).
 
 ## Support
 

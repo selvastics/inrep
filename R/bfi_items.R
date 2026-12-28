@@ -16,10 +16,13 @@
 #'     categories 1|2, 2|3, 3|4 and 4|5 (about -2, -0.5, 0.5 and 2 for every item)}
 #' }
 #'
-#' @source Invented for demonstration. Some statements resemble items of the
-#'   BFI (John & Srivastava, 1999) or BFI-2 (Soto & John, 2017), others do not,
-#'   and some are near-duplicates (for example "outgoing, sociable",
-#'   "outgoing" and "sociable"). The set is not a published instrument.
+#' @source The item wording is based on the Big Five Inventory (BFI; John &
+#'   Srivastava, 1999) and the BFI-2 (Soto & John, 2017). Some statements follow
+#'   their items closely, others do not, and some are near-duplicates (for
+#'   example "outgoing, sociable", "outgoing" and "sociable"). The set is not a
+#'   published instrument, and its parameters are invented. The BFI and BFI-2 are
+#'   copyrighted; their authors make them available for non-commercial research.
+#'   Their terms are at \url{https://www.ocf.berkeley.edu/~johnlab/bfi.html}.
 #'
 #' @details
 #' The statements cover all five domains (extraversion, agreeableness,
