@@ -1,0 +1,14 @@
+^.*\.Rproj$
+^\.Rproj\.user$
+^\.git$
+^\.github$
+^\.claude$
+^\.vscode$
+^case_studies$
+^data-raw$
+^study_data$
+^app-studio.*\.R$
+^rsconnect$
+^Rlibs$
+^rlibs$
+^\.Rlib$

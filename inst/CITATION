@@ -1,0 +1,12 @@
+year <- sub("-.*", "", meta$Date)
+if (length(year) == 0 || is.na(year)) year <- format(Sys.Date(), "%Y")
+
+bibentry(
+  bibtype = "Manual",
+  title = "inrep: Instant Reports for Adaptive Assessments",
+  author = person("Clievins", "Selva", comment = c(ORCID = "0000-0001-9980-7127")),
+  year = year,
+  note = paste("R package version", meta$Version),
+  organization = "University of Hildesheim",
+  url = "https://github.com/selvastics/inrep"
+)
